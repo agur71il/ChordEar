@@ -1,4 +1,13 @@
-import { estimateLineTimes, parseLrc, similarity, type LyricLine, type SongQuery, type Source } from '@chordear/core';
+import {
+  estimateLineTimes,
+  normalizeText,
+  parseLrc,
+  similarity,
+  type LyricLine,
+  type SongAlias,
+  type SongQuery,
+  type Source,
+} from '@chordear/core';
 import { getJson, type HttpOptions } from '../../http';
 
 export interface LyricsResult {
@@ -56,32 +65,67 @@ export function pickBest(tracks: LrclibTrack[], query: SongQuery): LrclibTrack |
   return scored[0]?.track ?? null;
 }
 
+/** Synced or instrumental: nothing better can be found under other names. */
+export function isFinalLyrics(result: LyricsResult | null): boolean {
+  return !!result && (result.synced || result.instrumental);
+}
+
+/** Same title and artist after normalization (case, punctuation, niqqud). */
+export function sameNames(a: SongAlias, b: SongAlias): boolean {
+  return normalizeText(a.title) === normalizeText(b.title) && normalizeText(a.artist) === normalizeText(b.artist);
+}
+
 export function createLrclibSource(http: HttpOptions = {}): Source<LyricsResult> {
+  async function lookup(query: SongQuery): Promise<LyricsResult | null> {
+    // Free-text query (no artist): /get would answer 400, so only search.
+    if (!query.artist.trim()) {
+      const hits = await getJson<unknown>(`${BASE_URL}/search?${new URLSearchParams({ q: query.title })}`, 'lrclib', http);
+      const best = pickBest(Array.isArray(hits) ? hits.filter(isTrack) : [], query);
+      return best ? toLyricsResult(best) : null;
+    }
+
+    const params = new URLSearchParams({ artist_name: query.artist, track_name: query.title });
+    if (query.durationMs) params.set('duration', String(Math.round(query.durationMs / 1000)));
+
+    const exact = await getJson<unknown>(`${BASE_URL}/get?${params}`, 'lrclib', http);
+    if (isTrack(exact)) {
+      const result = toLyricsResult(exact);
+      if (result?.synced) return result;
+    }
+
+    const search = new URLSearchParams({ track_name: query.title, artist_name: query.artist });
+    const hits = await getJson<unknown>(`${BASE_URL}/search?${search}`, 'lrclib', http);
+    const tracks = Array.isArray(hits) ? hits.filter(isTrack) : [];
+    const best = pickBest(isTrack(exact) ? [exact, ...tracks] : tracks, query);
+    return best ? toLyricsResult(best) : null;
+  }
+
   return {
     id: 'lrclib',
     langs: ['en', 'he'],
     async fetch(query) {
-      // Free-text query (no artist): /get would answer 400, so only search.
-      if (!query.artist.trim()) {
-        const hits = await getJson<unknown>(`${BASE_URL}/search?${new URLSearchParams({ q: query.title })}`, 'lrclib', http);
-        const best = pickBest(Array.isArray(hits) ? hits.filter(isTrack) : [], query);
-        return best ? toLyricsResult(best) : null;
+      const { aliases = [], ...primary } = query;
+      const first = await lookup(primary);
+      if (isFinalLyrics(first)) return first;
+
+      // LRCLIB often lists Israeli songs under Latin names only (or Hebrew only): try the other names,
+      // preferring synced lyrics over the plain lyrics a previous name may have found.
+      let best = first;
+      const tried: SongAlias[] = [primary];
+      for (const alias of aliases) {
+        if (!alias.title.trim() || tried.some((t) => sameNames(t, alias))) continue;
+        tried.push(alias);
+        let result: LyricsResult | null;
+        try {
+          result = await lookup({ ...primary, title: alias.title, artist: alias.artist });
+        } catch (error) {
+          if (best) return best;
+          throw error;
+        }
+        if (isFinalLyrics(result)) return result;
+        best ??= result;
       }
-
-      const params = new URLSearchParams({ artist_name: query.artist, track_name: query.title });
-      if (query.durationMs) params.set('duration', String(Math.round(query.durationMs / 1000)));
-
-      const exact = await getJson<unknown>(`${BASE_URL}/get?${params}`, 'lrclib', http);
-      if (isTrack(exact)) {
-        const result = toLyricsResult(exact);
-        if (result?.synced) return result;
-      }
-
-      const search = new URLSearchParams({ track_name: query.title, artist_name: query.artist });
-      const hits = await getJson<unknown>(`${BASE_URL}/search?${search}`, 'lrclib', http);
-      const tracks = Array.isArray(hits) ? hits.filter(isTrack) : [];
-      const best = pickBest(isTrack(exact) ? [exact, ...tracks] : tracks, query);
-      return best ? toLyricsResult(best) : null;
+      return best;
     },
   };
 }

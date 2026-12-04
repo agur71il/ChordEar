@@ -74,6 +74,46 @@ describe('lrclib adapter (contract)', () => {
   });
 });
 
+describe('lrclib aliases', () => {
+  const latinSynced = { ...synced, trackName: 'Yareach', artistName: 'Shlomo Artzi', duration: 231 };
+  const he: SongQuery = { title: 'ירח', artist: 'שלמה ארצי', durationMs: 231_000, lang: 'he', aliases: [{ title: 'Yareach', artist: 'Shlomo Artzi' }] };
+
+  it('tries the aliases when the primary names give no synced lyrics', async () => {
+    const fetchFn = mockFetch([{ match: /artist_name=Shlomo\+Artzi/, body: latinSynced }]);
+    const result = await createLrclibSource({ fetchFn }).fetch(he);
+    expect(result).toMatchObject({ synced: true });
+    expect(fetchFn.mock.calls.map((c) => decodeURIComponent(String(c[0])))).toEqual([
+      expect.stringContaining('/get?artist_name=שלמה+ארצי'),
+      expect.stringContaining('/search?track_name=ירח'),
+      expect.stringContaining('/get?artist_name=Shlomo+Artzi'),
+    ]);
+  });
+
+  it('prefers synced lyrics from an alias over plain lyrics from the primary names', async () => {
+    const plain = { ...synced, trackName: 'ירח', artistName: 'שלמה ארצי', duration: 231, syncedLyrics: null, plainLyrics: 'א\nב' };
+    const fetchFn = mockFetch([
+      { match: /search\?track_name=ירח/, body: [plain] },
+      { match: /artist_name=Shlomo\+Artzi/, body: latinSynced },
+    ]);
+    expect(await createLrclibSource({ fetchFn }).fetch(he)).toMatchObject({ synced: true });
+  });
+
+  it('keeps the primary plain lyrics when no alias has synced ones, and skips duplicate aliases', async () => {
+    const plain = { ...synced, trackName: 'ירח', artistName: 'שלמה ארצי', duration: 231, syncedLyrics: null, plainLyrics: 'א\nב' };
+    const fetchFn = mockFetch([{ match: /search\?track_name=ירח/, body: [plain] }]);
+    const query = { ...he, aliases: [{ title: 'ירח', artist: 'שלמה ארצי' }, ...he.aliases!] };
+    const result = await createLrclibSource({ fetchFn }).fetch(query);
+    expect(result).toMatchObject({ synced: false, lines: [{ text: 'א' }, { text: 'ב' }] });
+    expect(fetchFn).toHaveBeenCalledTimes(4);
+  });
+
+  it('does not query aliases when the primary names give synced lyrics', async () => {
+    const fetchFn = mockFetch([{ match: /\/api\/get\?/, body: synced }]);
+    await createLrclibSource({ fetchFn }).fetch({ ...yellow, aliases: [{ title: 'Amarillo', artist: 'Coldplay' }] });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('pickBest', () => {
   const track = (over: Partial<LrclibTrack>): LrclibTrack => ({
     id: 1, trackName: 'Song', artistName: 'Artist', duration: 200,

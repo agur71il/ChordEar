@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { parseChordPro, SourceError, type SongQuery } from '@chordear/core';
-import { contentToChordPro, createNagnuSource, parseSearchResults } from './nagnu';
+import { contentToChordPro, createNagnuSource, parseSearchResults, pickBestHit, type NagnuHit } from './nagnu';
 
 const fixture = (name: string) => readFileSync(new URL(`./__fixtures__/${name}`, import.meta.url), 'utf8');
 const searchHtml = fixture('nagnu-search.html');
@@ -94,5 +94,19 @@ describe('nagnu adapter (contract)', () => {
     const error = await createNagnuSource({ fetchFn }).fetch(jerusalem).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(SourceError);
     expect((error as SourceError).kind).toBe('rate-limited');
+  });
+});
+
+describe('nagnu pickBestHit (artist check)', () => {
+  const hit = (title: string, artist: string): NagnuHit => ({ url: `https://www.nagnu.co.il/${title}`, title, artist });
+
+  it('rejects a same-script hit whose title is similar but whose artist differs (coverage run: he-11)', () => {
+    const query: SongQuery = { title: 'שביל הבריחה', artist: 'ריטה', lang: 'he' };
+    expect(pickBestHit([hit('בשביל אל הבריכות', 'חוה אלברשטיין')], query)).toBeNull();
+  });
+
+  it('keeps the right song when the artist matches or is written in another script', () => {
+    expect(pickBestHit([hit('ממעמקים', 'הפרויקט של עידן רייכל')], { title: 'ממעמקים', artist: 'עידן רייכל', lang: 'he' })).not.toBeNull();
+    expect(pickBestHit([hit('שביל הבריחה', 'ריטה')], { title: 'שביל הבריחה', artist: 'Rita', lang: 'he' })).not.toBeNull();
   });
 });

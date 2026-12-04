@@ -16,6 +16,16 @@ export interface SongQuery {
   artist: string;
   durationMs?: number;
   lang: Lang;
+  /**
+   * Other names for the same song (e.g. Latin ↔ Hebrew title/artist). Sources that can use them
+   * (LRCLIB) try them when the primary names don't give a good result; others ignore them.
+   */
+  aliases?: SongAlias[];
+}
+
+export interface SongAlias {
+  title: string;
+  artist: string;
 }
 
 export interface Source<T> {

@@ -1,11 +1,13 @@
 import {
   alignChordsToLyrics,
+  containsHebrew,
   detectLang,
   estimateLineTimes,
   lineText,
   parseChordPro,
   SourceRouter,
   type Lang,
+  type SongAlias,
   type SongQuery as SourceQuery,
   type TimedChordLine,
 } from '@chordear/core';
@@ -14,7 +16,8 @@ import { createNagnuSource } from './adapters/chords/nagnu';
 import { createTab4uSource } from './adapters/chords/tab4u';
 import type { ChordsResult } from './adapters/chords/types';
 import { createUltimateGuitarSource } from './adapters/chords/ultimateGuitar';
-import { createLrclibSource, type LyricsResult } from './adapters/lyrics/lrclib';
+import { createItunesAliasFinder, type AliasFinder } from './adapters/lyrics/itunesAliases';
+import { createLrclibSource, isFinalLyrics, sameNames, type LyricsResult } from './adapters/lyrics/lrclib';
 import { songCacheKey, type SongCache } from './cache';
 
 /** Must match `SongData` in web/src/api/types.ts. */
@@ -44,6 +47,11 @@ export interface SongServiceDeps {
   cache?: SongCache;
   /** Called when the cache fails; the request continues without it. */
   onCacheError?: (error: unknown) => void;
+  /**
+   * Other names for a Hebrew song (e.g. its Latin store names), tried on LRCLIB when no synced lyrics
+   * were found under the requested names. Best effort; omitted = no lookup.
+   */
+  findAliases?: AliasFinder;
 }
 
 /** Priority order; SourceRouter moves sources covering the song's language to the front. */
@@ -60,6 +68,7 @@ export function createDefaultSongDeps(cache?: SongCache): SongServiceDeps {
       createUltimateGuitarSource(),
       createEchordsSource(),
     ]),
+    findAliases: createItunesAliasFinder(),
     ...(cache ? { cache } : {}),
   };
 }
@@ -95,11 +104,40 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
     deps.chords.first(sourceQuery, query.chordsSource),
   ]);
 
-  let lyricsResult = lyricsHit.result;
   const resolved = chordsHit.result?.value;
-  if (!lyricsResult && !query.artist && resolved?.title && resolved.artist) {
-    // Free-text search: retry lyrics with the title/artist the chord site resolved.
-    lyricsResult = (await deps.lyrics.first({ ...sourceQuery, title: resolved.title, artist: resolved.artist })).result;
+  let lyricsResult = lyricsHit.result;
+  const tried: SongAlias[] = [sourceQuery];
+  const retryLyrics = async (candidates: SongAlias[]) => {
+    const fresh = candidates.filter((a) => a.title.trim() && !tried.some((t) => sameNames(t, a)));
+    if (isFinalLyrics(lyricsResult?.value ?? null) || fresh.length === 0) return;
+    tried.push(...fresh);
+    const [first, ...rest] = fresh;
+    const retry = (
+      await deps.lyrics.first({ ...sourceQuery, title: first!.title, artist: first!.artist, ...(rest.length ? { aliases: rest } : {}) })
+    ).result;
+    if (retry && (!lyricsResult || isFinalLyrics(retry.value))) lyricsResult = retry;
+  };
+
+  // Free-text search, or the chord site names the song in another script (Hebrew ↔ Latin):
+  // retry lyrics with the chord site's names.
+  if (resolved?.title && resolved.artist) {
+    const otherScript =
+      containsHebrew(resolved.title) !== containsHebrew(query.title) ||
+      containsHebrew(resolved.artist) !== containsHebrew(query.artist);
+    if (!query.artist || otherScript) await retryLyrics([{ title: resolved.title, artist: resolved.artist }]);
+  }
+  // Hebrew song still without synced lyrics: LRCLIB often only has it under its Latin store names.
+  const hebrewSong = lang === 'he' || containsHebrew(`${resolved?.title ?? ''} ${resolved?.artist ?? ''}`);
+  if (hebrewSong && deps.findAliases && !isFinalLyrics(lyricsResult?.value ?? null)) {
+    const aliasQuery =
+      !query.artist && resolved?.title && resolved.artist ? { ...sourceQuery, title: resolved.title, artist: resolved.artist } : sourceQuery;
+    let aliases: SongAlias[] = [];
+    try {
+      aliases = await deps.findAliases(aliasQuery);
+    } catch {
+      // Best effort: keep what we have.
+    }
+    await retryLyrics(aliases);
   }
 
   const lyrics = lyricsResult && lyricsResult.value.lines.length > 0 ? lyricsResult : null;

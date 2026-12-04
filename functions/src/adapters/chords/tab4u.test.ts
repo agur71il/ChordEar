@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { parseChordPro, SourceError, type SongQuery } from '@chordear/core';
-import { createTab4uSource, parseSearchResults } from './tab4u';
+import { createTab4uSource, parseSearchResults, pickBestHit, type Tab4uHit } from './tab4u';
 
 const fixture = (name: string) => readFileSync(new URL(`./__fixtures__/${name}`, import.meta.url), 'utf8');
 const searchHtml = fixture('tab4u-search.html');
@@ -89,5 +89,22 @@ describe('tab4u adapter (contract)', () => {
     const error = await createTab4uSource({ fetchFn }).fetch(jerusalem).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(SourceError);
     expect((error as SourceError).kind).toBe('rate-limited');
+  });
+});
+
+describe('tab4u pickBestHit (artist check)', () => {
+  const hit = (title: string, artist: string): Tab4uHit => ({ url: `https://www.tab4u.com/${title}`, title, artist });
+
+  it('rejects a same-script hit whose title is similar but whose artist differs (coverage run: edge-new)', () => {
+    const query: SongQuery = { title: 'עיר מדבר', artist: 'עדן בן זקן', lang: 'he' };
+    expect(pickBestHit([hit('מדבר', 'מוש בן ארי')], query)).toBeNull();
+    expect(pickBestHit([hit('מדבר', 'מוש בן ארי'), hit('עיר מדבר', 'עדן בן זקן')], query)?.title).toBe('עיר מדבר');
+  });
+
+  it('keeps partial artist names, cross-script artists and free-text queries', () => {
+    expect(pickBestHit([hit('טודו בום', 'סטטיק')], { title: 'טודו בום', artist: 'סטטיק ובן אל תבורי', lang: 'he' })).not.toBeNull();
+    expect(pickBestHit([hit('ממעמקים', 'הפרוייקט של עידן רייכל')], { title: 'ממעמקים', artist: 'עידן רייכל', lang: 'he' })).not.toBeNull();
+    expect(pickBestHit([hit('Unicorn', 'נועה קירל')], { title: 'Unicorn', artist: 'Noa Kirel', lang: 'en' })).not.toBeNull();
+    expect(pickBestHit([hit('מדבר', 'מוש בן ארי')], { title: 'עיר מדבר', artist: '', lang: 'he' })).not.toBeNull();
   });
 });

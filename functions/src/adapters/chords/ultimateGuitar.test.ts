@@ -130,4 +130,11 @@ describe('pickBestVersion', () => {
   it('rejects results whose title is not similar enough', () => {
     expect(pickBestVersion([version({ song_name: 'Viva La Vida' })], yellow)).toBeNull();
   });
+
+  it('rejects a similar title by another same-script artist, but keeps "Misc" compilation listings', () => {
+    expect(pickBestVersion([version({ artist_name: 'Ed Sheeran' })], yellow)).toBeNull();
+    const shallow = { title: 'Shallow', artist: 'Lady Gaga', lang: 'en' } as const;
+    const listed = version({ song_name: 'A Star Is Born - Shallow', artist_name: 'Misc Soundtrack' });
+    expect(pickBestVersion([listed], shallow)).toBe(listed);
+  });
 });

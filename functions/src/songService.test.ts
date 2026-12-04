@@ -1,4 +1,4 @@
-import type { Source } from '@chordear/core';
+import type { Source, SongQuery as SourceQuery } from '@chordear/core';
 import { SourceRouter } from '@chordear/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChordsResult } from './adapters/chords/types';
@@ -142,5 +142,59 @@ describe('getSong', () => {
     expect(tab4u.fetch).toHaveBeenCalledWith(expect.objectContaining({ title: 'coldplay yellow', artist: '' }));
     expect(lrclib.fetch).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Yellow', artist: 'Coldplay' }));
     expect(song).toMatchObject({ title: 'Yellow', artist: 'Coldplay', synced: true, sources: { lyrics: 'lrclib', chords: 'tab4u' } });
+  });
+
+  describe('alternate names (Hebrew ↔ Latin)', () => {
+    const PLAIN: LyricsResult = { ...LYRICS, synced: false };
+    const hebrewQuery = { title: 'ירח', artist: 'שלמה ארצי' };
+
+    function lyricsBy(byArtist: Record<string, LyricsResult>) {
+      return { id: 'lrclib', langs: ['en', 'he'] as const, fetch: vi.fn(async (q: SourceQuery) => byArtist[q.artist] ?? null) };
+    }
+
+    it('retries lyrics with the chord site names when they are in another script', async () => {
+      const lrclib = lyricsBy({ 'נועה קירל': LYRICS });
+      const tab4u = source('tab4u', ['en'], { ...CHORDS, title: 'Unicorn', artist: 'נועה קירל' });
+      const findAliases = vi.fn(async () => []);
+      const song = await getSong(
+        { title: 'Unicorn', artist: 'Noa Kirel' },
+        { lyrics: new SourceRouter([lrclib]), chords: new SourceRouter([tab4u]), findAliases },
+      );
+      expect(lrclib.fetch).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Unicorn', artist: 'נועה קירל' }));
+      expect(song).toMatchObject({ title: 'Unicorn', artist: 'Noa Kirel', synced: true, sources: { lyrics: 'lrclib' } });
+      expect(findAliases).not.toHaveBeenCalled();
+    });
+
+    it('looks up aliases for a Hebrew song without synced lyrics and prefers synced over plain', async () => {
+      const lrclib = lyricsBy({ 'שלמה ארצי': PLAIN, 'Shlomo Artzi': LYRICS });
+      const findAliases = vi.fn(async () => [
+        { title: 'Yareach', artist: 'Shlomo Artzi' },
+        { title: 'Yareah', artist: 'Shlomo Artzi' },
+      ]);
+      const song = await getSong(hebrewQuery, { lyrics: new SourceRouter([lrclib]), chords: new SourceRouter([]), findAliases });
+      expect(findAliases).toHaveBeenCalledWith(expect.objectContaining({ ...hebrewQuery, lang: 'he' }));
+      expect(lrclib.fetch).toHaveBeenLastCalledWith(
+        expect.objectContaining({ title: 'Yareach', artist: 'Shlomo Artzi', aliases: [{ title: 'Yareah', artist: 'Shlomo Artzi' }] }),
+      );
+      expect(song).toMatchObject({ title: 'ירח', artist: 'שלמה ארצי', synced: true });
+    });
+
+    it('keeps the plain lyrics when the aliases find nothing better, and survives a failing alias lookup', async () => {
+      const lrclib = lyricsBy({ 'שלמה ארצי': PLAIN });
+      const found = vi.fn(async () => [{ title: 'Yareach', artist: 'Shlomo Artzi' }]);
+      const song = await getSong(hebrewQuery, { lyrics: new SourceRouter([lrclib]), chords: new SourceRouter([]), findAliases: found });
+      expect(song).toMatchObject({ synced: false, sources: { lyrics: 'lrclib' } });
+
+      const failing = vi.fn(async () => Promise.reject(new Error('down')));
+      const again = await getSong(hebrewQuery, { lyrics: new SourceRouter([lrclib]), chords: new SourceRouter([]), findAliases: failing });
+      expect(again).toMatchObject({ synced: false });
+    });
+
+    it('skips the alias lookup when synced lyrics were found, and for English songs', async () => {
+      const findAliases = vi.fn(async () => [{ title: 'X', artist: 'Y' }]);
+      await getSong(hebrewQuery, { ...deps(LYRICS, CHORDS).deps, findAliases });
+      await getSong(query, { ...deps(null, CHORDS).deps, findAliases });
+      expect(findAliases).not.toHaveBeenCalled();
+    });
   });
 });
