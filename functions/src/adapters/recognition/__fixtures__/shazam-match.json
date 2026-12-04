@@ -1,0 +1,64 @@
+{
+  "matches": [
+    {
+      "id": "499373138",
+      "offset": 60.00659375,
+      "timeskew": -0.00019073486,
+      "frequencyskew": 0.00004029274
+    },
+    {
+      "id": "535325843",
+      "offset": 343.3065,
+      "timeskew": -0.00010371208,
+      "frequencyskew": 0.00024163723
+    }
+  ],
+  "location": {
+    "accuracy": 0.01
+  },
+  "timestamp": 1796399141499,
+  "timezone": "Europe/London",
+  "track": {
+    "layout": "5",
+    "type": "MUSIC",
+    "key": "218585963",
+    "title": "Monkeys Spinning Monkeys",
+    "subtitle": "Kevin MacLeod & Kevin",
+    "hub": {
+      "type": "APPLEMUSIC",
+      "actions": [
+        {
+          "name": "apple",
+          "type": "applemusicplay",
+          "id": "1667934060"
+        }
+      ]
+    },
+    "sections": [
+      {
+        "type": "SONG",
+        "tabname": "Song",
+        "metadata": [
+          {
+            "title": "Album",
+            "text": "Monkeys Spinning Monkeys - Single"
+          },
+          {
+            "title": "Label",
+            "text": "Kevin MacLeod"
+          },
+          {
+            "title": "Released",
+            "text": "2019"
+          }
+        ]
+      }
+    ],
+    "url": "https://www.shazam.com/track/218585963/monkeys-spinning-monkeys",
+    "genres": {
+      "primary": "Soundtrack"
+    },
+    "isrc": "USUAN1400011"
+  },
+  "tagid": "FB3C6F51-AD75-4A3C-A095-04643E583AFB"
+}

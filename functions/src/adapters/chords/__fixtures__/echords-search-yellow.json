@@ -1,0 +1,746 @@
+{
+ "videos": {
+  "hits": [],
+  "total": 0
+ },
+ "songs": {
+  "hits": [
+   {
+    "ID_MUSICA": 6578,
+    "TITULO": "Yellow",
+    "ARTISTA": "Coldplay",
+    "COD_TITULO": "yellow",
+    "COD_ARTISTA": "coldplay",
+    "QT_HITS": 317871,
+    "INSTRUMENTOS": [
+     {
+      "SLUG": "chords",
+      "INSTRUMENTO": "Guitar",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "ukulele",
+      "INSTRUMENTO": "Ukulele",
+      "LANG": [
+       "en",
+       "es",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "tabs",
+      "INSTRUMENTO": "Tabs",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "keyboards",
+      "INSTRUMENTO": "Keyboards",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "bass",
+      "INSTRUMENTO": "Bass",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "drums",
+      "INSTRUMENTO": "Drums",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "harmonica",
+      "INSTRUMENTO": "Harmonica",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "cavaco",
+      "INSTRUMENTO": "Cavaco",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     }
+    ]
+   },
+   {
+    "ID_MUSICA": 75281,
+    "TITULO": "Yellow (ver. 2)",
+    "ARTISTA": "Coldplay",
+    "COD_TITULO": "yellow-ver-2",
+    "COD_ARTISTA": "coldplay",
+    "QT_HITS": 17614,
+    "INSTRUMENTOS": [
+     {
+      "SLUG": "chords",
+      "INSTRUMENTO": "Guitar",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "ukulele",
+      "INSTRUMENTO": "Ukulele",
+      "LANG": [
+       "en",
+       "es",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "keyboards",
+      "INSTRUMENTO": "Keyboards",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "cavaco",
+      "INSTRUMENTO": "Cavaco",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     }
+    ]
+   },
+   {
+    "ID_MUSICA": 93326,
+    "TITULO": "Yellow (ver. 3)",
+    "ARTISTA": "Coldplay",
+    "COD_TITULO": "yellow-ver-3",
+    "COD_ARTISTA": "coldplay",
+    "QT_HITS": 12018,
+    "INSTRUMENTOS": [
+     {
+      "SLUG": "chords",
+      "INSTRUMENTO": "Guitar",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "ukulele",
+      "INSTRUMENTO": "Ukulele",
+      "LANG": [
+       "en",
+       "es",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "keyboards",
+      "INSTRUMENTO": "Keyboards",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "cavaco",
+      "INSTRUMENTO": "Cavaco",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     }
+    ]
+   },
+   {
+    "ID_MUSICA": 24148,
+    "TITULO": "Yellow (ver. 3)",
+    "ARTISTA": "Coldplay",
+    "COD_TITULO": "yellow-ver-3",
+    "COD_ARTISTA": "coldplay",
+    "QT_HITS": 861,
+    "INSTRUMENTOS": [
+     {
+      "SLUG": "drums",
+      "INSTRUMENTO": "Drums",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     }
+    ]
+   },
+   {
+    "ID_MUSICA": 35064,
+    "TITULO": "Yellow (ver. 2)",
+    "ARTISTA": "Coldplay",
+    "COD_TITULO": "yellow-ver-2",
+    "COD_ARTISTA": "coldplay",
+    "QT_HITS": 9156,
+    "INSTRUMENTOS": [
+     {
+      "SLUG": "tabs",
+      "INSTRUMENTO": "Tabs",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     }
+    ]
+   },
+   {
+    "ID_MUSICA": 75386,
+    "TITULO": "Yellow (ver. 3)",
+    "ARTISTA": "Coldplay",
+    "COD_TITULO": "yellow-ver-3",
+    "COD_ARTISTA": "coldplay",
+    "QT_HITS": 3574,
+    "INSTRUMENTOS": [
+     {
+      "SLUG": "tabs",
+      "INSTRUMENTO": "Tabs",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     }
+    ]
+   },
+   {
+    "ID_MUSICA": 24147,
+    "TITULO": "Yellow (ver. 2)",
+    "ARTISTA": "Coldplay",
+    "COD_TITULO": "yellow-ver-2",
+    "COD_ARTISTA": "coldplay",
+    "QT_HITS": 1422,
+    "INSTRUMENTOS": [
+     {
+      "SLUG": "drums",
+      "INSTRUMENTO": "Drums",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     }
+    ]
+   },
+   {
+    "ID_MUSICA": 576152,
+    "TITULO": "Coldplay - Yellow - The Cranberries - Linger",
+    "ARTISTA": "Misc Mashups",
+    "COD_TITULO": "coldplay-yellow-the-cranberries-linger",
+    "COD_ARTISTA": "misc-mashups",
+    "QT_HITS": 62,
+    "INSTRUMENTOS": [
+     {
+      "SLUG": "chords",
+      "INSTRUMENTO": "Guitar",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "ukulele",
+      "INSTRUMENTO": "Ukulele",
+      "LANG": [
+       "en",
+       "es",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "keyboards",
+      "INSTRUMENTO": "Keyboards",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "cavaco",
+      "INSTRUMENTO": "Cavaco",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     }
+    ]
+   },
+   {
+    "ID_MUSICA": 85190,
+    "TITULO": "Yellow (ver. 2)",
+    "ARTISTA": "Coldplay",
+    "COD_TITULO": "yellow-ver-2",
+    "COD_ARTISTA": "coldplay",
+    "QT_HITS": 106832,
+    "INSTRUMENTOS": [
+     {
+      "SLUG": "chords",
+      "INSTRUMENTO": "Guitar",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "ukulele",
+      "INSTRUMENTO": "Ukulele",
+      "LANG": [
+       "en",
+       "es",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "keyboards",
+      "INSTRUMENTO": "Keyboards",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "cavaco",
+      "INSTRUMENTO": "Cavaco",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     }
+    ]
+   },
+   {
+    "ID_MUSICA": 63959,
+    "TITULO": "Fix You",
+    "ARTISTA": "Coldplay",
+    "COD_TITULO": "fix-you",
+    "COD_ARTISTA": "coldplay",
+    "QT_HITS": 189588,
+    "INSTRUMENTOS": [
+     {
+      "SLUG": "chords",
+      "INSTRUMENTO": "Guitar",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "ukulele",
+      "INSTRUMENTO": "Ukulele",
+      "LANG": [
+       "en",
+       "es",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "tabs",
+      "INSTRUMENTO": "Tabs",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "keyboards",
+      "INSTRUMENTO": "Keyboards",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "cavaco",
+      "INSTRUMENTO": "Cavaco",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     }
+    ]
+   },
+   {
+    "ID_MUSICA": 125240,
+    "TITULO": "Viva La Vida",
+    "ARTISTA": "Coldplay",
+    "COD_TITULO": "viva-la-vida",
+    "COD_ARTISTA": "coldplay",
+    "QT_HITS": 144090,
+    "INSTRUMENTOS": [
+     {
+      "SLUG": "chords",
+      "INSTRUMENTO": "Guitar",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "ukulele",
+      "INSTRUMENTO": "Ukulele",
+      "LANG": [
+       "en",
+       "es",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "tabs",
+      "INSTRUMENTO": "Tabs",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "keyboards",
+      "INSTRUMENTO": "Keyboards",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "cavaco",
+      "INSTRUMENTO": "Cavaco",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     }
+    ]
+   },
+   {
+    "ID_MUSICA": 6570,
+    "TITULO": "Clocks",
+    "ARTISTA": "Coldplay",
+    "COD_TITULO": "clocks",
+    "COD_ARTISTA": "coldplay",
+    "QT_HITS": 292473,
+    "INSTRUMENTOS": [
+     {
+      "SLUG": "chords",
+      "INSTRUMENTO": "Guitar",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "ukulele",
+      "INSTRUMENTO": "Ukulele",
+      "LANG": [
+       "en",
+       "es",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "tabs",
+      "INSTRUMENTO": "Tabs",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "keyboards",
+      "INSTRUMENTO": "Keyboards",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "bass",
+      "INSTRUMENTO": "Bass",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "drums",
+      "INSTRUMENTO": "Drums",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "harmonica",
+      "INSTRUMENTO": "Harmonica",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "cavaco",
+      "INSTRUMENTO": "Cavaco",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     }
+    ]
+   },
+   {
+    "ID_MUSICA": 241975,
+    "TITULO": "A Sky Full Of Stars",
+    "ARTISTA": "Coldplay",
+    "COD_TITULO": "a-sky-full-of-stars",
+    "COD_ARTISTA": "coldplay",
+    "QT_HITS": 51761,
+    "INSTRUMENTOS": [
+     {
+      "SLUG": "chords",
+      "INSTRUMENTO": "Guitar",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "ukulele",
+      "INSTRUMENTO": "Ukulele",
+      "LANG": [
+       "en",
+       "es",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "keyboards",
+      "INSTRUMENTO": "Keyboards",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "cavaco",
+      "INSTRUMENTO": "Cavaco",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     }
+    ]
+   },
+   {
+    "ID_MUSICA": 15800,
+    "TITULO": "Sparks",
+    "ARTISTA": "Coldplay",
+    "COD_TITULO": "sparks",
+    "COD_ARTISTA": "coldplay",
+    "QT_HITS": 64218,
+    "INSTRUMENTOS": [
+     {
+      "SLUG": "chords",
+      "INSTRUMENTO": "Guitar",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "ukulele",
+      "INSTRUMENTO": "Ukulele",
+      "LANG": [
+       "en",
+       "es",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "tabs",
+      "INSTRUMENTO": "Tabs",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "keyboards",
+      "INSTRUMENTO": "Keyboards",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "bass",
+      "INSTRUMENTO": "Bass",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "drums",
+      "INSTRUMENTO": "Drums",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "cavaco",
+      "INSTRUMENTO": "Cavaco",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     }
+    ]
+   },
+   {
+    "ID_MUSICA": 24142,
+    "TITULO": "The Scientist (ver. 2)",
+    "ARTISTA": "Coldplay",
+    "COD_TITULO": "the-scientist-ver-2",
+    "COD_ARTISTA": "coldplay",
+    "QT_HITS": 26315,
+    "INSTRUMENTOS": [
+     {
+      "SLUG": "chords",
+      "INSTRUMENTO": "Guitar",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "ukulele",
+      "INSTRUMENTO": "Ukulele",
+      "LANG": [
+       "en",
+       "es",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "keyboards",
+      "INSTRUMENTO": "Keyboards",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "drums",
+      "INSTRUMENTO": "Drums",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     },
+     {
+      "SLUG": "cavaco",
+      "INSTRUMENTO": "Cavaco",
+      "LANG": [
+       "en",
+       "de",
+       "fr"
+      ]
+     }
+    ]
+   }
+  ],
+  "total": 271
+ },
+ "artists": {
+  "hits": [],
+  "total": 0
+ },
+ "albums": {
+  "hits": [],
+  "total": 0
+ },
+ "lyrics": {
+  "hits": [],
+  "total": 0
+ },
+ "composers": {
+  "hits": [],
+  "total": 0
+ }
+}

@@ -1,0 +1,12 @@
+{
+  "status": "success",
+  "result": {
+    "artist": "Kevin MacLeod",
+    "title": "Monkeys Spinning Monkeys",
+    "album": "Monkeys Spinning Monkeys - Single",
+    "release_date": "2019-01-01",
+    "label": "Kevin MacLeod",
+    "timecode": "01:00",
+    "song_link": "https://lis.tn/example"
+  }
+}
