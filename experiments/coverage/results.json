@@ -1,0 +1,2351 @@
+{
+  "runAt": "2026-12-04T16:42:47.900Z",
+  "node": "v26.13.0",
+  "totalRequests": 272,
+  "delayMs": 1500,
+  "songs": [
+    {
+      "id": "he-01",
+      "title": "אני ואתה",
+      "artist": "אריק איינשטיין",
+      "lang": "he",
+      "group": "he-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 192,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 18,
+        "durationMs": 211400,
+        "storeMeta": {
+          "artist": "Arik Einstein",
+          "title": "Ani Veata",
+          "outcome": "not-found"
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 582,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/2601_%D7%90%D7%A8%D7%99%D7%A7_%D7%90%D7%99%D7%99%D7%A0%D7%A9%D7%98%D7%99%D7%99%D7%9F_-_%D7%90%D7%A0%D7%99_%D7%95%D7%90%D7%AA%D7%94.html",
+          "matchedTitle": "אני ואתה",
+          "matchedArtist": "אריק איינשטיין",
+          "lyricLineCount": 19,
+          "chordCount": 108,
+          "alignRatio": 1,
+          "alignAgainst": "synced"
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 146,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%90%D7%A8%D7%99%D7%A7_%D7%90%D7%99%D7%99%D7%A0%D7%A9%D7%98%D7%99%D7%99%D7%9F/%D7%90%D7%A0%D7%99_%D7%95%D7%90%D7%AA%D7%94/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "אני ואתה",
+          "matchedArtist": "אריק איינשטיין",
+          "lyricLineCount": 14,
+          "chordCount": 118,
+          "alignRatio": 0.8,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "he-02",
+      "title": "הפרח בגני",
+      "artist": "זוהר ארגוב",
+      "lang": "he",
+      "group": "he-popular",
+      "lyrics": {
+        "outcome": "not-found",
+        "latencyMs": 209,
+        "requests": 2,
+        "httpStatuses": [
+          404,
+          200
+        ],
+        "relaxed": {
+          "hits": 14,
+          "titleMatches": 14,
+          "titleArtistMatches": 0,
+          "titleArtistSynced": 0
+        },
+        "storeMeta": {
+          "artist": "Zohar Argov",
+          "title": "הפרח בגני",
+          "outcome": "found",
+          "synced": true,
+          "plainOnly": false
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 627,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/1463_%D7%96%D7%95%D7%94%D7%A8_%D7%90%D7%A8%D7%92%D7%95%D7%91_-_%D7%94%D7%A4%D7%A8%D7%97_%D7%91%D7%92%D7%A0%D7%99.html",
+          "matchedTitle": "הפרח בגני",
+          "matchedArtist": "זוהר ארגוב",
+          "lyricLineCount": 34,
+          "chordCount": 118
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 487,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%96%D7%95%D7%94%D7%A8_%D7%90%D7%A8%D7%92%D7%95%D7%91/%D7%94%D7%A4%D7%A8%D7%97_%D7%91%D7%92%D7%A0%D7%99/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "הפרח בגני",
+          "matchedArtist": "זוהר ארגוב",
+          "lyricLineCount": 20,
+          "chordCount": 78
+        }
+      }
+    },
+    {
+      "id": "he-03",
+      "title": "רכבת לילה לקהיר",
+      "artist": "משינה",
+      "lang": "he",
+      "group": "he-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 103,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 15,
+        "durationMs": 219000,
+        "storeMeta": {
+          "artist": "Mashina",
+          "title": "רכבת לילה לקהיר",
+          "outcome": "found",
+          "synced": true,
+          "plainOnly": false
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 585,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/2045_%D7%9E%D7%A9%D7%99%D7%A0%D7%94_-_%D7%A8%D7%9B%D7%91%D7%AA_%D7%9C%D7%99%D7%9C%D7%94.html",
+          "matchedTitle": "רכבת לילה",
+          "matchedArtist": "משינה",
+          "lyricLineCount": 23,
+          "chordCount": 60,
+          "alignRatio": 1,
+          "alignAgainst": "synced"
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 369,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%9E%D7%A9%D7%99%D7%A0%D7%94/%D7%A8%D7%9B%D7%91%D7%AA_%D7%9C%D7%99%D7%9C%D7%94_%D7%9C%D7%A7%D7%94%D7%99%D7%A8/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "רכבת לילה לקהיר",
+          "matchedArtist": "משינה",
+          "lyricLineCount": 14,
+          "chordCount": 18,
+          "alignRatio": 1,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "he-04",
+      "title": "ירח",
+      "artist": "שלמה ארצי",
+      "lang": "he",
+      "group": "he-popular",
+      "lyrics": {
+        "outcome": "not-found",
+        "latencyMs": 321,
+        "requests": 2,
+        "httpStatuses": [
+          404,
+          200
+        ],
+        "relaxed": {
+          "hits": 20,
+          "titleMatches": 20,
+          "titleArtistMatches": 0,
+          "titleArtistSynced": 0
+        },
+        "storeMeta": {
+          "artist": "Shlomo Artzi",
+          "title": "ירח",
+          "outcome": "found",
+          "synced": true,
+          "plainOnly": false
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 625,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/2503_%D7%A9%D7%9C%D7%9E%D7%94_%D7%90%D7%A8%D7%A6%D7%99_-_%D7%99%D7%A8%D7%97.html",
+          "matchedTitle": "ירח",
+          "matchedArtist": "שלמה ארצי",
+          "lyricLineCount": 41,
+          "chordCount": 107
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 406,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%A9%D7%9C%D7%9E%D7%94_%D7%90%D7%A8%D7%A6%D7%99/%D7%99%D7%A8%D7%97/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "ירח",
+          "matchedArtist": "שלמה ארצי",
+          "lyricLineCount": 28,
+          "chordCount": 67
+        }
+      }
+    },
+    {
+      "id": "he-05",
+      "title": "מחכים למשיח",
+      "artist": "שלום חנוך",
+      "lang": "he",
+      "group": "he-popular",
+      "lyrics": {
+        "outcome": "not-found",
+        "latencyMs": 222,
+        "requests": 2,
+        "httpStatuses": [
+          404,
+          200
+        ],
+        "relaxed": {
+          "hits": 6,
+          "titleMatches": 6,
+          "titleArtistMatches": 0,
+          "titleArtistSynced": 0
+        },
+        "storeMeta": {
+          "artist": "Shalom Hanoch",
+          "title": "מחכים למשיח",
+          "outcome": "found",
+          "synced": true,
+          "plainOnly": false
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 670,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/2440_%D7%A9%D7%9C%D7%95%D7%9D_%D7%97%D7%A0%D7%95%D7%9A_-_%D7%9E%D7%97%D7%9B%D7%99%D7%9D_%D7%9C%D7%9E%D7%A9%D7%99%D7%97.html",
+          "matchedTitle": "מחכים למשיח",
+          "matchedArtist": "שלום חנוך",
+          "lyricLineCount": 93,
+          "chordCount": 151
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 428,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%A9%D7%9C%D7%95%D7%9D_%D7%97%D7%A0%D7%95%D7%9A/%D7%9E%D7%97%D7%9B%D7%99%D7%9D_%D7%9C%D7%9E%D7%A9%D7%99%D7%97/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "מחכים למשיח",
+          "matchedArtist": "שלום חנוך",
+          "lyricLineCount": 86,
+          "chordCount": 167
+        }
+      }
+    },
+    {
+      "id": "he-06",
+      "title": "ממעמקים",
+      "artist": "עידן רייכל",
+      "lang": "he",
+      "group": "he-popular",
+      "lyrics": {
+        "outcome": "not-found",
+        "latencyMs": 236,
+        "requests": 2,
+        "httpStatuses": [
+          404,
+          200
+        ],
+        "relaxed": {
+          "hits": 15,
+          "titleMatches": 15,
+          "titleArtistMatches": 0,
+          "titleArtistSynced": 0
+        },
+        "storeMeta": {
+          "artist": "The Idan Raichel Project",
+          "title": "Mi'Ma'amakim",
+          "outcome": "found",
+          "synced": true,
+          "plainOnly": false
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 544,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/2167_%D7%94%D7%A4%D7%A8%D7%95%D7%99%D7%99%D7%A7%D7%98_%D7%A9%D7%9C_%D7%A2%D7%99%D7%93%D7%9F_%D7%A8%D7%99%D7%99%D7%9B%D7%9C_-_%D7%9E%D7%9E%D7%A2%D7%9E%D7%A7%D7%99%D7%9D.html",
+          "matchedTitle": "ממעמקים",
+          "matchedArtist": "הפרוייקט של עידן רייכל",
+          "lyricLineCount": 57,
+          "chordCount": 182
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 645,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%94%D7%A4%D7%A8%D7%95%D7%99%D7%A7%D7%98_%D7%A9%D7%9C_%D7%A2%D7%99%D7%93%D7%9F_%D7%A8%D7%99%D7%99%D7%9B%D7%9C/%D7%9E%D7%9E%D7%A2%D7%9E%D7%A7%D7%99%D7%9D/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "ממעמקים",
+          "matchedArtist": "הפרויקט של עידן רייכל",
+          "lyricLineCount": 30,
+          "chordCount": 101
+        }
+      }
+    },
+    {
+      "id": "he-07",
+      "title": "תל אביב",
+      "artist": "עומר אדם",
+      "lang": "he",
+      "group": "he-popular",
+      "lyrics": {
+        "outcome": "not-found",
+        "latencyMs": 273,
+        "requests": 2,
+        "httpStatuses": [
+          404,
+          200
+        ],
+        "relaxed": {
+          "hits": 20,
+          "titleMatches": 20,
+          "titleArtistMatches": 0,
+          "titleArtistSynced": 0
+        },
+        "storeMeta": {
+          "artist": "Omer Adam",
+          "title": "תל אביב",
+          "outcome": "found",
+          "synced": true,
+          "plainOnly": false
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 552,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/7507_%D7%A2%D7%95%D7%9E%D7%A8_%D7%90%D7%93%D7%9D_-_%D7%AA%D7%9C_%D7%90%D7%91%D7%99%D7%91.html",
+          "matchedTitle": "תל אביב",
+          "matchedArtist": "עומר אדם",
+          "lyricLineCount": 25,
+          "chordCount": 21
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 395,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%A2%D7%95%D7%9E%D7%A8_%D7%90%D7%93%D7%9D/%D7%AA%D7%9C_%D7%90%D7%91%D7%99%D7%91/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "תל אביב",
+          "matchedArtist": "עומר אדם",
+          "lyricLineCount": 49,
+          "chordCount": 67
+        }
+      }
+    },
+    {
+      "id": "he-08",
+      "title": "יו יה",
+      "artist": "כוורת",
+      "lang": "he",
+      "group": "he-popular",
+      "lyrics": {
+        "outcome": "not-found",
+        "latencyMs": 216,
+        "requests": 2,
+        "httpStatuses": [
+          404,
+          200
+        ],
+        "relaxed": {
+          "hits": 1,
+          "titleMatches": 1,
+          "titleArtistMatches": 0,
+          "titleArtistSynced": 0
+        },
+        "storeMeta": {
+          "artist": "kaveret",
+          "title": "יו יה",
+          "outcome": "not-found"
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 784,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/1053_%D7%9B%D7%95%D7%95%D7%A8%D7%AA_-_%D7%99%D7%95_%D7%99%D7%94.html",
+          "matchedTitle": "יו יה",
+          "matchedArtist": "כוורת",
+          "lyricLineCount": 30,
+          "chordCount": 93
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 437,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%9B%D7%95%D7%95%D7%A8%D7%AA/%D7%99%D7%95_%D7%99%D7%94/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "יו יה",
+          "matchedArtist": "כוורת",
+          "lyricLineCount": 32,
+          "chordCount": 104
+        }
+      }
+    },
+    {
+      "id": "he-09",
+      "title": "שירת הסטיקר",
+      "artist": "הדג נחש",
+      "lang": "he",
+      "group": "he-popular",
+      "lyrics": {
+        "outcome": "not-found",
+        "latencyMs": 210,
+        "requests": 2,
+        "httpStatuses": [
+          404,
+          200
+        ],
+        "relaxed": {
+          "hits": 2,
+          "titleMatches": 2,
+          "titleArtistMatches": 0,
+          "titleArtistSynced": 0
+        },
+        "storeMeta": {
+          "artist": "Hadag Nahash",
+          "title": "שירת הסטיקר",
+          "outcome": "found",
+          "synced": true,
+          "plainOnly": false
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 715,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/1242_%D7%94%D7%93%D7%92_%D7%A0%D7%97%D7%A9_-_%D7%A9%D7%99%D7%A8%D7%AA_%D7%94%D7%A1%D7%98%D7%99%D7%A7%D7%A8.html",
+          "matchedTitle": "שירת הסטיקר",
+          "matchedArtist": "הדג נחש",
+          "lyricLineCount": 48,
+          "chordCount": 84
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 556,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%94%D7%93%D7%92_%D7%A0%D7%97%D7%A9/%D7%A9%D7%99%D7%A8%D7%AA_%D7%94%D7%A1%D7%98%D7%99%D7%A7%D7%A8/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "שירת הסטיקר",
+          "matchedArtist": "הדג נחש",
+          "lyricLineCount": 27,
+          "chordCount": 77
+        }
+      }
+    },
+    {
+      "id": "he-10",
+      "title": "עכשיו מעונן",
+      "artist": "אביב גפן",
+      "lang": "he",
+      "group": "he-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 237,
+        "requests": 2,
+        "httpStatuses": [
+          200,
+          200
+        ],
+        "synced": false,
+        "plainOnly": true,
+        "instrumental": false,
+        "lineCount": 29,
+        "durationMs": 182533,
+        "storeMeta": {
+          "artist": "Aviv Geffen",
+          "title": "עכשיו מעונן",
+          "outcome": "found",
+          "synced": true,
+          "plainOnly": false
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 504,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/127_%D7%90%D7%91%D7%99%D7%91_%D7%92%D7%A4%D7%9F_-_%D7%A2%D7%9B%D7%A9%D7%99%D7%95_%D7%9E%D7%A2%D7%95%D7%A0%D7%9F.html",
+          "matchedTitle": "עכשיו מעונן",
+          "matchedArtist": "אביב גפן",
+          "lyricLineCount": 29,
+          "chordCount": 49,
+          "alignRatio": 1,
+          "alignAgainst": "plain"
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 431,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%90%D7%91%D7%99%D7%91_%D7%92%D7%A4%D7%9F/%D7%A2%D7%9B%D7%A9%D7%99%D7%95_%D7%9E%D7%A2%D7%95%D7%A0%D7%9F/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "עכשיו מעונן",
+          "matchedArtist": "אביב גפן",
+          "lyricLineCount": 25,
+          "chordCount": 37,
+          "alignRatio": 1,
+          "alignAgainst": "plain"
+        }
+      }
+    },
+    {
+      "id": "he-11",
+      "title": "שביל הבריחה",
+      "artist": "ריטה",
+      "lang": "he",
+      "group": "he-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 99,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 32,
+        "durationMs": 209000,
+        "storeMeta": {
+          "artist": "Rita",
+          "title": "שביל הבריחה",
+          "outcome": "not-found"
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 508,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/2312_%D7%A8%D7%99%D7%98%D7%94_-_%D7%A9%D7%91%D7%99%D7%9C_%D7%94%D7%91%D7%A8%D7%99%D7%97%D7%94.html",
+          "matchedTitle": "שביל הבריחה",
+          "matchedArtist": "ריטה",
+          "lyricLineCount": 19,
+          "chordCount": 85,
+          "alignRatio": 0.839,
+          "alignAgainst": "synced"
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 585,
+          "requests": 3,
+          "httpStatuses": [
+            200,
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%97%D7%95%D7%94_%D7%90%D7%9C%D7%91%D7%A8%D7%A9%D7%98%D7%99%D7%99%D7%9F/%D7%91%D7%A9%D7%91%D7%99%D7%9C_%D7%90%D7%9C_%D7%94%D7%91%D7%A8%D7%99%D7%9B%D7%95%D7%AA/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "בשביל אל הבריכות",
+          "matchedArtist": "חוה אלברשטיין",
+          "lyricLineCount": 24,
+          "chordCount": 167,
+          "alignRatio": 0,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "he-12",
+      "title": "טודו בום",
+      "artist": "סטטיק ובן אל תבורי",
+      "lang": "he",
+      "group": "he-popular",
+      "lyrics": {
+        "outcome": "not-found",
+        "latencyMs": 287,
+        "requests": 2,
+        "httpStatuses": [
+          404,
+          200
+        ],
+        "relaxed": {
+          "hits": 1,
+          "titleMatches": 1,
+          "titleArtistMatches": 0,
+          "titleArtistSynced": 0
+        },
+        "storeMeta": {
+          "artist": "Static",
+          "title": "Tudo Bom",
+          "outcome": "found",
+          "synced": true,
+          "plainOnly": false
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 702,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/7694_%D7%A1%D7%98%D7%98%D7%99%D7%A7_%D7%95%D7%91%D7%9F_%D7%90%D7%9C_%D7%AA%D7%91%D7%95%D7%A8%D7%99_-_%D7%98%D7%95%D7%93%D7%95_%D7%91%D7%95%D7%9D.html",
+          "matchedTitle": "טודו בום",
+          "matchedArtist": "סטטיק",
+          "lyricLineCount": 55,
+          "chordCount": 107
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 387,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%A1%D7%98%D7%98%D7%99%D7%A7_%D7%95%D7%91%D7%9F_%D7%90%D7%9C_%D7%AA%D7%91%D7%95%D7%A8%D7%99/%D7%98%D7%95%D7%93%D7%95_%D7%91%D7%95%D7%9D/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "טודו בום",
+          "matchedArtist": "סטטיק ובן אל תבורי",
+          "lyricLineCount": 47,
+          "chordCount": 95
+        }
+      }
+    },
+    {
+      "id": "he-13",
+      "title": "הלב שלי",
+      "artist": "ישי ריבו",
+      "lang": "he",
+      "group": "he-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 193,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 45,
+        "durationMs": 239000,
+        "storeMeta": {
+          "artist": "Ishay Ribo",
+          "title": "הלב שלי",
+          "outcome": "found",
+          "synced": true,
+          "plainOnly": false
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 703,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/66568_%D7%99%D7%A9%D7%99_%D7%A8%D7%99%D7%91%D7%95_-_%D7%94%D7%9C%D7%91_%D7%A9%D7%9C%D7%99.html",
+          "matchedTitle": "הלב שלי",
+          "matchedArtist": "ישי ריבו",
+          "matchOk": true,
+          "lyricLineCount": 46,
+          "chordCount": 98,
+          "alignRatio": 0.905,
+          "alignAgainst": "synced"
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 458,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%99%D7%A9%D7%99_%D7%A8%D7%99%D7%91%D7%95/%D7%94%D7%9C%D7%91_%D7%A9%D7%9C%D7%99/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "הלב שלי",
+          "matchedArtist": "ישי ריבו",
+          "matchOk": true,
+          "lyricLineCount": 35,
+          "chordCount": 101,
+          "alignRatio": 0.881,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "he-14",
+      "title": "מלכת היופי",
+      "artist": "אייל גולן",
+      "lang": "he",
+      "group": "he-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 212,
+        "requests": 2,
+        "httpStatuses": [
+          200,
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 43,
+        "durationMs": 235000,
+        "storeMeta": {
+          "artist": "Eyal Golan",
+          "title": "Malkat Hayofi Sheli",
+          "outcome": "found",
+          "synced": true,
+          "plainOnly": false
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 499,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/416_%D7%90%D7%99%D7%99%D7%9C_%D7%92%D7%95%D7%9C%D7%9F_-_%D7%9E%D7%9C%D7%9B%D7%AA_%D7%94%D7%99%D7%95%D7%A4%D7%99_%D7%A9%D7%9C%D7%99.html",
+          "matchedTitle": "מלכת היופי שלי",
+          "matchedArtist": "אייל גולן",
+          "lyricLineCount": 27,
+          "chordCount": 67,
+          "alignRatio": 1,
+          "alignAgainst": "synced"
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 438,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%90%D7%99%D7%99%D7%9C_%D7%92%D7%95%D7%9C%D7%9F/%D7%9E%D7%9C%D7%9B%D7%AA_%D7%94%D7%99%D7%95%D7%A4%D7%99_%D7%A9%D7%9C%D7%99/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "מלכת היופי שלי",
+          "matchedArtist": "אייל גולן",
+          "lyricLineCount": 24,
+          "chordCount": 72,
+          "alignRatio": 1,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "he-15",
+      "title": "נסיכה שלי",
+      "artist": "עברי לידר",
+      "lang": "he",
+      "group": "he-popular",
+      "lyrics": {
+        "outcome": "not-found",
+        "latencyMs": 233,
+        "requests": 2,
+        "httpStatuses": [
+          404,
+          200
+        ],
+        "relaxed": {
+          "hits": 2,
+          "titleMatches": 2,
+          "titleArtistMatches": 0,
+          "titleArtistSynced": 0
+        },
+        "storeMeta": {
+          "artist": "Ivri Lider",
+          "title": "נסיכה שלי",
+          "outcome": "found",
+          "synced": true,
+          "plainOnly": false
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 641,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/66580_%D7%A2%D7%91%D7%A8%D7%99_%D7%9C%D7%99%D7%93%D7%A8_-_%D7%A0%D7%A1%D7%99%D7%9B%D7%94_%D7%A9%D7%9C%D7%99.html",
+          "matchedTitle": "נסיכה שלי",
+          "matchedArtist": "עברי לידר",
+          "matchOk": true,
+          "lyricLineCount": 59,
+          "chordCount": 149
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 480,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%A2%D7%91%D7%A8%D7%99_%D7%9C%D7%99%D7%93%D7%A8/%D7%A0%D7%A1%D7%99%D7%9B%D7%94_%D7%A9%D7%9C%D7%99/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "נסיכה שלי",
+          "matchedArtist": "עברי לידר",
+          "matchOk": true,
+          "lyricLineCount": 58,
+          "chordCount": 116
+        }
+      }
+    },
+    {
+      "id": "he-16",
+      "title": "ירושלים של זהב",
+      "artist": "נעמי שמר",
+      "lang": "he",
+      "group": "he-older",
+      "lyrics": {
+        "outcome": "not-found",
+        "latencyMs": 220,
+        "requests": 2,
+        "httpStatuses": [
+          404,
+          200
+        ],
+        "relaxed": {
+          "hits": 8,
+          "titleMatches": 8,
+          "titleArtistMatches": 3,
+          "titleArtistSynced": 0,
+          "minDurationDiffS": 38
+        },
+        "storeMeta": {
+          "artist": "Shuly Nathan",
+          "title": "ירושלים של זהב",
+          "outcome": "not-found"
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 690,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/4263_%D7%A0%D7%A2%D7%9E%D7%99_%D7%A9%D7%9E%D7%A8_-_%D7%99%D7%A8%D7%95%D7%A9%D7%9C%D7%99%D7%9D_%D7%A9%D7%9C_%D7%96%D7%94%D7%91.html",
+          "matchedTitle": "ירושלים של זהב",
+          "matchedArtist": "נעמי שמר",
+          "lyricLineCount": 34,
+          "chordCount": 115
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 443,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%A0%D7%A2%D7%9E%D7%99_%D7%A9%D7%9E%D7%A8/%D7%99%D7%A8%D7%95%D7%A9%D7%9C%D7%99%D7%9D_%D7%A9%D7%9C_%D7%96%D7%94%D7%91/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "ירושלים של זהב",
+          "matchedArtist": "נעמי שמר",
+          "lyricLineCount": 12,
+          "chordCount": 39
+        }
+      }
+    },
+    {
+      "id": "he-17",
+      "title": "שיר לשלום",
+      "artist": "להקת הנחל",
+      "lang": "he",
+      "group": "he-older",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 151,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 72,
+        "durationMs": 334440,
+        "storeMeta": {
+          "artist": "Lehakat Hanachal",
+          "title": "שיר לשלום",
+          "outcome": "found",
+          "synced": true,
+          "plainOnly": false
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 506,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/1795_%D7%9C%D7%94%D7%A7%D7%AA_%D7%94%D7%A0%D7%97%26quot%3B%D7%9C_%D7%95%D7%94%D7%9C%D7%94%D7%A7%D7%94_-_%D7%A9%D7%99%D7%A8_%D7%9C%D7%A9%D7%9C%D7%95%D7%9D.html",
+          "matchedTitle": "שיר לשלום",
+          "matchedArtist": "להקת הנח\"ל",
+          "lyricLineCount": 27,
+          "chordCount": 84,
+          "alignRatio": 0.873,
+          "alignAgainst": "synced"
+        },
+        "nagnu": {
+          "outcome": "not-found",
+          "latencyMs": 576,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ]
+        }
+      }
+    },
+    {
+      "id": "he-18",
+      "title": "לונדון",
+      "artist": "חוה אלברשטיין",
+      "lang": "he",
+      "group": "he-older",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 99,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 64,
+        "durationMs": 282000,
+        "storeMeta": {
+          "artist": "Chava Alberstein",
+          "title": "לונדון",
+          "outcome": "not-found"
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 548,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/66730_%D7%97%D7%95%D7%94_%D7%90%D7%9C%D7%91%D7%A8%D7%A9%D7%98%D7%99%D7%99%D7%9F_-_%D7%9C%D7%95%D7%A0%D7%93%D7%95%D7%9F.html",
+          "matchedTitle": "לונדון",
+          "matchedArtist": "חוה אלברשטיין",
+          "lyricLineCount": 61,
+          "chordCount": 31,
+          "alignRatio": 0.984,
+          "alignAgainst": "synced"
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 481,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%97%D7%95%D7%94_%D7%90%D7%9C%D7%91%D7%A8%D7%A9%D7%98%D7%99%D7%99%D7%9F/%D7%9C%D7%95%D7%A0%D7%93%D7%95%D7%9F/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "לונדון",
+          "matchedArtist": "חוה אלברשטיין",
+          "lyricLineCount": 43,
+          "chordCount": 76,
+          "alignRatio": 0.841,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "he-19",
+      "title": "נשל הנחש",
+      "artist": "מאיר אריאל",
+      "lang": "he",
+      "group": "he-older",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 320,
+        "requests": 2,
+        "httpStatuses": [
+          200,
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 80,
+        "durationMs": 427499,
+        "storeMeta": {
+          "artist": "Meir Ariel",
+          "title": "נשל הנחש",
+          "outcome": "found",
+          "synced": true,
+          "plainOnly": false
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 566,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/1867_%D7%9E%D7%90%D7%99%D7%A8_%D7%90%D7%A8%D7%99%D7%90%D7%9C_-_%D7%A0%D7%A9%D7%9C_%D7%94%D7%A0%D7%97%D7%A9.html",
+          "matchedTitle": "נשל הנחש",
+          "matchedArtist": "מאיר אריאל",
+          "lyricLineCount": 53,
+          "chordCount": 132,
+          "alignRatio": 0.95,
+          "alignAgainst": "synced"
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 523,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%9E%D7%90%D7%99%D7%A8_%D7%90%D7%A8%D7%99%D7%90%D7%9C/%D7%A0%D7%A9%D7%9C_%D7%94%D7%A0%D7%97%D7%A9/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "נשל הנחש",
+          "matchedArtist": "מאיר אריאל",
+          "lyricLineCount": 54,
+          "chordCount": 23,
+          "alignRatio": 0.963,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "he-20",
+      "title": "שלום לך ארץ נהדרת",
+      "artist": "יהורם גאון",
+      "lang": "he",
+      "group": "he-older",
+      "lyrics": {
+        "outcome": "not-found",
+        "latencyMs": 225,
+        "requests": 2,
+        "httpStatuses": [
+          404,
+          200
+        ],
+        "relaxed": {
+          "hits": 3,
+          "titleMatches": 3,
+          "titleArtistMatches": 0,
+          "titleArtistSynced": 0
+        },
+        "storeMeta": {
+          "artist": "Yehoram Gaon",
+          "title": "שלום לך ארץ נהדרת",
+          "outcome": "found",
+          "synced": true,
+          "plainOnly": false
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 583,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/5473_%D7%99%D7%94%D7%95%D7%A8%D7%9D_%D7%92%D7%90%D7%95%D7%9F_-_%D7%A9%D7%9C%D7%95%D7%9D_%D7%9C%D7%9A_%D7%90%D7%A8%D7%A5_%D7%A0%D7%94%D7%93%D7%A8%D7%AA.html",
+          "matchedTitle": "שלום לך ארץ נהדרת",
+          "matchedArtist": "יהורם גאון",
+          "matchOk": true,
+          "lyricLineCount": 41,
+          "chordCount": 189
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 286,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%99%D7%94%D7%95%D7%A8%D7%9D_%D7%92%D7%90%D7%95%D7%9F/%D7%A9%D7%9C%D7%95%D7%9D_%D7%9C%D7%9A_%D7%90%D7%A8%D7%A5_%D7%A0%D7%94%D7%93%D7%A8%D7%AA/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "שלום לך ארץ נהדרת",
+          "matchedArtist": "יהורם גאון",
+          "matchOk": true,
+          "lyricLineCount": 42,
+          "chordCount": 93
+        }
+      }
+    },
+    {
+      "id": "en-01",
+      "title": "Imagine",
+      "artist": "John Lennon",
+      "lang": "en",
+      "group": "en-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 106,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 30,
+        "durationMs": 187000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 547,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/john-lennon/imagine-chords-9306",
+          "matchedTitle": "Imagine",
+          "matchedArtist": "John Lennon",
+          "lyricLineCount": 52,
+          "chordCount": 105,
+          "alignRatio": 1,
+          "alignAgainst": "synced"
+        },
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 539,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/3213_John_Lennon_-_Imagine.html",
+          "matchedTitle": "Imagine",
+          "matchedArtist": "John Lennon",
+          "lyricLineCount": 33,
+          "chordCount": 127,
+          "alignRatio": 1,
+          "alignAgainst": "synced"
+        },
+        "echords": {
+          "outcome": "rate-limited",
+          "latencyMs": 83,
+          "requests": 1,
+          "httpStatuses": [
+            403
+          ],
+          "error": "e-chords: HTTP 403"
+        }
+      }
+    },
+    {
+      "id": "en-02",
+      "title": "Wonderwall",
+      "artist": "Oasis",
+      "lang": "en",
+      "group": "en-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 99,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 45,
+        "durationMs": 259000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 381,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/oasis/wonderwall-chords-39144",
+          "matchedTitle": "Wonderwall",
+          "matchedArtist": "Oasis",
+          "lyricLineCount": 42,
+          "chordCount": 145,
+          "alignRatio": 1,
+          "alignAgainst": "synced"
+        },
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 4808,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/3396_Oasis_-_Wonderwall.html",
+          "matchedTitle": "Wonderwall",
+          "matchedArtist": "Oasis",
+          "lyricLineCount": 60,
+          "chordCount": 157,
+          "alignRatio": 0.935,
+          "alignAgainst": "synced"
+        },
+        "echords": {
+          "outcome": "rate-limited",
+          "latencyMs": 51,
+          "requests": 1,
+          "httpStatuses": [
+            403
+          ],
+          "error": "e-chords: HTTP 403"
+        }
+      }
+    },
+    {
+      "id": "en-03",
+      "title": "Shape of You",
+      "artist": "Ed Sheeran",
+      "lang": "en",
+      "group": "en-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 140,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 93,
+        "durationMs": 234000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 494,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/ed-sheeran/shape-of-you-chords-1928431",
+          "matchedTitle": "Shape Of You",
+          "matchedArtist": "Ed Sheeran",
+          "lyricLineCount": 93,
+          "chordCount": 169,
+          "alignRatio": 0.922,
+          "alignAgainst": "synced"
+        },
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 738,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/7520_Ed_Sheeran_-_Shape_Of_You.html",
+          "matchedTitle": "Shape Of You",
+          "matchedArtist": "Ed Sheeran",
+          "lyricLineCount": 114,
+          "chordCount": 197,
+          "alignRatio": 1,
+          "alignAgainst": "synced"
+        },
+        "echords": {
+          "outcome": "skipped",
+          "error": "disabled after 2 consecutive blocks"
+        }
+      }
+    },
+    {
+      "id": "en-04",
+      "title": "Someone Like You",
+      "artist": "Adele",
+      "lang": "en",
+      "group": "en-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 105,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 44,
+        "durationMs": 285000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 394,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/adele/someone-like-you-chords-1006751",
+          "matchedTitle": "Someone Like You",
+          "matchedArtist": "Adele",
+          "lyricLineCount": 41,
+          "chordCount": 122,
+          "alignRatio": 0.929,
+          "alignAgainst": "synced"
+        },
+        "tab4u": {
+          "outcome": "transient",
+          "latencyMs": 1121356,
+          "requests": 1,
+          "httpStatuses": [],
+          "error": "tab4u: network error"
+        }
+      }
+    },
+    {
+      "id": "en-05",
+      "title": "Hotel California",
+      "artist": "Eagles",
+      "lang": "en",
+      "group": "en-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 632,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 69,
+        "durationMs": 391000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 1255,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/eagles/hotel-california-chords-46190",
+          "matchedTitle": "Hotel California",
+          "matchedArtist": "Eagles",
+          "lyricLineCount": 41,
+          "chordCount": 88,
+          "alignRatio": 0.793,
+          "alignAgainst": "synced"
+        },
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 623,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/3228_Eagles_-_Hotel_California.html",
+          "matchedTitle": "Hotel California",
+          "matchedArtist": "Eagles",
+          "lyricLineCount": 71,
+          "chordCount": 118,
+          "alignRatio": 1,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "en-06",
+      "title": "Let It Be",
+      "artist": "The Beatles",
+      "lang": "en",
+      "group": "en-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 146,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 49,
+        "durationMs": 243000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 500,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/the-beatles/let-it-be-chords-17427",
+          "matchedTitle": "Let It Be",
+          "matchedArtist": "The Beatles",
+          "lyricLineCount": 27,
+          "chordCount": 179,
+          "alignRatio": 0.604,
+          "alignAgainst": "synced"
+        },
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 760,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/2760_The_Beatles_-_Let_It_Be.html",
+          "matchedTitle": "Let It Be",
+          "matchedArtist": "The Beatles",
+          "lyricLineCount": 45,
+          "chordCount": 144,
+          "alignRatio": 1,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "en-07",
+      "title": "Perfect",
+      "artist": "Ed Sheeran",
+      "lang": "en",
+      "group": "en-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 228,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 49,
+        "durationMs": 263000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 447,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/ed-sheeran/perfect-chords-1956589",
+          "matchedTitle": "Perfect",
+          "matchedArtist": "Ed Sheeran",
+          "lyricLineCount": 45,
+          "chordCount": 108,
+          "alignRatio": 0.8,
+          "alignAgainst": "synced"
+        },
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 481,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/75110_Ed_Sheeran_-_Perfect.html",
+          "matchedTitle": "Perfect",
+          "matchedArtist": "Ed Sheeran",
+          "lyricLineCount": 60,
+          "chordCount": 121,
+          "alignRatio": 0.956,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "en-08",
+      "title": "Bohemian Rhapsody",
+      "artist": "Queen",
+      "lang": "en",
+      "group": "en-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 110,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 56,
+        "durationMs": 355000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 494,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/queen/bohemian-rhapsody-chords-1716013",
+          "matchedTitle": "Bohemian Rhapsody",
+          "matchedArtist": "Queen",
+          "lyricLineCount": 67,
+          "chordCount": 230,
+          "alignRatio": 0.84,
+          "alignAgainst": "synced"
+        },
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 494,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/2971_Queen_-_Bohemian_Rhapsody.html",
+          "matchedTitle": "Bohemian Rhapsody",
+          "matchedArtist": "Queen",
+          "lyricLineCount": 55,
+          "chordCount": 205,
+          "alignRatio": 0.7,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "en-09",
+      "title": "Smells Like Teen Spirit",
+      "artist": "Nirvana",
+      "lang": "en",
+      "group": "en-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 103,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 61,
+        "durationMs": 302000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 400,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/nirvana/smells-like-teen-spirit-chords-807883",
+          "matchedTitle": "Smells Like Teen Spirit",
+          "matchedArtist": "Nirvana",
+          "lyricLineCount": 75,
+          "chordCount": 201,
+          "alignRatio": 0.948,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "en-10",
+      "title": "Blinding Lights",
+      "artist": "The Weeknd",
+      "lang": "en",
+      "group": "en-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 101,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 37,
+        "durationMs": 200000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 692,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/the-weeknd/blinding-lights-chords-2908700",
+          "matchedTitle": "Blinding Lights",
+          "matchedArtist": "The Weeknd",
+          "lyricLineCount": 36,
+          "chordCount": 89,
+          "alignRatio": 0.865,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "en-11",
+      "title": "Riptide",
+      "artist": "Vance Joy",
+      "lang": "en",
+      "group": "en-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 129,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 52,
+        "durationMs": 202000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 520,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/vance-joy/riptide-chords-1237247",
+          "matchedTitle": "Riptide",
+          "matchedArtist": "Vance Joy",
+          "lyricLineCount": 40,
+          "chordCount": 123,
+          "alignRatio": 0.76,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "en-12",
+      "title": "Hey There Delilah",
+      "artist": "Plain White T's",
+      "lang": "en",
+      "group": "en-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 116,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 61,
+        "durationMs": 233000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 509,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/plain-white-ts/hey-there-delilah-chords-337676",
+          "matchedTitle": "Hey There Delilah",
+          "matchedArtist": "Plain White T's",
+          "lyricLineCount": 37,
+          "chordCount": 106,
+          "alignRatio": 0.75,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "en-13",
+      "title": "Zombie",
+      "artist": "The Cranberries",
+      "lang": "en",
+      "group": "en-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 107,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 31,
+        "durationMs": 306000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 413,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/the-cranberries/zombie-chords-844902",
+          "matchedTitle": "Zombie",
+          "matchedArtist": "The Cranberries",
+          "lyricLineCount": 20,
+          "chordCount": 75,
+          "alignRatio": 0.586,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "en-14",
+      "title": "Shallow",
+      "artist": "Lady Gaga",
+      "lang": "en",
+      "group": "en-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 112,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 37,
+        "durationMs": 216000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 582,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/misc-soundtrack/a-star-is-born-shallow-chords-2480119",
+          "matchedTitle": "A Star Is Born - Shallow",
+          "matchedArtist": "Misc Soundtrack",
+          "lyricLineCount": 38,
+          "chordCount": 121,
+          "alignRatio": 0.882,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "en-15",
+      "title": "Viva la Vida",
+      "artist": "Coldplay",
+      "lang": "en",
+      "group": "en-popular",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 116,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 55,
+        "durationMs": 242000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 497,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/coldplay/viva-la-vida-chords-675427",
+          "matchedTitle": "Viva La Vida",
+          "matchedArtist": "Coldplay",
+          "lyricLineCount": 48,
+          "chordCount": 120,
+          "alignRatio": 1,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "en-16",
+      "title": "Lua",
+      "artist": "Bright Eyes",
+      "lang": "en",
+      "group": "en-less-known",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 101,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 53,
+        "durationMs": 272000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 426,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/bright-eyes/lua-chords-391832",
+          "matchedTitle": "Lua",
+          "matchedArtist": "Bright Eyes",
+          "lyricLineCount": 27,
+          "chordCount": 90,
+          "alignRatio": 0.75,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "en-17",
+      "title": "Holocene",
+      "artist": "Bon Iver",
+      "lang": "en",
+      "group": "en-less-known",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 105,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 43,
+        "durationMs": 337000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 447,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/bon-iver/holocene-chords-1090674",
+          "matchedTitle": "Holocene",
+          "matchedArtist": "Bon Iver",
+          "lyricLineCount": 30,
+          "chordCount": 77,
+          "alignRatio": 0.897,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "en-18",
+      "title": "The Funeral",
+      "artist": "Band of Horses",
+      "lang": "en",
+      "group": "en-less-known",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 110,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 38,
+        "durationMs": 322000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 450,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/band-of-horses/the-funeral-chords-367742",
+          "matchedTitle": "The Funeral",
+          "matchedArtist": "Band of Horses",
+          "lyricLineCount": 28,
+          "chordCount": 101,
+          "alignRatio": 0.833,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "en-19",
+      "title": "Motion Sickness",
+      "artist": "Phoebe Bridgers",
+      "lang": "en",
+      "group": "en-less-known",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 100,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 38,
+        "durationMs": 230000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 458,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/phoebe-bridgers/motion-sickness-chords-2111259",
+          "matchedTitle": "Motion Sickness",
+          "matchedArtist": "Phoebe Bridgers",
+          "lyricLineCount": 36,
+          "chordCount": 94,
+          "alignRatio": 1,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "en-20",
+      "title": "Two Weeks",
+      "artist": "Grizzly Bear",
+      "lang": "en",
+      "group": "en-less-known",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 107,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 33,
+        "durationMs": 246000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 467,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/grizzly-bear/two-weeks-chords-747357",
+          "matchedTitle": "Two Weeks",
+          "matchedArtist": "Grizzly Bear",
+          "lyricLineCount": 24,
+          "chordCount": 42,
+          "alignRatio": 0.893,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "edge-live",
+      "title": "About a Girl",
+      "artist": "Nirvana",
+      "lang": "en",
+      "group": "edge",
+      "edge": "live (MTV Unplugged)",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 124,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 32,
+        "durationMs": 218000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 554,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/nirvana/about-a-girl-chords-77613",
+          "matchedTitle": "About A Girl",
+          "matchedArtist": "Nirvana",
+          "lyricLineCount": 36,
+          "chordCount": 147,
+          "alignRatio": 1,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "edge-cover",
+      "title": "Hallelujah",
+      "artist": "Jeff Buckley",
+      "lang": "en",
+      "group": "edge",
+      "edge": "cover (Leonard Cohen original)",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 106,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 63,
+        "durationMs": 413000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 435,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/jeff-buckley/hallelujah-chords-198052",
+          "matchedTitle": "Hallelujah",
+          "matchedArtist": "Jeff Buckley",
+          "lyricLineCount": 40,
+          "chordCount": 142,
+          "alignRatio": 1,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "edge-il-english",
+      "title": "Unicorn",
+      "artist": "Noa Kirel",
+      "lang": "en",
+      "group": "edge",
+      "edge": "Israeli artist, English title/lyrics",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 109,
+        "requests": 1,
+        "httpStatuses": [
+          200
+        ],
+        "synced": true,
+        "plainOnly": false,
+        "instrumental": false,
+        "lineCount": 48,
+        "durationMs": 171000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 400,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/noa-kirel/unicorn-chords-4685402",
+          "matchedTitle": "Unicorn",
+          "matchedArtist": "Noa Kirel",
+          "lyricLineCount": 56,
+          "chordCount": 69,
+          "alignRatio": 0.979,
+          "alignAgainst": "synced"
+        },
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 585,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/71852_%D7%A0%D7%95%D7%A2%D7%94_%D7%A7%D7%99%D7%A8%D7%9C_-_Unicorn.html",
+          "matchedTitle": "Unicorn",
+          "matchedArtist": "נועה קירל",
+          "lyricLineCount": 63,
+          "chordCount": 101,
+          "alignRatio": 0.938,
+          "alignAgainst": "synced"
+        }
+      }
+    },
+    {
+      "id": "edge-instrumental",
+      "title": "Albatross",
+      "artist": "Fleetwood Mac",
+      "lang": "en",
+      "group": "edge",
+      "edge": "instrumental",
+      "lyrics": {
+        "outcome": "found",
+        "latencyMs": 213,
+        "requests": 2,
+        "httpStatuses": [
+          200,
+          200
+        ],
+        "synced": false,
+        "plainOnly": false,
+        "instrumental": true,
+        "lineCount": 0,
+        "durationMs": 191000
+      },
+      "chords": {
+        "ultimate-guitar": {
+          "outcome": "found",
+          "latencyMs": 398,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://tabs.ultimate-guitar.com/tab/fleetwood-mac/albatross-chords-5403762",
+          "matchedTitle": "Albatross",
+          "matchedArtist": "Fleetwood Mac",
+          "lyricLineCount": 1,
+          "chordCount": 108
+        }
+      }
+    },
+    {
+      "id": "edge-new",
+      "title": "עיר מדבר",
+      "artist": "עדן בן זקן",
+      "lang": "he",
+      "group": "edge",
+      "edge": "very new (released 2026-12-01)",
+      "lyrics": {
+        "outcome": "not-found",
+        "latencyMs": 220,
+        "requests": 2,
+        "httpStatuses": [
+          404,
+          200
+        ],
+        "relaxed": {
+          "hits": 0,
+          "titleMatches": 0,
+          "titleArtistMatches": 0,
+          "titleArtistSynced": 0
+        },
+        "storeMeta": {
+          "artist": "Eden Ben Zaken",
+          "title": "עיר מדבר",
+          "outcome": "not-found"
+        }
+      },
+      "chords": {
+        "tab4u": {
+          "outcome": "found",
+          "latencyMs": 643,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.tab4u.com/tabs/songs/1980_%D7%9E%D7%95%D7%A9_%D7%91%D7%9F_%D7%90%D7%A8%D7%99_-_%D7%9E%D7%93%D7%91%D7%A8.html",
+          "matchedTitle": "מדבר",
+          "matchedArtist": "מוש בן ארי",
+          "lyricLineCount": 17,
+          "chordCount": 45
+        },
+        "nagnu": {
+          "outcome": "found",
+          "latencyMs": 452,
+          "requests": 2,
+          "httpStatuses": [
+            200,
+            200
+          ],
+          "url": "https://www.nagnu.co.il/%D7%90%D7%95%D7%9E%D7%A0%D7%99%D7%9D/%D7%A2%D7%93%D7%9F_%D7%91%D7%9F_%D7%96%D7%A7%D7%9F/%D7%A2%D7%99%D7%A8_%D7%9E%D7%93%D7%91%D7%A8/%D7%90%D7%A7%D7%95%D7%A8%D7%93%D7%99%D7%9D",
+          "matchedTitle": "עיר מדבר",
+          "matchedArtist": "עדן בן זקן",
+          "lyricLineCount": 71,
+          "chordCount": 127
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "runAt": "2026-12-04T16:40:16.978Z",
+      "requests": 214
+    },
+    {
+      "runAt": "2026-12-04T16:42:47.902Z",
+      "requests": 19,
+      "note": "re-run he-13,he-15,he-20"
+    },
+    {
+      "runAt": "2026-12-04T16:43:05.486Z",
+      "requests": 10,
+      "note": "LRCLIB relaxed-search backfill"
+    },
+    {
+      "runAt": "2026-12-04T16:45:11.347Z",
+      "requests": 29,
+      "note": "LRCLIB store-metadata backfill"
+    }
+  ]
+}
