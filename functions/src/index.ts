@@ -4,7 +4,7 @@ import { logger } from 'firebase-functions';
 import { onRequest } from 'firebase-functions/v2/https';
 import { createDefaultRecognitionChain } from './adapters/recognition';
 import { FirestoreCache } from './cache';
-import { createDefaultLimiters, createHandlers, isAllowedOrigin, type HandlerRequest, type Handlers } from './handlers';
+import { createDefaultLimiters, createHandlers, isAllowedOrigin, routeName, type HandlerRequest, type Handlers } from './handlers';
 import { createDefaultSongDeps } from './songService';
 
 let handlers: Handlers | undefined;
@@ -26,14 +26,6 @@ function getHandlers(): Handlers {
   return handlers;
 }
 
-/** `/api/song` via the Hosting rewrite, `/song` when the function URL is called directly. */
-function route(path: string): keyof Handlers | null {
-  const name = path.replace(/^\/api(?=\/)/, '').replace(/\/+$/, '');
-  if (name === '/recognize') return 'recognize';
-  if (name === '/song') return 'song';
-  return null;
-}
-
 export const api = onRequest(
   { region: 'europe-west1', memory: '512MiB', timeoutSeconds: 60, maxInstances: 3 },
   async (req, res) => {
@@ -50,7 +42,7 @@ export const api = onRequest(
       return;
     }
 
-    const name = route(req.path);
+    const name = routeName(req.path);
     if (!name) {
       res.status(404).json({ error: 'not-found' });
       return;

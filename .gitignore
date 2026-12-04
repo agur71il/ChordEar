@@ -36,3 +36,7 @@ lib
 .env.*
 
 !.env.example
+
+# Vercel build output / link
+.vercel
+

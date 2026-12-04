@@ -1,9 +1,10 @@
 name: Deploy
 
 # Every push to main is checked and, if green, published to https://chordear.web.app.
-# Repository variable BACKEND_ENABLED:
-#   'true'  -> deploy hosting + Cloud Functions + Firestore rules (needs the Blaze plan)
-#   other   -> deploy hosting only, built in demo mode (works on the free Spark plan)
+# Backend mode is chosen automatically:
+#   1. Repository variable BACKEND_ENABLED == 'true' -> Firebase Cloud Functions (needs the Blaze plan)
+#   2. Secret VERCEL_TOKEN set                        -> backend on Vercel (free Hobby plan, no credit card)
+#   3. Otherwise                                      -> website only, built in demo mode
 
 on:
   push:
@@ -22,6 +23,8 @@ jobs:
       url: https://chordear.web.app
     env:
       BACKEND_ENABLED: ${{ vars.BACKEND_ENABLED }}
+      HAS_VERCEL: ${{ secrets.VERCEL_TOKEN != '' }}
+      VERCEL_PROJECT: ${{ vars.VERCEL_PROJECT || 'chordear-api' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,12 +38,48 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CHORDEAR }}
 
-      - name: Deploy hosting + backend
+      # 1. Firebase backend
+      - name: Deploy hosting + Firebase backend
         if: env.BACKEND_ENABLED == 'true'
         run: npx --yes firebase-tools@14 deploy --project chordear --non-interactive --force
 
-      - name: Deploy hosting only (demo mode)
-        if: env.BACKEND_ENABLED != 'true'
+      # 2. Vercel backend
+      - name: Deploy backend to Vercel
+        id: vercel
+        if: env.BACKEND_ENABLED != 'true' && env.HAS_VERCEL == 'true'
+        working-directory: functions
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          npm run build:vercel
+          npx --yes vercel@latest link --yes --project "$VERCEL_PROJECT" --token "$VERCEL_TOKEN"
+          npx --yes vercel@latest deploy --prebuilt --prod --yes --token "$VERCEL_TOKEN" > deploy-url.txt
+          # Stable production domain (e.g. https://chordear-api.vercel.app), not the per-deploy URL.
+          ORG_ID=$(node -p "require('./.vercel/project.json').orgId")
+          PROJECT_ID=$(node -p "require('./.vercel/project.json').projectId")
+          DOMAIN=$(curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/$PROJECT_ID?teamId=$ORG_ID" \
+            | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const p=JSON.parse(s);const a=(p.targets?.production?.alias??[]).filter(d=>d.endsWith('.vercel.app')).sort((x,y)=>x.length-y.length);console.log(a[0]??'')})")
+          if [ -z "$DOMAIN" ]; then DOMAIN="$VERCEL_PROJECT.vercel.app"; fi
+          echo "api_base=https://$DOMAIN" >> "$GITHUB_OUTPUT"
+          echo "Backend: https://$DOMAIN"
+          for i in $(seq 1 10); do
+            if curl -fsS "https://$DOMAIN/api?route=health"; then exit 0; fi
+            sleep 5
+          done
+          echo "Vercel backend health check failed" >&2
+          exit 1
+
+      - name: Deploy website (Vercel backend)
+        if: steps.vercel.outcome == 'success'
+        env:
+          VITE_API_BASE: ${{ steps.vercel.outputs.api_base }}
+        run: npx --yes firebase-tools@14 deploy --config firebase.hosting-only.json --only hosting --project chordear --non-interactive
+
+      # 3. Demo
+      - name: Deploy website only (demo mode)
+        if: env.BACKEND_ENABLED != 'true' && env.HAS_VERCEL != 'true'
         env:
           VITE_DEMO: '1'
         run: npx --yes firebase-tools@14 deploy --config firebase.hosting-only.json --only hosting --project chordear --non-interactive

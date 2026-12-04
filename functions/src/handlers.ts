@@ -171,8 +171,17 @@ export function createDefaultLimiters(): Pick<HandlerDeps, 'recognizeLimiter' | 
 }
 
 /** CORS: the web app is served same-origin by Firebase Hosting; also allow the project's hosting domains and localhost dev. */
-export function isAllowedOrigin(origin: string, projectId: string | undefined): boolean {
+export function isAllowedOrigin(origin: string, projectId: string | undefined, extra: readonly string[] = []): boolean {
   if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
+  if (extra.includes(origin)) return true;
   if (!projectId) return false;
   return origin === `https://${projectId}.web.app` || origin === `https://${projectId}.firebaseapp.com`;
+}
+
+/** `/api/song` via a Hosting rewrite, `/song` when the function URL is called directly. */
+export function routeName(path: string): keyof Handlers | null {
+  const name = path.split('?')[0]!.replace(/^\/api(?=\/)/, '').replace(/\/+$/, '');
+  if (name === '/recognize') return 'recognize';
+  if (name === '/song') return 'song';
+  return null;
 }

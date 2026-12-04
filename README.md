@@ -10,6 +10,39 @@ Personal, non-profit project. Free services only. Hosted on Firebase.
 
 ## Deploy
 
+Live site: **https://chordear.web.app**. Every push to `main` runs `npm run check` and, if it
+passes, publishes automatically ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)).
+The workflow picks the backend mode:
+
+| Mode | How to turn on | Cost |
+|---|---|---|
+| **Vercel backend** (recommended without Blaze) | Add repo secret `VERCEL_TOKEN` | Free Hobby plan (non-commercial), no credit card |
+| **Firebase backend** | Upgrade to Blaze, create Firestore, set repo variable `BACKEND_ENABLED=true` | Free quota; needs a card |
+| **Demo** (default) | Nothing | Free |
+
+GitHub deploys to Firebase with the `github-deployer` service account, whose key is the repo
+secret `FIREBASE_SERVICE_ACCOUNT_CHORDEAR`.
+
+### Vercel backend (no Blaze plan)
+
+1. Create a free account at https://vercel.com/signup (continue with GitHub).
+2. Create a token at https://vercel.com/account/tokens (scope: your Hobby account).
+3. GitHub → repo **Settings → Secrets and variables → Actions → New repository secret**:
+   name `VERCEL_TOKEN`, value = the token.
+4. Re-run the **Deploy** workflow (Actions tab) or push to `main`.
+
+The workflow bundles `functions/src/vercel.ts` with `npm run build:vercel -w @chordear/functions`
+(Vercel Build Output API, `functions/.vercel/output`), deploys it to the Vercel project
+`chordear-api` (override with repo variable `VERCEL_PROJECT`), then builds the web app with
+`VITE_API_BASE=https://<project>.vercel.app` and deploys it to Firebase Hosting. The Vercel
+backend allows CORS from `chordear.web.app` / `chordear.firebaseapp.com` (add more with the
+Vercel env var `ALLOWED_ORIGINS`, comma-separated) and caches songs in memory per warm instance.
+Optional Vercel env var: `AUDD_API_TOKEN`.
+
+Manual deploy: `cd functions && npm run build:vercel && npx vercel deploy --prebuilt --prod`.
+
+### Firebase backend (Blaze plan)
+
 Firebase Hosting serves the Vite build from `web/dist` (SPA routing). `/api/**` is
 rewritten to the `api` Cloud Function (Functions v2, `europe-west1`), which also uses
 Firestore (`songs` collection) as a 30-day cache. Firestore rules deny all client access.
@@ -59,10 +92,5 @@ project-specific `functions/.env.<project-id>`.
   `artist: ''`; it is passed to the sources as-is, and lyrics are retried with the
   title/artist the chord site resolved.
 
-To configure automatic deployment from GitHub, run
-`npx firebase-tools init hosting:github`, select `agur71il/ChordEar`, use
-`npm ci && npm run build` as the build command, and select `main` for live
-deployments. Review and commit the generated workflows before pushing them.
-
 ## Status
-Planning.
+Live at https://chordear.web.app (demo mode until a backend is enabled – see Deploy).

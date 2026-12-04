@@ -1,10 +1,22 @@
 import type { Source, SongQuery as SourceQuery } from '@chordear/core';
-import { SourceRouter } from '@chordear/core';
+import { orderSources, SourceRouter } from '@chordear/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChordsResult } from './adapters/chords/types';
 import type { LyricsResult } from './adapters/lyrics/lrclib';
 import { MemoryCache, songCacheKey } from './cache';
-import { getSong, type SongServiceDeps } from './songService';
+import { createDefaultChordSources, getSong, type SongServiceDeps } from './songService';
+
+describe('default chord source order', () => {
+  const ids = (lang: 'he' | 'en') => orderSources(createDefaultChordSources(), lang).map((s) => s.id);
+
+  it('tries Ultimate Guitar first for English, then Tab4U', () => {
+    expect(ids('en')).toEqual(['ultimate-guitar', 'tab4u', 'e-chords', 'nagnu']);
+  });
+
+  it('tries Tab4U then Nagnu for Hebrew', () => {
+    expect(ids('he').slice(0, 2)).toEqual(['tab4u', 'nagnu']);
+  });
+});
 
 const LYRICS: LyricsResult = {
   synced: true,

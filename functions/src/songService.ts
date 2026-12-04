@@ -54,20 +54,23 @@ export interface SongServiceDeps {
   findAliases?: AliasFinder;
 }
 
-/** Priority order; SourceRouter moves sources covering the song's language to the front. */
+/** Valid chord sources (the UI source switcher). */
 export const CHORDS_SOURCE_IDS = ['tab4u', 'nagnu', 'ultimate-guitar', 'e-chords'] as const;
 
 export const DEFAULT_LINE_MS = 4000;
 
+/**
+ * Priority order; SourceRouter moves sources covering the song's language to the front.
+ * Per experiments/DECISIONS.md: English → Ultimate Guitar, Tab4U, E-Chords; Hebrew → Tab4U, Nagnu.
+ */
+export function createDefaultChordSources() {
+  return [createUltimateGuitarSource(), createTab4uSource(), createNagnuSource(), createEchordsSource()];
+}
+
 export function createDefaultSongDeps(cache?: SongCache): SongServiceDeps {
   return {
     lyrics: new SourceRouter([createLrclibSource()]),
-    chords: new SourceRouter([
-      createTab4uSource(),
-      createNagnuSource(),
-      createUltimateGuitarSource(),
-      createEchordsSource(),
-    ]),
+    chords: new SourceRouter(createDefaultChordSources()),
     findAliases: createItunesAliasFinder(),
     ...(cache ? { cache } : {}),
   };

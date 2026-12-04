@@ -10,7 +10,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc -p tsconfig.build.json && node build.mjs",
-    "gcp-build": ""
+    "gcp-build": "",
+    "build:vercel": "node build-vercel.mjs"
   },
   "dependencies": {
     "firebase-admin": "^14.5.1",
