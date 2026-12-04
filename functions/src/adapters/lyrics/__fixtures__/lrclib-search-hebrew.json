@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1,
+    "trackName": "שיר לדוגמה - הופעה חיה",
+    "artistName": "אמן לדוגמה",
+    "albumName": null,
+    "duration": 301.0,
+    "instrumental": false,
+    "plainLyrics": "שורה ראשונה\nשורה שנייה",
+    "syncedLyrics": null
+  },
+  {
+    "id": 2,
+    "trackName": "שיר לדוגמה",
+    "artistName": "אמן לדוגמה",
+    "albumName": "אלבום",
+    "duration": 231.0,
+    "instrumental": false,
+    "plainLyrics": "שורה ראשונה\nשורה שנייה\nשורה שלישית",
+    "syncedLyrics": null
+  },
+  {
+    "id": 3,
+    "trackName": "שיר אחר לגמרי",
+    "artistName": "אמן לדוגמה",
+    "albumName": null,
+    "duration": 230.0,
+    "instrumental": false,
+    "plainLyrics": "טקסט אחר",
+    "syncedLyrics": "[00:01.00]טקסט אחר"
+  }
+]

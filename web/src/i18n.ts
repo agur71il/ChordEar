@@ -1,0 +1,103 @@
+import i18n from 'i18next'
+import { initReactI18next } from 'react-i18next'
+
+const resources = {
+  en: {
+    translation: {
+      appName: 'ChordEar',
+      tapToIdentify: 'Tap to identify a song',
+      listen: 'Listen',
+      searchPlaceholder: 'Or search a song / artist…',
+      search: 'Search',
+      listening: 'Listening… {{seconds}}',
+      holdNear: 'Hold the phone near the speaker',
+      identifying: 'Identifying…',
+      notFound: "We couldn't identify the song",
+      tryAgain: 'Try again',
+      manualSearch: 'Search',
+      back: 'Back',
+      cancel: 'Cancel',
+      key: 'Key',
+      capo: 'Capo',
+      transposeDown: 'Transpose down',
+      transposeUp: 'Transpose up',
+      capoDown: 'Capo down',
+      capoUp: 'Capo up',
+      synced: 'Synced',
+      autoScroll: 'Auto-scroll',
+      paused: 'Paused',
+      resync: 'Re-sync',
+      play: 'Play',
+      pause: 'Pause',
+      fontSmaller: 'Smaller text',
+      fontLarger: 'Larger text',
+      micDenied: 'Microphone permission was denied. You can search for the song instead.',
+      micUnsupported: 'This browser cannot record audio. You can search for the song instead.',
+      error: 'Something went wrong. Please try again.',
+      loading: 'Loading…',
+      source: 'Source: {{name}}',
+      switchLanguage: 'עברית',
+    },
+  },
+  he: {
+    translation: {
+      appName: 'ChordEar',
+      tapToIdentify: 'לחץ כדי לזהות שיר',
+      listen: 'האזן',
+      searchPlaceholder: 'או חפש שיר / אמן…',
+      search: 'חפש',
+      listening: 'מאזין… {{seconds}}',
+      holdNear: 'קרב את הטלפון לרמקול',
+      identifying: 'מזהה…',
+      notFound: 'לא זיהינו את השיר',
+      tryAgain: 'נסה שוב',
+      manualSearch: 'חפש',
+      back: 'חזרה',
+      cancel: 'ביטול',
+      key: 'טון',
+      capo: 'קאפו',
+      transposeDown: 'הורד טון',
+      transposeUp: 'העלה טון',
+      capoDown: 'הורד קאפו',
+      capoUp: 'העלה קאפו',
+      synced: 'מסונכרן',
+      autoScroll: 'גלילה אוטומטית',
+      paused: 'מושהה',
+      resync: 'סנכרן מחדש',
+      play: 'נגן',
+      pause: 'השהה',
+      fontSmaller: 'טקסט קטן יותר',
+      fontLarger: 'טקסט גדול יותר',
+      micDenied: 'הגישה למיקרופון נדחתה. אפשר לחפש את השיר ידנית.',
+      micUnsupported: 'הדפדפן לא תומך בהקלטה. אפשר לחפש את השיר ידנית.',
+      error: 'משהו השתבש. נסה שוב.',
+      loading: 'טוען…',
+      source: 'מקור: {{name}}',
+      switchLanguage: 'English',
+    },
+  },
+} as const
+
+export type UiLang = keyof typeof resources
+
+function applyDocumentLang(lang: string) {
+  document.documentElement.lang = lang
+  document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr'
+}
+
+export function initI18n(lang: UiLang = 'he') {
+  if (!i18n.isInitialized) {
+    i18n.on('languageChanged', applyDocumentLang)
+    void i18n.use(initReactI18next).init({
+      resources,
+      lng: lang,
+      fallbackLng: 'en',
+      interpolation: { escapeValue: false },
+      initAsync: false,
+    })
+    applyDocumentLang(lang)
+  }
+  return i18n
+}
+
+export default i18n

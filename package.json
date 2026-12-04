@@ -1,0 +1,22 @@
+{
+  "name": "chordear",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "web",
+    "functions"
+  ],
+  "scripts": {
+    "test": "vitest run --project core --project web --project functions",
+    "test:watch": "vitest --project core --project web --project functions",
+    "test:smoke": "vitest run --project smoke",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build"
+  },
+  "devDependencies": {
+    "vitest": "^4.0.0"
+  }
+}

@@ -1,0 +1,80 @@
+import { estimateLineTimes, parseLrc, similarity, type LyricLine, type SongQuery, type Source } from '@chordear/core';
+import { getJson, type HttpOptions } from '../../http';
+
+export interface LyricsResult {
+  synced: boolean;
+  lines: LyricLine[];
+  instrumental: boolean;
+  durationMs?: number;
+}
+
+export interface LrclibTrack {
+  id: number;
+  trackName: string;
+  artistName: string;
+  albumName?: string | null;
+  duration: number;
+  instrumental: boolean;
+  plainLyrics: string | null;
+  syncedLyrics: string | null;
+}
+
+const BASE_URL = 'https://lrclib.net/api';
+const DURATION_TOLERANCE_S = 3;
+
+function isTrack(value: unknown): value is LrclibTrack {
+  const v = value as LrclibTrack;
+  return typeof v === 'object' && v !== null && typeof v.trackName === 'string' && typeof v.duration === 'number';
+}
+
+export function toLyricsResult(track: LrclibTrack): LyricsResult | null {
+  const durationMs = Math.round(track.duration * 1000);
+  if (track.instrumental) return { synced: false, lines: [], instrumental: true, durationMs };
+  if (track.syncedLyrics) {
+    return { synced: true, lines: parseLrc(track.syncedLyrics).lines, instrumental: false, durationMs };
+  }
+  if (track.plainLyrics) {
+    const texts = track.plainLyrics.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    return { synced: false, lines: estimateLineTimes(texts, durationMs), instrumental: false, durationMs };
+  }
+  return null;
+}
+
+/** Best search hit: duration must fit (when known); then prefer synced lyrics and title/artist similarity. */
+export function pickBest(tracks: LrclibTrack[], query: SongQuery): LrclibTrack | null {
+  const scored = tracks
+    .filter((t) => !query.durationMs || Math.abs(t.duration - query.durationMs / 1000) <= DURATION_TOLERANCE_S)
+    .map((t) => ({
+      track: t,
+      score:
+        similarity(t.trackName, query.title) * 2 +
+        similarity(t.artistName, query.artist) +
+        (t.syncedLyrics ? 1 : 0),
+    }))
+    .filter((s) => similarity(s.track.trackName, query.title) >= 0.5)
+    .sort((a, b) => b.score - a.score);
+  return scored[0]?.track ?? null;
+}
+
+export function createLrclibSource(http: HttpOptions = {}): Source<LyricsResult> {
+  return {
+    id: 'lrclib',
+    langs: ['en', 'he'],
+    async fetch(query) {
+      const params = new URLSearchParams({ artist_name: query.artist, track_name: query.title });
+      if (query.durationMs) params.set('duration', String(Math.round(query.durationMs / 1000)));
+
+      const exact = await getJson<unknown>(`${BASE_URL}/get?${params}`, 'lrclib', http);
+      if (isTrack(exact)) {
+        const result = toLyricsResult(exact);
+        if (result?.synced) return result;
+      }
+
+      const search = new URLSearchParams({ track_name: query.title, artist_name: query.artist });
+      const hits = await getJson<unknown>(`${BASE_URL}/search?${search}`, 'lrclib', http);
+      const tracks = Array.isArray(hits) ? hits.filter(isTrack) : [];
+      const best = pickBest(isTrack(exact) ? [exact, ...tracks] : tracks, query);
+      return best ? toLyricsResult(best) : null;
+    },
+  };
+}
