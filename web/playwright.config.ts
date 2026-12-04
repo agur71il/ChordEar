@@ -1,7 +1,11 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const PORT = 4180
-const chromiumArgs = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']
+
+// WebKit projects run by default (CI and locally; Playwright's Windows WebKit build works on ARM64
+// but has no Web Audio, so mic tests self-skip there). Set PW_WEBKIT=0 to skip WebKit entirely.
+const webkitEnabled = process.env.PW_WEBKIT !== '0'
+const mobileOnly = /mobile\.spec\.ts$/
 
 export default defineConfig({
   testDir: './e2e',
@@ -14,16 +18,22 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
-    permissions: ['microphone'],
     trace: 'retain-on-failure',
-    launchOptions: { args: chromiumArgs },
   },
+  // The microphone is faked per page by e2e/fakeMic.ts, so no engine-specific media flags are needed.
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    { name: 'desktop-chrome', use: { ...devices['Desktop Chrome'] }, testIgnore: mobileOnly },
+    { name: 'android-chrome', use: { ...devices['Pixel 7'] } },
+    ...(webkitEnabled
+      ? [
+          { name: 'iphone-safari', use: { ...devices['iPhone 14'] } },
+          { name: 'iphone-se', use: { ...devices['iPhone SE'] } },
+        ]
+      : []),
   ],
   webServer: {
-    command: `npx vite build && npx vite preview --port ${PORT} --strictPort`,
+    // --bypass-lock: tolerate other local `vite preview` processes (e.g. a dev's own preview).
+    command: `npx vite build && npx vite preview --port ${PORT} --strictPort --bypass-lock`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

@@ -9,7 +9,7 @@ await build({
   target: 'node22',
   format: 'esm',
   sourcemap: true,
-  external: ['firebase-functions', 'firebase-admin', 'shazamio-core', '@ffmpeg-installer/ffmpeg'],
+  external: ['firebase-functions', 'firebase-admin', 'shazamio-core'],
   // Bundled CommonJS dependencies may call require(); give them one in the ESM output.
   banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" },
   logLevel: 'warning',

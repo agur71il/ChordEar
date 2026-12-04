@@ -1,4 +1,5 @@
 import { test as base, expect, type Page } from '@playwright/test'
+import { installFakeMic, supportsFakeMic, type MicMode } from './fakeMic'
 
 export { expect }
 
@@ -16,13 +17,21 @@ export const he = {
 
 export const DEMO_TITLE = 'שיר לדוגמה'
 
-export const test = base.extend({
-  page: async ({ page }, provide) => {
+export const test = base.extend<{ mic: MicMode }>({
+  /** Fake microphone behaviour; override with `test.use({ mic: 'denied' })`. */
+  mic: ['granted', { option: true }],
+  page: async ({ page, mic }, provide) => {
     // Keep the tests hermetic: no external font requests.
     await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.abort())
+    await installFakeMic(page, mic)
     await provide(page)
   },
 })
+
+/** Skips the current test when the browser build cannot record audio (call after navigating). */
+export async function requireMic(page: Page) {
+  test.skip(!(await supportsFakeMic(page)), 'This browser build has no Web Audio (e.g. Playwright WebKit on Windows)')
+}
 
 /** Opens the app in offline demo mode (no backend). */
 export async function openApp(page: Page) {

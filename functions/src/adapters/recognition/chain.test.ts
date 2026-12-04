@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SourceError } from '@chordear/core';
+import { UnsupportedAudioError } from './audio';
 import { createRecognitionChain } from './chain';
 import type { RecognitionMatch, Recognizer } from './types';
 
@@ -26,7 +27,8 @@ describe('createRecognitionChain', () => {
     const chain = createRecognitionChain([
       recognizer('a', async () => null),
       recognizer('b', async () => { throw new SourceError('rate-limited', 'b: HTTP 429'); }),
-      recognizer('c', async () => { throw new Error('ffmpeg missing'); }),
+      recognizer('c', async () => { throw new Error('boom'); }),
+      recognizer('u', async () => { throw new UnsupportedAudioError('needs ffmpeg'); }),
       recognizer('d', async () => found),
     ]);
     const result = await chain.recognize(audio, 'audio/mp4');
@@ -34,7 +36,8 @@ describe('createRecognitionChain', () => {
     expect(result.attempts).toEqual([
       { recognizerId: 'a', outcome: 'not-found' },
       { recognizerId: 'b', outcome: 'rate-limited', message: 'b: HTTP 429' },
-      { recognizerId: 'c', outcome: 'error', message: 'ffmpeg missing' },
+      { recognizerId: 'c', outcome: 'error', message: 'boom' },
+      { recognizerId: 'u', outcome: 'unsupported-audio', message: 'needs ffmpeg' },
       { recognizerId: 'd', outcome: 'found' },
     ]);
   });

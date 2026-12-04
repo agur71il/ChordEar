@@ -1,10 +1,25 @@
 import { spawn } from 'node:child_process';
-import { createRequire } from 'node:module';
+import { existsSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
 
 export const PCM_SAMPLE_RATE = 16_000;
 
+/** Thrown when the clip's container/codec can't be decoded here (e.g. WebM/Opus without ffmpeg). Maps to HTTP 415. */
+export class UnsupportedAudioError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UnsupportedAudioError';
+  }
+}
+
+/** RIFF/WAVE (what the web client sends): fingerprinted directly by shazamio-core. */
+export function isWav(audio: Uint8Array): boolean {
+  return ascii(audio, 0, 4) === 'RIFF' && ascii(audio, 8, 12) === 'WAVE';
+}
+
 /** WebM/Matroska or Ogg/Opus input: the WASM decoder in shazamio-core has no Opus codec, so these need ffmpeg. */
 export function needsFfmpeg(audio: Uint8Array, mimeType: string): boolean {
+  if (isWav(audio)) return false;
   if (/webm|opus|matroska/i.test(mimeType)) return true;
   const isEbml = audio[0] === 0x1a && audio[1] === 0x45 && audio[2] === 0xdf && audio[3] === 0xa3;
   const isOggOpus = ascii(audio, 0, 4) === 'OggS' && ascii(audio, 28, 36) === 'OpusHead';
@@ -15,16 +30,18 @@ function ascii(bytes: Uint8Array, start: number, end: number): string {
   return String.fromCharCode(...bytes.subarray(start, end));
 }
 
-/** `FFMPEG_PATH`, else the bundled @ffmpeg-installer binary (Linux/macOS/Win x64), else `ffmpeg` on PATH. */
-export function resolveFfmpegPath(env: NodeJS.ProcessEnv = process.env): string {
+/** `FFMPEG_PATH`, else `ffmpeg` found on PATH, else undefined (the deployed function ships without ffmpeg). */
+export function findFfmpeg(env: NodeJS.ProcessEnv = process.env): string | undefined {
   if (env.FFMPEG_PATH) return env.FFMPEG_PATH;
-  try {
-    const require = createRequire(import.meta.url);
-    return (require('@ffmpeg-installer/ffmpeg') as { path: string }).path;
-  } catch {
-    // Unsupported platform (e.g. win32-arm64): the package throws on load.
-    return 'ffmpeg';
+  const names = process.platform === 'win32' ? ['ffmpeg.exe', 'ffmpeg'] : ['ffmpeg'];
+  for (const dir of (env.PATH ?? env.Path ?? '').split(delimiter)) {
+    if (!dir) continue;
+    for (const name of names) {
+      const candidate = join(dir, name);
+      if (existsSync(candidate)) return candidate;
+    }
   }
+  return undefined;
 }
 
 export interface DecodeOptions {
@@ -35,7 +52,7 @@ export interface DecodeOptions {
 
 /** Decodes any container/codec ffmpeg understands to 16 kHz mono float32 PCM, streaming through pipes (no temp files). */
 export function decodeWithFfmpeg(audio: Uint8Array, options: DecodeOptions = {}): Promise<Float32Array> {
-  const { ffmpegPath = resolveFfmpegPath(), maxSeconds = 12, timeoutMs = 15_000 } = options;
+  const { ffmpegPath = findFfmpeg() ?? 'ffmpeg', maxSeconds = 12, timeoutMs = 15_000 } = options;
   const args = [
     '-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-t', String(maxSeconds),
     '-ac', '1', '-ar', String(PCM_SAMPLE_RATE), '-f', 'f32le', 'pipe:1',

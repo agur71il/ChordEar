@@ -35,16 +35,23 @@ Firestore (`songs` collection) as a 30-day cache. Firestore rules deny all clien
    (`npm run build -w functions`) type-checks and bundles `functions/src` together with
    `@chordear/core` into `functions/lib/index.js` with esbuild.
 
+   No ffmpeg is needed: the web app records raw PCM (AudioWorklet) and uploads a 16 kHz
+   mono 16-bit WAV (~320 KB per 10 s) on every browser, which Shazam's WASM fingerprinter
+   reads directly. MP3/MP4-AAC uploads are decoded by the same WASM module; other formats
+   (e.g. WebM/Opus) are only accepted when `ffmpeg` is on `PATH` or `FFMPEG_PATH` is set,
+   otherwise they get 415 `unsupported-audio`. The function runs with 512 MiB.
+
 Optional environment variable: `AUDD_API_TOKEN` enables AudD as a recognition fallback
 after Shazam. Put it in `functions/.env` (git-ignored, deployed with the function) or a
 project-specific `functions/.env.<project-id>`.
 
 ### API
 
-- `POST /api/recognize` – raw audio body (`Content-Type: audio/*`, `video/webm|mp4` or
-  `application/octet-stream`, max 2 MB) → `{ match: { title, artist, durationMs?, offsetMs } | null }`.
-  Errors: 400 empty body, 413 too large, 415 wrong type, 429 rate limited (20/min/IP),
-  502 all recognizers failed.
+- `POST /api/recognize` – raw audio body (`Content-Type: audio/*` such as `audio/wav`,
+  `video/webm|mp4` or `application/octet-stream`, max 2 MB) →
+  `{ match: { title, artist, durationMs?, offsetMs } | null }`.
+  Errors: 400 empty body, 413 too large, 415 wrong type or `unsupported-audio` (undecodable
+  format), 429 rate limited (20/min/IP), 502 all recognizers failed.
 - `POST /api/song` – JSON `{ title, artist, durationMs?, chordsSource? }` → `SongData`
   (see `web/src/api/types.ts`), 404 `{ error: 'not-found' }`, 400 invalid input,
   429 rate limited (60/min/IP). `chordsSource` is one of `tab4u`, `nagnu`,

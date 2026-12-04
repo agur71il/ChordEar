@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SourceError } from '@chordear/core';
-import { encodeWav, needsFfmpeg } from './audio';
+import { encodeWav, findFfmpeg, needsFfmpeg, UnsupportedAudioError } from './audio';
 import { createShazamRecognizer, createShazamSignature, type ShazamSignature } from './shazam';
 import match from './__fixtures__/shazam-match.json';
 import noMatch from './__fixtures__/shazam-no-match.json';
@@ -93,6 +93,19 @@ describe('createShazamSignature (offline, real WASM)', () => {
     expect(decodePcm).not.toHaveBeenCalled();
   });
 
+  it.each(['audio/x-wav', 'application/octet-stream', 'audio/webm'])(
+    'takes the WAV fast path by RIFF header even when labelled %s, without ffmpeg installed',
+    async (mimeType) => {
+      const result = await createShazamSignature(encodeWav(pcm, 16_000), mimeType, { env: { PATH: '' } });
+      expect(result?.samplems).toBeGreaterThan(4900);
+    },
+  );
+
+  it('rejects WebM/Opus with UnsupportedAudioError when ffmpeg is not installed', async () => {
+    const error = await createShazamSignature(clip, 'audio/webm;codecs=opus', { env: { PATH: '' } }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(UnsupportedAudioError);
+  });
+
   it('routes WebM/Opus through the PCM decoder and caps the signature at 12 s', async () => {
     const long = new Float32Array(16_000 * 20).map((_, i) => 0.5 * Math.sin((2 * Math.PI * 440 * i) / 16_000));
     const decodePcm = vi.fn(async () => long);
@@ -114,5 +127,13 @@ describe('needsFfmpeg', () => {
     expect(needsFfmpeg(clip, 'application/octet-stream')).toBe(true);
     expect(needsFfmpeg(new Uint8Array(), 'audio/mp4')).toBe(false);
     expect(needsFfmpeg(encodeWav(new Float32Array(10), 16_000), '')).toBe(false);
+    expect(needsFfmpeg(encodeWav(new Float32Array(10), 16_000), 'audio/webm')).toBe(false);
+  });
+});
+
+describe('findFfmpeg', () => {
+  it('prefers FFMPEG_PATH and returns undefined when ffmpeg is not on PATH', () => {
+    expect(findFfmpeg({ FFMPEG_PATH: '/opt/ffmpeg' })).toBe('/opt/ffmpeg');
+    expect(findFfmpeg({ PATH: '' })).toBeUndefined();
   });
 });

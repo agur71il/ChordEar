@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { SourceError } from '@chordear/core';
 import { getJson, type HttpOptions } from '../../http';
-import { decodeWithFfmpeg, needsFfmpeg, PCM_SAMPLE_RATE } from './audio';
+import { decodeWithFfmpeg, findFfmpeg, isWav, needsFfmpeg, PCM_SAMPLE_RATE, UnsupportedAudioError } from './audio';
 import { postJson } from './post';
 import type { RecognitionMatch, Recognizer } from './types';
 
@@ -29,25 +29,48 @@ const BASE_URL = 'https://amp.shazam.com/discovery/v5/en/US/android/-/tag';
 const QUERY = 'sync=true&webv3=true&sampling=true&connected=&shazamapiversion=v3&sharehub=true&video=v3';
 
 export interface SignatureOptions {
+  /** Decodes non-WAV/MP4 audio to 16 kHz mono PCM. Default: ffmpeg when installed, else UnsupportedAudioError. */
   decodePcm?: (audio: Uint8Array) => Promise<Float32Array>;
+  env?: NodeJS.ProcessEnv;
+}
+
+function ffmpegDecoder(env: NodeJS.ProcessEnv) {
+  return (audio: Uint8Array) => {
+    const ffmpegPath = findFfmpeg(env);
+    if (!ffmpegPath) return Promise.reject(new UnsupportedAudioError('audio format needs ffmpeg, which is not installed'));
+    return decodeWithFfmpeg(audio, { ffmpegPath, maxSeconds: MAX_SIGNATURE_SECONDS });
+  };
+}
+
+function signBytes(recognizeBytes: typeof import('shazamio-core').recognizeBytes, audio: Uint8Array) {
+  const signatures = recognizeBytes(audio, 0, MAX_SIGNATURE_SECONDS);
+  const first = signatures[0];
+  const result = first ? { uri: first.uri, samplems: first.samplems } : null;
+  signatures.forEach((s) => s.free());
+  return result;
 }
 
 /**
- * Builds a Shazam fingerprint with shazamio-core (Rust/WASM port of SongRec). Its built-in decoder handles
- * WAV/MP3/MP4-AAC/FLAC/Ogg-Vorbis; WebM/Opus (Chrome/Firefox MediaRecorder) is decoded with ffmpeg first.
+ * Builds a Shazam fingerprint with shazamio-core (Rust/WASM port of SongRec). WAV (the web client's format) and
+ * the formats its built-in decoder handles (MP3/MP4-AAC/FLAC/Ogg-Vorbis) need nothing else; anything else
+ * (e.g. WebM/Opus from older clients) is decoded with ffmpeg if installed, else throws UnsupportedAudioError.
  */
 export async function createShazamSignature(
   audio: Uint8Array,
   mimeType: string,
-  { decodePcm = (a) => decodeWithFfmpeg(a, { maxSeconds: MAX_SIGNATURE_SECONDS }) }: SignatureOptions = {},
+  { env = process.env, decodePcm = ffmpegDecoder(env) }: SignatureOptions = {},
 ): Promise<ShazamSignature | null> {
   const { DecodedSignature, recognizeBytes } = await import('shazamio-core');
+  if (isWav(audio)) {
+    try {
+      return signBytes(recognizeBytes, audio);
+    } catch (cause) {
+      throw new UnsupportedAudioError(`unreadable WAV: ${String(cause)}`);
+    }
+  }
   if (!needsFfmpeg(audio, mimeType)) {
     try {
-      const signatures = recognizeBytes(audio, 0, MAX_SIGNATURE_SECONDS);
-      const first = signatures[0];
-      const result = first ? { uri: first.uri, samplems: first.samplems } : null;
-      signatures.forEach((s) => s.free());
+      const result = signBytes(recognizeBytes, audio);
       if (result) return result;
     } catch {
       // Unsupported by the WASM decoder: fall through to ffmpeg.

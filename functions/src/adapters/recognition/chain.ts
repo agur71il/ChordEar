@@ -1,9 +1,10 @@
 import { SourceError, type SourceErrorKind } from '@chordear/core';
+import { UnsupportedAudioError } from './audio';
 import type { RecognitionMatch, Recognizer } from './types';
 
 export interface RecognitionAttempt {
   recognizerId: string;
-  outcome: 'found' | 'not-found' | SourceErrorKind | 'error';
+  outcome: 'found' | 'not-found' | SourceErrorKind | 'unsupported-audio' | 'error';
   message?: string;
 }
 
@@ -29,7 +30,12 @@ export function createRecognitionChain(recognizers: readonly Recognizer[]): Reco
         } catch (error) {
           attempts.push({
             recognizerId: recognizer.id,
-            outcome: error instanceof SourceError ? error.kind : 'error',
+            outcome:
+              error instanceof SourceError
+                ? error.kind
+                : error instanceof UnsupportedAudioError
+                  ? 'unsupported-audio'
+                  : 'error',
             message: error instanceof Error ? error.message : String(error),
           });
         }

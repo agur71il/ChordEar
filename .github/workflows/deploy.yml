@@ -1,0 +1,46 @@
+name: Deploy
+
+# Every push to main is checked and, if green, published to https://chordear.web.app.
+# Repository variable BACKEND_ENABLED:
+#   'true'  -> deploy hosting + Cloud Functions + Firestore rules (needs the Blaze plan)
+#   other   -> deploy hosting only, built in demo mode (works on the free Spark plan)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://chordear.web.app
+    env:
+      BACKEND_ENABLED: ${{ vars.BACKEND_ENABLED }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CHORDEAR }}
+
+      - name: Deploy hosting + backend
+        if: env.BACKEND_ENABLED == 'true'
+        run: npx --yes firebase-tools@14 deploy --project chordear --non-interactive --force
+
+      - name: Deploy hosting only (demo mode)
+        if: env.BACKEND_ENABLED != 'true'
+        env:
+          VITE_DEMO: '1'
+        run: npx --yes firebase-tools@14 deploy --config firebase.hosting-only.json --only hosting --project chordear --non-interactive

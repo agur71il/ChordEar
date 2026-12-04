@@ -7,10 +7,19 @@
   --muted: #8a8a8a;
   --chord: #ff9f1c;
   --accent: #2ec4b6;
+  --tap: 44px;
+  /* Notch / home indicator (needs viewport-fit=cover). Safe areas are physical, not logical. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
   font-family: Heebo, Rubik, system-ui, sans-serif;
   color: var(--text);
   background: var(--bg);
   color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 * {
@@ -19,7 +28,27 @@
 
 body {
   margin: 0;
+  min-height: 100vh;
   min-height: 100dvh;
+  overflow-wrap: break-word;
+}
+
+/* Status bar is translucent in the installed app: keep scrolled content from showing under it. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--safe-top);
+  background: var(--bg);
+  z-index: 30;
+  pointer-events: none;
+}
+
+/* While playing a song, a stray pull-to-refresh would lose the sync position. */
+html:has(.song) {
+  overscroll-behavior-y: contain;
+  /* scrollIntoView() centers the current line in the area above the sticky footer. */
+  scroll-padding-block-end: calc(7.5rem + var(--safe-bottom));
 }
 
 button {
@@ -30,21 +59,36 @@ button {
   border-radius: 8px;
   padding: 0.4rem 0.8rem;
   cursor: pointer;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  touch-action: manipulation;
+}
+
+input,
+select,
+textarea {
+  /* iOS zooms into focused fields with a font-size below 16px. */
+  font-size: max(16px, 1rem);
+  touch-action: manipulation;
 }
 
 .app {
   max-width: 900px;
   margin: 0 auto;
+  min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
 }
 
 .topbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.5rem 1rem;
+  gap: 0.5rem;
+  padding: calc(0.5rem + var(--safe-top)) 1rem 0.5rem;
 }
 
 .logo {
@@ -57,6 +101,8 @@ button {
   display: flex;
   flex-direction: column;
   padding: 1rem;
+  padding-bottom: calc(1rem + var(--safe-bottom));
+  min-width: 0;
 }
 
 /* Home */
@@ -79,6 +125,7 @@ button {
 
 .hint {
   color: var(--muted);
+  margin: 0;
 }
 
 .message {
@@ -93,12 +140,42 @@ button {
 
 .search input {
   flex: 1;
-  font: inherit;
+  min-width: 0;
+  min-height: var(--tap);
+  font-family: inherit;
   padding: 0.5rem 0.75rem;
   border-radius: 8px;
   border: 1px solid #333;
   background: var(--surface);
   color: var(--text);
+}
+
+.install-button {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.install-hint {
+  width: min(100%, 26rem);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline-start: 0.75rem;
+  background: var(--surface);
+  border: 1px solid #333;
+  border-radius: 8px;
+  text-align: start;
+  font-size: 0.9rem;
+}
+
+.install-hint p {
+  flex: 1;
+  margin: 0;
+}
+
+.install-hint .dismiss {
+  border: none;
+  background: none;
 }
 
 /* Listening */
@@ -130,6 +207,10 @@ button {
   align-items: flex-start;
 }
 
+.song-title {
+  min-width: 0;
+}
+
 .song-title h1 {
   margin: 0;
   font-size: 1.4rem;
@@ -157,7 +238,7 @@ button {
 
 .controls {
   display: flex;
-  gap: 1.5rem;
+  gap: 0.5rem 1rem;
   flex-wrap: wrap;
   padding: 0.75rem 0;
   border-bottom: 1px solid #2a2a2a;
@@ -166,7 +247,7 @@ button {
 .controls span {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.25rem;
 }
 
 .controls output {
@@ -178,15 +259,21 @@ button {
 
 .lyrics {
   list-style: none;
-  padding: 0;
+  /* Room for the chord buttons' enlarged hit boxes at the line edges. */
+  padding: 0 0.25rem;
   margin: 1rem 0;
   flex: 1;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .lyrics li {
   padding: 0.35rem 0;
-  transition: opacity 0.2s, transform 0.2s;
+  scroll-margin-block: 1rem;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
 }
 
 .lyrics li.past {
@@ -196,14 +283,26 @@ button {
 .lyrics li.current {
   font-weight: 700;
   transform: scale(1.08);
-  transform-origin: inline-start;
+  transform-origin: left center;
+  /* Scaled back to full width, so the enlarged line never overflows narrow screens. */
+  width: calc(100% / 1.08);
 }
 
+.lyrics[dir='rtl'] li.current {
+  transform-origin: right center;
+}
+
+/* Word + chord stay together as one unit; lines wrap between units. */
 .seg {
   display: inline-flex;
   flex-direction: column;
-  white-space: pre;
+  max-width: 100%;
   vertical-align: bottom;
+}
+
+.seg > span {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .chord {
@@ -221,7 +320,8 @@ button {
   gap: 0.5rem;
   align-items: center;
   flex-wrap: wrap;
-  padding: 0.75rem 0;
+  padding: 0.75rem 0 calc(0.75rem + var(--safe-bottom));
+  margin-bottom: calc(-1rem - var(--safe-bottom));
   background: var(--bg);
   border-top: 1px solid #2a2a2a;
 }
@@ -230,6 +330,37 @@ button {
   font-family: 'JetBrains Mono', monospace;
   color: var(--muted);
   margin-inline-end: auto;
+  white-space: nowrap;
+}
+
+@media (max-width: 379px) {
+  .song-footer {
+    gap: 0.25rem;
+  }
+
+  .song-footer button {
+    padding-inline: 0.4rem;
+  }
+
+  .song-footer .time {
+    font-size: 0.85rem;
+  }
+
+  .song-footer .resync .label {
+    display: none;
+  }
+
+  .controls {
+    gap: 0.5rem;
+  }
+
+  .controls span {
+    gap: 0.15rem;
+  }
+
+  .controls output {
+    min-width: 2.25rem;
+  }
 }
 
 /* Recent songs */
@@ -257,8 +388,13 @@ button {
   width: 100%;
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 0.75rem;
   text-align: start;
+}
+
+.recent bdi {
+  min-width: 0;
 }
 
 .recent-artist {
@@ -280,6 +416,11 @@ button {
   top: 100%;
   z-index: 10;
   min-width: 12rem;
+  max-width: calc(100vw - 2rem - var(--safe-left) - var(--safe-right));
+  max-height: 60vh;
+  max-height: 60dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
@@ -313,8 +454,12 @@ button {
   color: inherit;
   background: none;
   border: none;
-  padding: 0;
+  /* Hit box ≥ 44px tall and ~40–45px wide; the negative margins cancel it out so layout is unchanged. */
+  padding: 13px 18px;
+  margin: -13px -18px;
   border-radius: 4px;
+  min-width: 0;
+  min-height: 0;
 }
 
 .chord-button:hover,
@@ -328,7 +473,10 @@ button {
   z-index: 20;
   display: grid;
   place-items: center;
+  padding: calc(1rem + var(--safe-top)) calc(1rem + var(--safe-right)) calc(1rem + var(--safe-bottom))
+    calc(1rem + var(--safe-left));
   background: rgb(0 0 0 / 55%);
+  overscroll-behavior: contain;
 }
 
 .chord-dialog {
@@ -336,6 +484,9 @@ button {
   flex-direction: column;
   align-items: center;
   gap: 0.5rem;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
   padding: 1rem 1.25rem;
   background: var(--surface);
   border: 1px solid #333;
@@ -350,4 +501,82 @@ button {
 
 .chord-diagram {
   color: var(--text);
+  max-width: 100%;
+  height: auto;
+}
+
+/* Phones in landscape: compact chrome so the lyrics get the height. */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* The language toggle stays reachable from the home screen. */
+  .app:has(.song) .topbar {
+    display: none;
+  }
+
+  .app:has(.song) .screen {
+    padding-block-start: calc(0.25rem + var(--safe-top));
+  }
+
+  .topbar {
+    padding-block: calc(0.15rem + var(--safe-top)) 0.15rem;
+  }
+
+  .logo {
+    font-size: 1rem;
+  }
+
+  .screen {
+    padding-block-start: 0.25rem;
+  }
+
+  .song-header {
+    align-items: center;
+  }
+
+  .song-title h1 {
+    font-size: 1.1rem;
+  }
+
+  .controls {
+    padding: 0.25rem 0;
+  }
+
+  .song-footer {
+    padding-top: 0.25rem;
+  }
+
+  html:has(.song) {
+    scroll-padding-block-end: calc(4rem + var(--safe-bottom));
+  }
+
+  .mic-button,
+  .pulse {
+    width: 6rem;
+    height: 6rem;
+    font-size: 2.5rem;
+  }
+
+  .chord-dialog {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .pulse {
+    animation: none;
+  }
+
+  .lyrics li {
+    transition: none;
+  }
+
+  .lyrics li.current {
+    transform: none;
+    width: auto;
+  }
 }

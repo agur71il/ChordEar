@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures'
 
-test('serves an installable manifest and registers the service worker', async ({ page, request }) => {
+test('serves an installable manifest', async ({ page, request }) => {
   await page.goto('/')
 
   const href = await page.locator('link[rel="manifest"]').getAttribute('href')
@@ -22,7 +22,14 @@ test('serves an installable manifest and registers the service worker', async ({
     expect(res.ok(), icon.src).toBe(true)
     expect(res.headers()['content-type']).toContain(icon.type)
   }
+})
 
+test('registers the service worker', async ({ page }) => {
+  await page.goto('/')
+  test.skip(
+    !(await page.evaluate(() => 'serviceWorker' in navigator)),
+    'Service workers are unavailable in this browser build (some Playwright WebKit builds)',
+  )
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope)
   expect(scope).toMatch(/\/$/)
 })

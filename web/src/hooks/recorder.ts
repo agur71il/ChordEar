@@ -1,4 +1,5 @@
 import type { RecordFn } from '../api/types'
+import { downsampleToMono, encodeWav16 } from '../audio/wav'
 
 export class MicError extends Error {
   readonly kind: 'denied' | 'unsupported'
@@ -8,47 +9,221 @@ export class MicError extends Error {
   }
 }
 
-function pickMimeType(): string | undefined {
-  const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']
-  return candidates.find((t) => MediaRecorder.isTypeSupported?.(t))
+export const RECORD_SAMPLE_RATE = 16_000
+/** Give up if the audio graph delivers too little for this long past the requested duration. */
+const STALL_GRACE_MS = 4_000
+const CHUNK_FRAMES = 2048
+
+// Batches 128-frame render quanta into larger messages to keep main-thread traffic low.
+const WORKLET_SOURCE = `
+class ChordEarCapture extends AudioWorkletProcessor {
+  constructor() { super(); this.buffers = null; this.filled = 0; }
+  process(inputs) {
+    const input = inputs[0];
+    if (input && input.length > 0) {
+      if (!this.buffers) this.buffers = input.map(() => new Float32Array(${CHUNK_FRAMES}));
+      const frames = input[0].length;
+      if (this.filled + frames > ${CHUNK_FRAMES}) this.flush();
+      input.forEach((channel, c) => this.buffers[c] && this.buffers[c].set(channel, this.filled));
+      this.filled += frames;
+    }
+    return true;
+  }
+  flush() {
+    const chunk = this.buffers.map((b) => b.slice(0, this.filled));
+    this.port.postMessage(chunk, chunk.map((c) => c.buffer));
+    this.filled = 0;
+  }
+}
+registerProcessor('chordear-capture', ChordEarCapture);
+`
+
+type AudioContextCtor = typeof AudioContext
+
+function audioContextCtor(): AudioContextCtor | undefined {
+  const w = globalThis as unknown as { AudioContext?: AudioContextCtor; webkitAudioContext?: AudioContextCtor }
+  return w.AudioContext ?? w.webkitAudioContext
 }
 
-/** Records `durationMs` of microphone audio. Rejects with MicError or AbortError. */
-export const recordMicrophone: RecordFn = async (durationMs, signal) => {
-  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-    throw new MicError('unsupported')
+const abortError = () => new DOMException('Aborted', 'AbortError')
+
+function micErrorFor(error: unknown): MicError {
+  const name = (error as { name?: unknown } | null)?.name
+  if (name === 'NotFoundError' || name === 'OverconstrainedError' || name === 'TypeError') {
+    return new MicError('unsupported')
+  }
+  return new MicError('denied')
+}
+
+interface Capture {
+  stop(): void
+}
+
+/** Feeds Float32 chunks (one array per channel) to `onChunk` via an AudioWorklet, or a ScriptProcessor if unavailable. */
+async function startCapture(
+  context: AudioContext,
+  source: MediaStreamAudioSourceNode,
+  onChunk: (channels: Float32Array[]) => void,
+): Promise<Capture> {
+  // Nodes must reach the destination to be processed everywhere; a muted gain keeps the speaker silent.
+  const sink = context.createGain()
+  sink.gain.value = 0
+  sink.connect(context.destination)
+
+  if (context.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+    const url = URL.createObjectURL(new Blob([WORKLET_SOURCE], { type: 'text/javascript' }))
+    try {
+      await context.audioWorklet.addModule(url)
+      const node = new AudioWorkletNode(context, 'chordear-capture')
+      node.port.onmessage = (e: MessageEvent<Float32Array[]>) => onChunk(e.data)
+      source.connect(node)
+      node.connect(sink)
+      return {
+        stop: () => {
+          node.port.onmessage = null
+          source.disconnect()
+          node.disconnect()
+          sink.disconnect()
+        },
+      }
+    } catch {
+      // Fall back to ScriptProcessor (e.g. Blob-URL modules blocked).
+    } finally {
+      URL.revokeObjectURL(url)
+    }
   }
 
-  let stream: MediaStream
+  const channels = Math.max(1, Math.min(2, source.channelCount || 1))
+  const node = context.createScriptProcessor(4096, channels, 1)
+  node.onaudioprocess = (e) => {
+    const chunk: Float32Array[] = []
+    for (let c = 0; c < e.inputBuffer.numberOfChannels; c++) chunk.push(e.inputBuffer.getChannelData(c).slice())
+    onChunk(chunk)
+  }
+  source.connect(node)
+  node.connect(sink)
+  return {
+    stop: () => {
+      node.onaudioprocess = null
+      source.disconnect()
+      node.disconnect()
+      sink.disconnect()
+    },
+  }
+}
+
+/**
+ * Records `durationMs` of raw microphone PCM and returns it as a 16 kHz mono 16-bit WAV, identical on every
+ * browser. Rejects with MicError or AbortError.
+ *
+ * Call it synchronously from a user gesture (click handler): iOS Safari only lets an AudioContext start inside
+ * one, so the context is created and resumed before the first `await`.
+ */
+export const recordMicrophone: RecordFn = (durationMs, signal) => {
+  const Ctor = audioContextCtor()
+  if (!Ctor || !navigator.mediaDevices?.getUserMedia || globalThis.isSecureContext === false) {
+    return Promise.reject(new MicError('unsupported'))
+  }
+  if (signal?.aborted) return Promise.reject(abortError())
+
+  let context: AudioContext
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-    })
+    context = new Ctor()
   } catch {
-    throw new MicError('denied')
+    return Promise.reject(new MicError('unsupported'))
+  }
+  void context.resume().catch(() => {})
+
+  return record(context, durationMs, signal)
+}
+
+async function record(context: AudioContext, durationMs: number, signal?: AbortSignal) {
+  let stream: MediaStream | undefined
+  let capture: Capture | undefined
+  let finished = false
+  const cleanup = () => {
+    finished = true
+    capture?.stop()
+    stream?.getTracks().forEach((t) => t.stop())
+    context.onstatechange = null
+    if (context.state !== 'closed') void context.close().catch(() => {})
   }
 
-  const mimeType = pickMimeType()
-  const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
-  const chunks: Blob[] = []
+  try {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      })
+    } catch (error) {
+      throw micErrorFor(error)
+    }
+    if (signal?.aborted) throw abortError()
 
-  return new Promise((resolve, reject) => {
-    const stopTracks = () => stream.getTracks().forEach((t) => t.stop())
+    // iOS can suspend/interrupt the context when the mic session starts (or on a phone call); resume it.
+    const resume = () => {
+      if (context.state !== 'running' && context.state !== 'closed') void context.resume().catch(() => {})
+    }
+    context.onstatechange = resume
+    resume()
+
+    const source = context.createMediaStreamSource(stream)
+    const rate = context.sampleRate
+    const targetFrames = Math.ceil((durationMs / 1000) * rate)
+    const chunks: Float32Array[][] = []
+    let frames = 0
     let startedAt = 0
 
-    recorder.ondataavailable = (e) => e.data.size > 0 && chunks.push(e.data)
-    recorder.onstop = () => {
-      stopTracks()
-      if (signal?.aborted) reject(new DOMException('Aborted', 'AbortError'))
-      else resolve({ blob: new Blob(chunks, { type: recorder.mimeType }), startedAt })
-    }
+    await new Promise<void>((resolve, reject) => {
+      const done = (error?: unknown) => {
+        clearTimeout(stall)
+        signal?.removeEventListener('abort', onAbort)
+        if (error) reject(error)
+        else resolve()
+      }
+      const onAbort = () => done(abortError())
+      signal?.addEventListener('abort', onAbort)
+      const stall = setTimeout(
+        () => (frames > 0 ? done() : done(new MicError('unsupported'))),
+        durationMs + STALL_GRACE_MS,
+      )
 
-    recorder.start()
-    startedAt = performance.now()
-    const timer = setTimeout(() => recorder.state !== 'inactive' && recorder.stop(), durationMs)
-    signal?.addEventListener('abort', () => {
-      clearTimeout(timer)
-      if (recorder.state !== 'inactive') recorder.stop()
+      startCapture(context, source, (chunk) => {
+        const length = chunk[0]?.length ?? 0
+        if (length === 0 || frames >= targetFrames) return
+        // The first chunk's samples were captured `length` frames before it reached us.
+        if (frames === 0) startedAt = performance.now() - (length / rate) * 1000
+        chunks.push(chunk)
+        frames += length
+        if (frames >= targetFrames) done()
+      }).then(
+        (c) => {
+          if (finished) c.stop()
+          else capture = c
+        },
+        () => done(new MicError('unsupported')),
+      )
     })
-  })
+
+    const channelCount = chunks[0]?.length ?? 1
+    const channels = Array.from({ length: channelCount }, (_, c) =>
+      concat(
+        chunks.map((chunk) => chunk[c] ?? chunk[0]!),
+        Math.min(frames, targetFrames),
+      ),
+    )
+    return { blob: encodeWav16(downsampleToMono(channels, rate, RECORD_SAMPLE_RATE), RECORD_SAMPLE_RATE), startedAt }
+  } finally {
+    cleanup()
+  }
+}
+
+function concat(parts: Float32Array[], length: number): Float32Array {
+  const out = new Float32Array(length)
+  let offset = 0
+  for (const part of parts) {
+    if (offset >= length) break
+    out.set(part.subarray(0, length - offset), offset)
+    offset += part.length
+  }
+  return out
 }

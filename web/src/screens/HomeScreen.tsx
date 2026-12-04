@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { InstallPrompt } from '../components/InstallPrompt'
 import type { RecentSong } from '../hooks/useRecentSongs'
+import { micContextHint } from '../micHelp'
 
 interface Props {
   onListen: () => void
@@ -13,6 +15,7 @@ interface Props {
 export function HomeScreen({ onListen, onSearch, message, recent = [], onOpenRecent }: Props) {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
+  const [httpsHint] = useState(() => micContextHint())
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -25,6 +28,7 @@ export function HomeScreen({ onListen, onSearch, message, recent = [], onOpenRec
         🎤
       </button>
       <p className="hint">{t('tapToIdentify')}</p>
+      {httpsHint && <p className="hint mic-hint">{t(httpsHint)}</p>}
       {message && (
         <p className="message" role="alert">
           {message}
@@ -61,6 +65,7 @@ export function HomeScreen({ onListen, onSearch, message, recent = [], onOpenRec
           </ul>
         </section>
       )}
+      <InstallPrompt />
     </main>
   )
 }

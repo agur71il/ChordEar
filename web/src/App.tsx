@@ -6,6 +6,7 @@ import { ApiError } from './api/http'
 import { CHORD_SOURCES } from './chordSources'
 import { MicError } from './hooks/recorder'
 import { useRecentSongs, type RecentSong } from './hooks/useRecentSongs'
+import { micErrorMessage } from './micHelp'
 import { HomeScreen } from './screens/HomeScreen'
 import { ListeningScreen } from './screens/ListeningScreen'
 import { SongScreen } from './screens/SongScreen'
@@ -31,7 +32,7 @@ export default function App({ api, record, now = () => performance.now() }: Prop
 
   const errorMessage = useCallback(
     (error: unknown) => {
-      if (error instanceof MicError) return t(error.kind === 'denied' ? 'micDenied' : 'micUnsupported')
+      if (error instanceof MicError) return micErrorMessage(error.kind, t)
       if (error instanceof ApiError && error.kind === 'rate-limited') return t('rateLimited')
       if (error instanceof ApiError && error.kind === 'network') return t('networkError')
       return t('error')

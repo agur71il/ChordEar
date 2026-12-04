@@ -59,6 +59,18 @@ describe('POST /api/recognize', () => {
     expect((await handlers.recognize(audioReq(new Uint8Array([1])))).status).toBe(502);
   });
 
+  it('returns 415 unsupported-audio when the clip format cannot be decoded', async () => {
+    const { handlers, recognize } = setup();
+    recognize.mockResolvedValueOnce({ match: null, attempts: [{ recognizerId: 'shazam', outcome: 'unsupported-audio' }] });
+    expect(await handlers.recognize(audioReq(new Uint8Array([1])))).toEqual({ status: 415, json: { error: 'unsupported-audio' } });
+  });
+
+  it.each(['audio/wav', 'audio/x-wav', 'audio/mp4', 'video/mp4'])('accepts %s', async (type) => {
+    const { handlers, recognize } = setup();
+    expect((await handlers.recognize(audioReq(new Uint8Array([1]), type))).status).toBe(200);
+    expect(recognize).toHaveBeenCalledWith(expect.any(Uint8Array), type);
+  });
+
   it('validates method, content type and body', async () => {
     const { handlers, recognize } = setup();
     expect((await handlers.recognize(audioReq(new Uint8Array([1]), 'audio/webm', { method: 'GET' }))).status).toBe(405);

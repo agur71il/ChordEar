@@ -43,13 +43,24 @@ export function SongScreen({ song, clock, onBack, onResync, onChangeSource, noti
   const hasChords = song.lines.some((line) => line.segments.some((s) => s.chord))
   const { index, positionMs } = useCurrentLine(clock, song.lines)
   const currentRef = useRef<HTMLLIElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   const dir = song.lang === 'he' ? 'rtl' : 'ltr'
   const key = firstChord(song)
   useWakeLock()
 
   useEffect(() => {
-    currentRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    currentRef.current?.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
   }, [index])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [menuOpen])
 
   const togglePlay = () => {
     if (clock.isRunning) clock.pause()
@@ -74,7 +85,7 @@ export function SongScreen({ song, clock, onBack, onResync, onChangeSource, noti
           </p>
         </div>
         {onChangeSource && (
-          <div className="menu-wrap">
+          <div className="menu-wrap" ref={menuRef}>
             <button
               type="button"
               className="menu-button"
@@ -166,19 +177,21 @@ export function SongScreen({ song, clock, onBack, onResync, onChangeSource, noti
           {running ? '⏸' : '▶'}
         </button>
         <span className="time">
-          {formatTime(positionMs)}
-          {song.durationMs ? ` / ${formatTime(song.durationMs)}` : ''}
+          <bdi dir="ltr">
+            {formatTime(positionMs)}
+            {song.durationMs ? ` / ${formatTime(song.durationMs)}` : ''}
+          </bdi>
         </span>
         {onResync && (
-          <button type="button" onClick={onResync}>
-            🎤 {t('resync')}
+          <button type="button" className="resync" onClick={onResync} aria-label={t('resync')}>
+            🎤 <span className="label">{t('resync')}</span>
           </button>
         )}
         <button type="button" onClick={() => setFontSize((s) => Math.max(14, s - 2))} aria-label={t('fontSmaller')}>
-          A−
+          <bdi dir="ltr">A−</bdi>
         </button>
         <button type="button" onClick={() => setFontSize((s) => Math.min(40, s + 2))} aria-label={t('fontLarger')}>
-          A+
+          <bdi dir="ltr">A+</bdi>
         </button>
       </footer>
     </main>

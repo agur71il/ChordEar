@@ -7,6 +7,7 @@ export * from './types';
 export { createRecognitionChain, type RecognitionChain, type RecognitionChainResult } from './chain';
 export { createShazamRecognizer } from './shazam';
 export { createAuddRecognizer } from './audd';
+export { UnsupportedAudioError } from './audio';
 
 /**
  * Shazam first (free, unlimited in practice); AudD as fallback only when `AUDD_API_TOKEN` is set,

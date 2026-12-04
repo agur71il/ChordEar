@@ -124,6 +124,18 @@ describe('SongScreen', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
+  it('closes the ⋮ menu on a tap outside it', () => {
+    render(<SongScreen song={demoSong} clock={new SyncClock(now)} onBack={() => {}} onChangeSource={() => {}} />)
+    const menuButton = screen.getByRole('button', { name: 'אפשרויות נוספות' })
+    fireEvent.click(menuButton)
+    fireEvent.pointerDown(screen.getByRole('menu'))
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+
+    fireEvent.pointerDown(screen.getByRole('list'))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(menuButton).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('shows a note when the song has no chords', () => {
     const song = {
       ...demoSong,

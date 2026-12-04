@@ -22,7 +22,7 @@ export type Handler = (req: HandlerRequest) => Promise<HandlerResponse>;
 export const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
 const MAX_TEXT_LENGTH = 200;
 const MAX_DURATION_MS = 60 * 60_000;
-/** MediaRecorder types: audio/webm, audio/ogg, audio/mp4 (Safari may say video/mp4); untyped blobs are octet-stream. */
+/** audio/wav (web client), audio/x-wav, audio/mp4, audio/webm, …; Safari may say video/mp4; untyped blobs are octet-stream. */
 const AUDIO_TYPE = /^(audio\/[\w.+-]+|video\/(webm|mp4)|application\/octet-stream)\b/i;
 
 export interface HandlerDeps {
@@ -119,8 +119,10 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       try {
         const { match, attempts } = await deps.recognizer.recognize(audio, mimeType);
         log('recognize', { attempts, found: Boolean(match) });
-        // Every recognizer failed (none answered "no match"): report an outage rather than a miss.
-        if (!match && attempts.length > 0 && attempts.every((a) => a.outcome !== 'not-found')) {
+        if (!match && attempts.length > 0 && !attempts.some((a) => a.outcome === 'not-found')) {
+          // The clip's format can't be decoded here (e.g. WebM/Opus without ffmpeg).
+          if (attempts.some((a) => a.outcome === 'unsupported-audio')) return error(415, 'unsupported-audio');
+          // Every recognizer failed (none answered "no match"): report an outage rather than a miss.
           return error(502, 'recognition-unavailable');
         }
         return {

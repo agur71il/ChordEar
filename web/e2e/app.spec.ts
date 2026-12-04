@@ -1,8 +1,20 @@
-import { DEMO_TITLE, chordsOfLine, currentLineIndex, expect, he, lyrics, openApp, searchDemoSong, test } from './fixtures'
+import {
+  DEMO_TITLE,
+  chordsOfLine,
+  currentLineIndex,
+  expect,
+  he,
+  lyrics,
+  openApp,
+  requireMic,
+  searchDemoSong,
+  test,
+} from './fixtures'
 
 test.describe('identify by microphone', () => {
   test('tap mic → listening → song opens RTL with chords and follows along', async ({ page }) => {
     await openApp(page)
+    await requireMic(page)
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
 
     await page.getByRole('button', { name: he.listen }).click()
@@ -18,13 +30,14 @@ test.describe('identify by microphone', () => {
     expect(start).toBeGreaterThanOrEqual(2)
     await expect.poll(() => currentLineIndex(page), { timeout: 8_000 }).toBeGreaterThan(start)
   })
+})
+
+test.describe('microphone denied', () => {
+  test.use({ mic: 'denied' })
 
   test('shows an alert when microphone access is denied', async ({ page }) => {
-    await page.addInitScript(() => {
-      navigator.mediaDevices.getUserMedia = () =>
-        Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
-    })
     await openApp(page)
+    await requireMic(page)
     await page.getByRole('button', { name: he.listen }).click()
     await expect(page.getByRole('alert')).toContainText(he.micDenied)
     await expect(page.getByRole('button', { name: he.listen })).toBeVisible()

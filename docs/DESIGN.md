@@ -67,6 +67,12 @@ UserPrefs { uiLang, transpose, capo, fontSize, autoScroll, chordColor }
 
 Mobile first, dark theme, large text.
 
+Phones (iOS Safari 16.4+, Android Chrome; browser and installed PWA): safe-area insets (`viewport-fit=cover`),
+`100dvh`, inputs ≥16px (no iOS focus zoom), tap targets ≥44px (inline chord names get a padded hit box),
+no horizontal scroll at 320px, compact chrome in landscape, `prefers-reduced-motion` respected.
+Install: Chrome's `beforeinstallprompt` → "Install app" button; iOS → dismissible "Share → Add to Home Screen" hint.
+Mic help: HTTPS-required hint on insecure origins; iOS denied → Settings → Safari → Microphone.
+
 ### Screens
 1. **Home** – big 🎤 button, search box, recent songs, bottom nav (Home / Favorites / History).
 2. **Listening** – pulsing mic, waveform, countdown; "not found" → retry / manual search.

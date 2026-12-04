@@ -5,11 +5,13 @@ import { createAuddRecognizer } from './audd';
 import { encodeWav } from './audio';
 import { createShazamRecognizer } from './shazam';
 import type { Recognizer } from './types';
+// The browser encoder the web app uploads with, so this checks client output end to end.
+import { downsampleToMono, encodeWav16 } from '../../../../web/src/audio/wav';
 
 // Live checks against the real services. Run with `npm run test:smoke`.
 // Real-song checks need a clip you may legally use (not committed), e.g. a 10 s cut of a CC-licensed track:
-//   RECOGNITION_SAMPLE=path/to/clip.webm [RECOGNITION_SAMPLE_OFFSET_MS=60000]  (offset of the clip start in the song)
-// WebM/Opus clips need ffmpeg: bundled on Linux/macOS/Win x64, else set FFMPEG_PATH.
+//   RECOGNITION_SAMPLE=path/to/clip.wav [RECOGNITION_SAMPLE_OFFSET_MS=60000]  (offset of the clip start in the song)
+// WAV/MP3/MP4 clips need nothing else; WebM/Opus clips need ffmpeg on PATH or FFMPEG_PATH.
 const sample = process.env.RECOGNITION_SAMPLE;
 const expectedOffsetMs = process.env.RECOGNITION_SAMPLE_OFFSET_MS ? Number(process.env.RECOGNITION_SAMPLE_OFFSET_MS) : undefined;
 
@@ -38,6 +40,14 @@ describe('shazam (live smoke)', () => {
 
   it('returns null for a synthetic sine wave', async () => {
     expect(await shazam.recognize(sineClip(), 'audio/wav')).toBeNull();
+  });
+
+  it("accepts the web client's WAV (48 kHz mic downsampled in the browser) without ffmpeg", async () => {
+    const mic = new Float32Array(48_000 * 10).map((_, i) => 0.5 * Math.sin((2 * Math.PI * 440 * i) / 48_000));
+    const blob = encodeWav16(downsampleToMono([mic, mic], 48_000), 16_000);
+    expect(blob.size).toBe(44 + 16_000 * 10 * 2);
+    const audio = new Uint8Array(await blob.arrayBuffer());
+    expect(await shazam.recognize(audio, 'audio/wav')).toBeNull();
   });
 
   it.skipIf(!sample)('recognizes RECOGNITION_SAMPLE', () => expectSampleMatch(shazam));
