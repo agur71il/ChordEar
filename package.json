@@ -11,6 +11,7 @@
     "test": "vitest run --project core --project web --project functions",
     "test:watch": "vitest --project core --project web --project functions",
     "test:smoke": "vitest run --project smoke",
+    "test:e2e": "npm run e2e -w @chordear/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",

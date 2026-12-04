@@ -77,4 +77,64 @@ describe('SongScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'נגן' }))
     expect(clock.isRunning).toBe(true)
   })
+
+  it('opens a diagram for the displayed chord and closes it with Escape', () => {
+    renderSong()
+    fireEvent.click(screen.getByRole('button', { name: 'העלה קאפו' }))
+    fireEvent.click(screen.getByRole('button', { name: 'העלה קאפו' })) // Am -> Gm shape
+    fireEvent.click(within(screen.getAllByRole('listitem')[0]!).getByRole('button', { name: 'Gm' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'אקורד Gm' })
+    expect(within(dialog).getByRole('img', { name: 'אקורד Gm' })).toBeInTheDocument()
+    expect(dialog.querySelector('.barre')).not.toBeNull()
+    expect(within(dialog).getByRole('button', { name: 'סגור' })).toHaveFocus()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows "no diagram" for unknown chords and closes from the button', () => {
+    const song = {
+      ...demoSong,
+      lines: [{ timeMs: 0, text: 'x', matched: true, segments: [{ chord: 'Cdim', text: 'x' }] }],
+    }
+    render(<SongScreen song={song} clock={new SyncClock(now)} onBack={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Cdim' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('אין תרשים לאקורד הזה')
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'סגור' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('switches the chord source from the ⋮ menu', () => {
+    const onChangeSource = vi.fn()
+    const song = { ...demoSong, sources: { chords: 'tab4u' } }
+    render(<SongScreen song={song} clock={new SyncClock(now)} onBack={() => {}} onChangeSource={onChangeSource} />)
+
+    const menuButton = screen.getByRole('button', { name: 'אפשרויות נוספות' })
+    expect(menuButton).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(menuButton)
+    const menu = screen.getByRole('menu', { name: 'מקור האקורדים' })
+    const items = within(menu).getAllByRole('menuitemradio')
+    expect(items.map((i) => i.textContent)).toEqual(['Tab4U', 'Nagnu', 'Ultimate Guitar', 'E-Chords'])
+    expect(within(menu).getByRole('menuitemradio', { name: 'Tab4U' })).toHaveAttribute('aria-checked', 'true')
+
+    fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Ultimate Guitar' }))
+    expect(onChangeSource).toHaveBeenCalledWith('ultimate-guitar')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('shows a note when the song has no chords', () => {
+    const song = {
+      ...demoSong,
+      lines: demoSong.lines.map((l) => ({ ...l, segments: [{ text: l.text }] })),
+    }
+    render(<SongScreen song={song} clock={new SyncClock(now)} onBack={() => {}} />)
+    expect(screen.getByText('לא נמצאו אקורדים לשיר הזה.')).toBeInTheDocument()
+  })
+
+  it('does not show the no-chords note when chords exist', () => {
+    renderSong()
+    expect(screen.queryByText('לא נמצאו אקורדים לשיר הזה.')).not.toBeInTheDocument()
+  })
 })

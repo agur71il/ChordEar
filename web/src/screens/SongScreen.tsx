@@ -1,15 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { displayChord, type SyncClock } from '@chordear/core'
 import type { SongData } from '../api/types'
+import { CHORD_SOURCES } from '../chordSources'
+import { ChordDialog } from '../components/ChordDiagram'
 import { ChordLine } from '../components/ChordLine'
 import { useCurrentLine } from '../hooks/useCurrentLine'
+import { useWakeLock } from '../hooks/useWakeLock'
 
 interface Props {
   song: SongData
   clock: SyncClock
   onBack: () => void
   onResync?: () => void
+  onChangeSource?: (sourceId: string) => void
+  /** Transient message, e.g. when switching the chord source failed. */
+  notice?: string
 }
 
 function firstChord(song: SongData): string | undefined {
@@ -25,16 +31,21 @@ function formatTime(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-export function SongScreen({ song, clock, onBack, onResync }: Props) {
+export function SongScreen({ song, clock, onBack, onResync, onChangeSource, notice }: Props) {
   const { t } = useTranslation()
   const [transpose, setTranspose] = useState(0)
   const [capo, setCapo] = useState(0)
   const [fontSize, setFontSize] = useState(20)
   const [running, setRunning] = useState(clock.isRunning)
+  const [openChord, setOpenChord] = useState<string | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const closeChord = useCallback(() => setOpenChord(null), [])
+  const hasChords = song.lines.some((line) => line.segments.some((s) => s.chord))
   const { index, positionMs } = useCurrentLine(clock, song.lines)
   const currentRef = useRef<HTMLLIElement>(null)
   const dir = song.lang === 'he' ? 'rtl' : 'ltr'
   const key = firstChord(song)
+  useWakeLock()
 
   useEffect(() => {
     currentRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
@@ -62,6 +73,45 @@ export function SongScreen({ song, clock, onBack, onResync }: Props) {
             <span className={`badge sync ${running ? 'on' : 'off'}`}>{syncLabel}</span>
           </p>
         </div>
+        {onChangeSource && (
+          <div className="menu-wrap">
+            <button
+              type="button"
+              className="menu-button"
+              aria-label={t('moreOptions')}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((v) => !v)}
+              onKeyDown={(e) => e.key === 'Escape' && setMenuOpen(false)}
+            >
+              ⋮
+            </button>
+            {menuOpen && (
+              <div
+                className="menu"
+                role="menu"
+                aria-label={t('chordsSource')}
+                onKeyDown={(e) => e.key === 'Escape' && setMenuOpen(false)}
+              >
+                <p className="menu-title">{t('chordsSource')}</p>
+                {CHORD_SOURCES.map((source) => (
+                  <button
+                    key={source.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={song.sources.chords === source.id}
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onChangeSource(source.id)
+                    }}
+                  >
+                    {source.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </header>
 
       <div className="controls">
@@ -89,6 +139,13 @@ export function SongScreen({ song, clock, onBack, onResync }: Props) {
         </span>
       </div>
 
+      {notice && (
+        <p className="message" role="alert">
+          {notice}
+        </p>
+      )}
+      {!hasChords && <p className="note">{t('noChords')}</p>}
+
       <ol className="lyrics" dir={dir} style={{ fontSize }}>
         {song.lines.map((line, i) => (
           <li
@@ -97,10 +154,12 @@ export function SongScreen({ song, clock, onBack, onResync }: Props) {
             className={i === index ? 'current' : i < index ? 'past' : undefined}
             aria-current={i === index ? 'true' : undefined}
           >
-            <ChordLine segments={line.segments} transpose={transpose} capo={capo} />
+            <ChordLine segments={line.segments} transpose={transpose} capo={capo} onChordClick={setOpenChord} />
           </li>
         ))}
       </ol>
+
+      {openChord && <ChordDialog chord={openChord} onClose={closeChord} />}
 
       <footer className="song-footer">
         <button type="button" onClick={togglePlay} aria-label={running ? t('pause') : t('play')}>

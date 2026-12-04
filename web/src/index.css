@@ -231,3 +231,123 @@ button {
   color: var(--muted);
   margin-inline-end: auto;
 }
+
+/* Recent songs */
+.recent {
+  width: min(100%, 26rem);
+  text-align: start;
+}
+
+.recent h2 {
+  font-size: 1rem;
+  color: var(--muted);
+  margin: 0.5rem 0;
+}
+
+.recent ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.recent button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  text-align: start;
+}
+
+.recent-artist {
+  color: var(--muted);
+}
+
+/* Song extras */
+.song-header .song-title {
+  flex: 1;
+}
+
+.menu-wrap {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 100%;
+  z-index: 10;
+  min-width: 12rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  background: var(--surface);
+  border: 1px solid #333;
+  border-radius: 8px;
+}
+
+.menu-title {
+  margin: 0 0 0.25rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.menu [role='menuitemradio'] {
+  text-align: start;
+  border: none;
+}
+
+.menu [aria-checked='true'] {
+  color: var(--accent);
+}
+
+.note {
+  color: var(--muted);
+}
+
+.chord-button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  border-radius: 4px;
+}
+
+.chord-button:hover,
+.chord-button:focus-visible {
+  text-decoration: underline;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 55%);
+}
+
+.chord-dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid #333;
+  border-radius: 12px;
+}
+
+.chord-dialog h2 {
+  margin: 0;
+  color: var(--chord);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.chord-diagram {
+  color: var(--text);
+}

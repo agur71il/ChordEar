@@ -61,6 +61,13 @@ export function createLrclibSource(http: HttpOptions = {}): Source<LyricsResult>
     id: 'lrclib',
     langs: ['en', 'he'],
     async fetch(query) {
+      // Free-text query (no artist): /get would answer 400, so only search.
+      if (!query.artist.trim()) {
+        const hits = await getJson<unknown>(`${BASE_URL}/search?${new URLSearchParams({ q: query.title })}`, 'lrclib', http);
+        const best = pickBest(Array.isArray(hits) ? hits.filter(isTrack) : [], query);
+        return best ? toLyricsResult(best) : null;
+      }
+
       const params = new URLSearchParams({ artist_name: query.artist, track_name: query.title });
       if (query.durationMs) params.set('duration', String(Math.round(query.durationMs / 1000)));
 

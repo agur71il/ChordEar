@@ -41,6 +41,13 @@ describe('lrclib adapter (contract)', () => {
     expect(result!.lines.map((l) => l.timeMs)).toEqual([0, 77_000, 154_000]);
   });
 
+  it('free-text query (no artist): searches with q only, skipping /get', async () => {
+    const fetchFn = mockFetch([{ match: /\/api\/search\?q=Yellow/, body: [synced] }]);
+    const result = await createLrclibSource({ fetchFn }).fetch({ title: 'Yellow', artist: '', lang: 'en' });
+    expect(result).toMatchObject({ synced: true });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
   it('returns null when nothing matches', async () => {
     const fetchFn = mockFetch([{ match: /\/api\/search\?/, body: [] }]);
     expect(await createLrclibSource({ fetchFn }).fetch(yellow)).toBeNull();

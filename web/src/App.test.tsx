@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
+import { ApiError } from './api/http'
 import type { Api, RecordFn, Recording } from './api/types'
 import { demoSong } from './api/demo'
 import { MicError } from './hooks/recorder'
@@ -87,5 +88,80 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Listen' })).toBeInTheDocument()
     expect(document.documentElement.dir).toBe('ltr')
     expect(document.documentElement.lang).toBe('en')
+  })
+
+  it('explains rate limiting and network failures', async () => {
+    const recognize = vi
+      .fn<Api['recognize']>()
+      .mockRejectedValueOnce(new ApiError('rate-limited', 429))
+      .mockRejectedValueOnce(new ApiError('network'))
+      .mockRejectedValueOnce(new ApiError('server', 500))
+    const { user } = setup({ recognize })
+    const listen = () => user.click(screen.getByRole('button', { name: 'האזן' }))
+
+    await listen()
+    expect(await screen.findByRole('alert')).toHaveTextContent('יותר מדי בקשות')
+    await listen()
+    expect(await screen.findByRole('alert')).toHaveTextContent('אין חיבור לשרת')
+    await listen()
+    expect(await screen.findByRole('alert')).toHaveTextContent('משהו השתבש')
+  })
+
+  it('lists recently opened songs on the home screen and reopens them', async () => {
+    const { api, user } = setup({ getSong: vi.fn(async () => englishSong) })
+    expect(screen.queryByRole('heading', { name: 'שירים אחרונים' })).not.toBeInTheDocument()
+
+    await user.type(screen.getByRole('searchbox'), 'example{Enter}')
+    await screen.findByRole('heading', { name: 'Example Song' })
+    await user.click(screen.getByRole('button', { name: 'חזרה' }))
+
+    const recent = screen.getByRole('region', { name: 'שירים אחרונים' })
+    const item = within(recent).getByRole('button', { name: /Example Song/ })
+    expect(item.querySelector('bdi')).toHaveAttribute('dir', 'auto')
+    await user.click(item)
+    expect(await screen.findByRole('heading', { name: 'Example Song' })).toBeInTheDocument()
+    expect(api.getSong).toHaveBeenLastCalledWith({
+      title: 'Example Song',
+      artist: 'Artist B',
+      durationMs: englishSong.durationMs,
+    })
+  })
+
+  it('reloads the song from another chord source and keeps the position', async () => {
+    const ugSong = {
+      ...demoSong,
+      sources: { lyrics: 'demo', chords: 'ultimate-guitar' },
+      lines: demoSong.lines.map((l) => ({ ...l, segments: [{ chord: 'D', text: l.text }] })),
+    }
+    const getSong = vi.fn<Api['getSong']>(async (q) => (q.chordsSource ? ugSong : demoSong))
+    const { user } = setup({ getSong })
+    await user.click(screen.getByRole('button', { name: 'האזן' }))
+    await screen.findByRole('heading', { name: demoSong.title })
+
+    await user.click(screen.getByRole('button', { name: 'אפשרויות נוספות' }))
+    await user.click(screen.getByRole('menuitemradio', { name: 'Ultimate Guitar' }))
+
+    expect(getSong).toHaveBeenLastCalledWith({
+      title: demoSong.title,
+      artist: demoSong.artist,
+      durationMs: demoSong.durationMs,
+      chordsSource: 'ultimate-guitar',
+    })
+    expect(await screen.findByText('מקור: ultimate-guitar')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'D' }).length).toBeGreaterThan(0)
+    // Same clock: still on the line recognized at 6.5s.
+    expect(screen.getAllByRole('listitem')[1]).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('keeps the current chords when the new source has none', async () => {
+    const getSong = vi.fn<Api['getSong']>(async (q) => (q.chordsSource ? null : demoSong))
+    const { user } = setup({ getSong })
+    await user.click(screen.getByRole('button', { name: 'האזן' }))
+    await screen.findByRole('heading', { name: demoSong.title })
+    await user.click(screen.getByRole('button', { name: 'אפשרויות נוספות' }))
+    await user.click(screen.getByRole('menuitemradio', { name: 'Nagnu' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('לא נמצאו אקורדים ב-Nagnu')
+    expect(screen.getByText('מקור: demo')).toBeInTheDocument()
   })
 })

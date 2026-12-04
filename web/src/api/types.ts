@@ -22,6 +22,8 @@ export interface SongQuery {
   title: string
   artist: string
   durationMs?: number
+  /** Preferred chord site id (e.g. 'tab4u', 'ultimate-guitar'). */
+  chordsSource?: string
 }
 
 export interface Api {

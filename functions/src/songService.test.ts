@@ -1,0 +1,146 @@
+import type { Source } from '@chordear/core';
+import { SourceRouter } from '@chordear/core';
+import { describe, expect, it, vi } from 'vitest';
+import type { ChordsResult } from './adapters/chords/types';
+import type { LyricsResult } from './adapters/lyrics/lrclib';
+import { MemoryCache, songCacheKey } from './cache';
+import { getSong, type SongServiceDeps } from './songService';
+
+const LYRICS: LyricsResult = {
+  synced: true,
+  instrumental: false,
+  durationMs: 266_000,
+  lines: [
+    { timeMs: 1000, text: 'Look at the stars' },
+    { timeMs: 5000, text: 'Something unrelated' },
+  ],
+};
+const CHORDS: ChordsResult = { chordPro: '{c: Verse}\n[B]Look at the [F#]stars\n\n[E]Yeah', url: 'https://x/1' };
+
+function source<T>(id: string, langs: ('he' | 'en')[], value: T | null) {
+  return { id, langs, fetch: vi.fn(async () => value) } satisfies Source<T>;
+}
+
+function deps(lyrics: LyricsResult | null, chords: ChordsResult | null, extra: Partial<SongServiceDeps> = {}) {
+  const lrclib = source('lrclib', ['en', 'he'], lyrics);
+  const tab4u = source('tab4u', ['he', 'en'], chords);
+  const ug = source('ultimate-guitar', ['en'], chords);
+  return {
+    lrclib,
+    tab4u,
+    ug,
+    deps: { lyrics: new SourceRouter([lrclib]), chords: new SourceRouter([tab4u, ug]), ...extra } as SongServiceDeps,
+  };
+}
+
+const query = { title: 'Yellow', artist: 'Coldplay' };
+
+describe('getSong', () => {
+  it('aligns chords to synced lyrics', async () => {
+    const song = await getSong(query, deps(LYRICS, CHORDS).deps);
+    expect(song).toMatchObject({
+      title: 'Yellow',
+      artist: 'Coldplay',
+      lang: 'en',
+      synced: true,
+      durationMs: 266_000,
+      sources: { lyrics: 'lrclib', chords: 'tab4u' },
+    });
+    expect(song!.lines[0]).toMatchObject({ timeMs: 1000, matched: true, segments: [{ chord: 'B', text: 'Look at the ' }, { chord: 'F#', text: 'stars' }] });
+    expect(song!.lines[1]).toMatchObject({ timeMs: 5000, matched: false, segments: [{ text: 'Something unrelated' }] });
+  });
+
+  it('returns plain lyric segments when no chords are found', async () => {
+    const song = await getSong({ ...query, durationMs: 200_000 }, deps(LYRICS, null).deps);
+    expect(song!.sources).toEqual({ lyrics: 'lrclib' });
+    expect(song!.durationMs).toBe(200_000);
+    expect(song!.lines.map((l) => l.segments)).toEqual([[{ text: 'Look at the stars' }], [{ text: 'Something unrelated' }]]);
+    expect(song!.lines.every((l) => !l.matched)).toBe(true);
+  });
+
+  it('spreads chord sheet lines over the duration when there are no lyrics', async () => {
+    const song = await getSong({ ...query, durationMs: 10_000 }, deps(null, CHORDS).deps);
+    expect(song).toMatchObject({ synced: false, durationMs: 10_000, sources: { chords: 'tab4u' } });
+    expect(song!.lines.map((l) => [l.timeMs, l.text])).toEqual([[0, 'Look at the stars'], [5000, 'Yeah']]);
+    expect(song!.lines[1]!.segments).toEqual([{ chord: 'E', text: 'Yeah' }]);
+  });
+
+  it('uses 4 s per line when the duration is unknown', async () => {
+    const song = await getSong(query, deps(null, CHORDS).deps);
+    expect(song!.lines.map((l) => l.timeMs)).toEqual([0, 4000]);
+    expect(song!.durationMs).toBeUndefined();
+  });
+
+  it('treats empty (instrumental) lyrics as missing', async () => {
+    const instrumental: LyricsResult = { synced: false, instrumental: true, lines: [], durationMs: 1000 };
+    expect(await getSong(query, deps(instrumental, null).deps)).toBeNull();
+  });
+
+  it('returns null when neither lyrics nor chords are found', async () => {
+    expect(await getSong(query, deps(null, null).deps)).toBeNull();
+  });
+
+  it('fetches lyrics and chords in parallel', async () => {
+    let releaseLyrics!: (v: LyricsResult) => void;
+    const lyricsSource = { id: 'lrclib', langs: ['en'] as const, fetch: () => new Promise<LyricsResult>((r) => (releaseLyrics = r)) };
+    const chordsFetch = vi.fn(async () => CHORDS);
+    const pending = getSong(query, {
+      lyrics: new SourceRouter([lyricsSource]),
+      chords: new SourceRouter([{ id: 'tab4u', langs: ['en'], fetch: chordsFetch }]),
+    });
+    await vi.waitFor(() => expect(chordsFetch).toHaveBeenCalled());
+    releaseLyrics(LYRICS);
+    expect((await pending)!.sources).toEqual({ lyrics: 'lrclib', chords: 'tab4u' });
+  });
+
+  it('forces a single chords source', async () => {
+    const { deps: d, tab4u, ug } = deps(LYRICS, CHORDS);
+    const song = await getSong({ ...query, chordsSource: 'ultimate-guitar' }, d);
+    expect(song!.sources.chords).toBe('ultimate-guitar');
+    expect(tab4u.fetch).not.toHaveBeenCalled();
+    expect(ug.fetch).toHaveBeenCalled();
+  });
+
+  it('detects Hebrew and passes the language to the sources', async () => {
+    const { deps: d, lrclib } = deps(LYRICS, CHORDS);
+    const song = await getSong({ title: 'שיר', artist: 'אמן' }, d);
+    expect(song!.lang).toBe('he');
+    expect(lrclib.fetch).toHaveBeenCalledWith(expect.objectContaining({ lang: 'he', title: 'שיר', artist: 'אמן' }));
+  });
+
+  it('serves cache hits without calling sources and caches successes only', async () => {
+    const cache = new MemoryCache();
+    const first = deps(LYRICS, CHORDS, { cache });
+    const song = await getSong(query, first.deps);
+    expect(cache.entries.get(songCacheKey(query))).toEqual(song);
+
+    const second = deps(null, null, { cache });
+    expect(await getSong({ title: ' YELLOW!', artist: 'coldplay' }, second.deps)).toEqual(song);
+    expect(second.lrclib.fetch).not.toHaveBeenCalled();
+    expect(second.tab4u.fetch).not.toHaveBeenCalled();
+
+    expect(await getSong({ title: 'Nope', artist: 'X' }, second.deps)).toBeNull();
+    expect(cache.entries.size).toBe(1);
+  });
+
+  it('keeps working when the cache fails', async () => {
+    const onCacheError = vi.fn();
+    const cache = { get: vi.fn(async () => Promise.reject(new Error('down'))), set: vi.fn(async () => Promise.reject(new Error('down'))) };
+    const song = await getSong(query, deps(LYRICS, CHORDS, { cache, onCacheError }).deps);
+    expect(song).not.toBeNull();
+    expect(onCacheError).toHaveBeenCalledTimes(2);
+  });
+
+  it('free-text search: passes the text as title and retries lyrics with the names the chord site resolved', async () => {
+    const lrclib = {
+      id: 'lrclib',
+      langs: ['en'] as const,
+      fetch: vi.fn(async (q: { artist: string }) => (q.artist ? LYRICS : null)),
+    };
+    const tab4u = source('tab4u', ['en'], { ...CHORDS, title: 'Yellow', artist: 'Coldplay' });
+    const song = await getSong({ title: 'coldplay yellow', artist: '' }, { lyrics: new SourceRouter([lrclib]), chords: new SourceRouter([tab4u]) });
+    expect(tab4u.fetch).toHaveBeenCalledWith(expect.objectContaining({ title: 'coldplay yellow', artist: '' }));
+    expect(lrclib.fetch).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Yellow', artist: 'Coldplay' }));
+    expect(song).toMatchObject({ title: 'Yellow', artist: 'Coldplay', synced: true, sources: { lyrics: 'lrclib', chords: 'tab4u' } });
+  });
+});
