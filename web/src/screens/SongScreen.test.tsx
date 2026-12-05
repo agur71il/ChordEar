@@ -10,7 +10,7 @@ const now = () => t
 function renderSong(position = 0) {
   const clock = new SyncClock(now)
   clock.anchor(position)
-  render(<SongScreen song={demoSong} clock={clock} onBack={() => {}} />)
+  render(<SongScreen song={demoSong} clock={clock} />)
   return clock
 }
 
@@ -103,7 +103,7 @@ describe('SongScreen', () => {
       ...demoSong,
       lines: [{ timeMs: 0, text: 'x', matched: true, segments: [{ chord: 'Cdim', text: 'x' }] }],
     }
-    render(<SongScreen song={song} clock={new SyncClock(now)} onBack={() => {}} />)
+    render(<SongScreen song={song} clock={new SyncClock(now)} />)
     fireEvent.click(screen.getByRole('button', { name: 'Cdim' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('אין תרשים לאקורד הזה')
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
@@ -114,7 +114,7 @@ describe('SongScreen', () => {
   it('switches the chord source from the ⋮ menu', () => {
     const onChangeSource = vi.fn()
     const song = { ...demoSong, sources: { chords: 'tab4u' } }
-    render(<SongScreen song={song} clock={new SyncClock(now)} onBack={() => {}} onChangeSource={onChangeSource} />)
+    render(<SongScreen song={song} clock={new SyncClock(now)} onChangeSource={onChangeSource} />)
 
     const menuButton = screen.getByRole('button', { name: 'אפשרויות נוספות' })
     expect(menuButton).toHaveAttribute('aria-expanded', 'false')
@@ -130,7 +130,7 @@ describe('SongScreen', () => {
   })
 
   it('closes the ⋮ menu on a tap outside it', () => {
-    render(<SongScreen song={demoSong} clock={new SyncClock(now)} onBack={() => {}} onChangeSource={() => {}} />)
+    render(<SongScreen song={demoSong} clock={new SyncClock(now)} onChangeSource={() => {}} />)
     const menuButton = screen.getByRole('button', { name: 'אפשרויות נוספות' })
     fireEvent.click(menuButton)
     fireEvent.pointerDown(screen.getByRole('menu'))
@@ -146,7 +146,7 @@ describe('SongScreen', () => {
       ...demoSong,
       lines: demoSong.lines.map((l) => ({ ...l, segments: [{ text: l.text }] })),
     }
-    render(<SongScreen song={song} clock={new SyncClock(now)} onBack={() => {}} />)
+    render(<SongScreen song={song} clock={new SyncClock(now)} />)
     expect(screen.getByText('לא נמצאו אקורדים לשיר הזה.')).toBeInTheDocument()
   })
 
@@ -217,7 +217,7 @@ describe('SongScreen', () => {
       Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true })
       const clock = new SyncClock(now)
       clock.seek(0) // paused at 0:00, like a searched song
-      render(<SongScreen song={demoSong} clock={clock} onBack={() => {}} />)
+      render(<SongScreen song={demoSong} clock={clock} />)
       const line = screen.getAllByRole('listitem')[3]!
 
       fireEvent.pointerDown(line, { pointerId: 1, button: 0, isPrimary: true, clientX: 5, clientY: 5 })
@@ -381,7 +381,7 @@ describe('SongScreen', () => {
   it('toggles the favorite heart', () => {
     const onToggleFavorite = vi.fn()
     const { rerender } = render(
-      <SongScreen song={demoSong} clock={new SyncClock(now)} onBack={() => {}} onToggleFavorite={onToggleFavorite} />,
+      <SongScreen song={demoSong} clock={new SyncClock(now)} onToggleFavorite={onToggleFavorite} />,
     )
     const heart = screen.getByRole('button', { name: 'שמור במועדפים' })
     expect(heart).toHaveAttribute('aria-pressed', 'false')
@@ -391,7 +391,7 @@ describe('SongScreen', () => {
       <SongScreen
         song={demoSong}
         clock={new SyncClock(now)}
-        onBack={() => {}}
+       
         favorite
         onToggleFavorite={onToggleFavorite}
       />,
@@ -399,12 +399,6 @@ describe('SongScreen', () => {
     expect(screen.getByRole('button', { name: 'שמור במועדפים' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('has a labelled home button', () => {
-    const onBack = vi.fn()
-    render(<SongScreen song={demoSong} clock={new SyncClock(now)} onBack={onBack} />)
-    fireEvent.click(screen.getByRole('button', { name: 'בית' }))
-    expect(onBack).toHaveBeenCalled()
-  })
 })
 
 describe('SongScreen rating', () => {
@@ -413,7 +407,7 @@ describe('SongScreen rating', () => {
     const clock = new SyncClock(now)
     clock.anchor(1_000)
     const onRate = vi.fn()
-    render(<SongScreen song={demoSong} clock={clock} onBack={() => {}} onRate={onRate} />)
+    render(<SongScreen song={demoSong} clock={clock} onRate={onRate} />)
     // Shift+Enter on line 3 (starts at 10s) while at 1s: a long-press re-sync 9s ahead.
     fireEvent.keyDown(screen.getAllByRole('listitem')[2]!, { key: 'Enter', shiftKey: true })
     fireEvent.click(screen.getByRole('button', { name: /^טון / }))

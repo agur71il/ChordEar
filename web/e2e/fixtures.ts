@@ -12,7 +12,7 @@ export const he = {
   transposeUp: 'העלה טון',
   key: 'טון',
   keyCapo: /^טון .*, קאפו/,
-  home: 'בית',
+  home: 'ChordEar – מסך הבית',
   favorite: 'שמור במועדפים',
   favorites: 'מועדפים',
   syncedToLine: 'סונכרן לשורה זו',

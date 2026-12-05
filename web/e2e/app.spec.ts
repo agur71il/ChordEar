@@ -111,8 +111,9 @@ test.describe('navigation', () => {
     await openApp(page)
   })
 
-  test('the home button and the logo return home', async ({ page }) => {
+  test('the logo returns home; the song header has no separate home button (portrait)', async ({ page }) => {
     await searchDemoSong(page)
+    await expect(page.getByRole('button', { name: 'בית', exact: true })).toBeHidden()
     await page.getByRole('button', { name: he.home, exact: true }).click()
     await expect(page.getByRole('button', { name: he.listen })).toBeVisible()
     await expect(page).toHaveURL(/\?demo$/)

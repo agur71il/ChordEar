@@ -264,6 +264,11 @@ textarea {
   border: 2px solid var(--accent);
 }
 
+/* The logo in the top bar already goes home; this one is only for short landscape (see the media query). */
+.song-header .landscape-home {
+  display: none;
+}
+
 .favorite-button {
   flex: none;
   font-size: 1.2rem;
@@ -272,6 +277,33 @@ textarea {
 
 .favorite-button[aria-pressed='true'] {
   border-color: #e0445c;
+}
+
+.player-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+
+.player-button.playing {
+  border-color: var(--accent);
+}
+
+.player-button.playing .vinyl-icon {
+  animation: vinyl-spin 1.8s linear infinite;
+}
+
+@keyframes vinyl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-button.playing .vinyl-icon {
+    animation: none;
+  }
 }
 
 .song-title {
@@ -768,6 +800,11 @@ html:has(.keycapo-popover) {
   /* The language toggle stays reachable from the home screen. */
   .app:has(.song) .topbar {
     display: none;
+  }
+
+  /* With the logo bar hidden, the song header gets its own way home. */
+  .song-header .landscape-home {
+    display: grid;
   }
 
   .app:has(.song) .screen {

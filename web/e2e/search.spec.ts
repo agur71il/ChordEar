@@ -133,7 +133,7 @@ test('play the song from the song screen: ⋮ → play along keeps the position,
   const lineBefore = await currentLineIndex(page)
   await expect(page.getByRole('complementary', { name: s.player })).toHaveCount(0)
 
-  await page.getByRole('button', { name: s.moreOptions }).click()
+  await page.getByRole('button', { name: 'ניגון השיר' }).click()
   await page.getByRole('menuitemcheckbox', { name: s.playAlong }).click()
   const player = page.getByRole('complementary', { name: s.player })
   await expect(player.locator('.fake-yt')).toBeVisible()
@@ -143,7 +143,7 @@ test('play the song from the song screen: ⋮ → play along keeps the position,
     .toBeGreaterThan(0.5)
   expect(await currentLineIndex(page)).toBeGreaterThanOrEqual(lineBefore)
 
-  await page.getByRole('button', { name: s.moreOptions }).click()
+  await page.getByRole('button', { name: 'ניגון השיר' }).click()
   await expect(page.getByRole('menuitemcheckbox', { name: 'הפסק את ניגון השיר' })).toHaveAttribute('aria-checked', 'true')
   await page.getByRole('menuitemcheckbox', { name: 'הפסק את ניגון השיר' }).click()
   await expect(player).toHaveCount(0)
@@ -154,7 +154,7 @@ test('choose the version to play from the song screen', async ({ page }) => {
   await mockYouTube(page)
   await openApp(page)
   await searchDemoSong(page)
-  await page.getByRole('button', { name: s.moreOptions }).click()
+  await page.getByRole('button', { name: 'ניגון השיר' }).click()
   await page.getByRole('menuitem', { name: 'בחר את הגרסה לניגון ברקע' }).click()
   const dialog = page.getByRole('dialog', { name: 'גרסה לניגון ברקע' })
   await dialog.getByRole('radio', { name: /Live/ }).check()

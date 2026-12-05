@@ -854,8 +854,8 @@ export default function App({
           <SongScreen
             song={view.song}
             clock={view.clock}
-            notice={view.notice}
             onBack={goHome}
+            notice={view.notice}
             onResync={() => void resync(view.song, view.clock, view.session)}
             onChangeSource={(id) => void changeSource(view.song, view.clock, view.session, id)}
             favorite={isFavorite(view.song)}

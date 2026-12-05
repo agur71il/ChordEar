@@ -14,12 +14,13 @@ import { useLongPress } from '../hooks/useLongPress'
 import { useSongKey, type KeyMatchEvent, type KeyOutcome } from '../hooks/useSongKey'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { MicOnBanner } from '../components/MicOnBanner'
+import { VinylIcon } from '../components/VinylIcon'
 
 interface Props {
   song: SongData
   clock: SyncClock
-  /** Back to the home screen. */
-  onBack: () => void
+  /** Back to the home screen (a button shown only in short landscape, where the logo bar is hidden). */
+  onBack?: () => void
   onResync?: () => void
   onChangeSource?: (sourceId: string) => void
   /** Transient message, e.g. when switching the chord source failed. */
@@ -104,6 +105,8 @@ export function SongScreen({
   }, [clock])
   const [openChord, setOpenChord] = useState<string | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [playerMenuOpen, setPlayerMenuOpen] = useState(false)
+  const playerMenuRef = useRef<HTMLDivElement>(null)
   const [keyCapoOpen, setKeyCapoOpen] = useState(false)
   const [toast, setToast] = useState(0)
   const [rateOpen, setRateOpen] = useState(false)
@@ -167,13 +170,14 @@ export function SongScreen({
   }, [keyCapoOpen])
 
   useEffect(() => {
-    if (!menuOpen) return
+    if (!menuOpen && !playerMenuOpen) return
     const onPointerDown = (e: PointerEvent) => {
       if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false)
+      if (!playerMenuRef.current?.contains(e.target as Node)) setPlayerMenuOpen(false)
     }
     document.addEventListener('pointerdown', onPointerDown)
     return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [menuOpen])
+  }, [menuOpen, playerMenuOpen])
 
   // The key/capo popover is non-modal: it stays open while the song plays and scrolls (a scroll gesture
   // produces no click), and closes on a tap outside the footer (play / re-sync keep it open) or Escape.
@@ -247,9 +251,12 @@ export function SongScreen({
   return (
     <main className="screen song">
       <header className="song-header">
-        <button type="button" className="back-button" onClick={onBack} aria-label={t('home')} title={t('home')}>
-          <span aria-hidden="true">🎤</span>
-        </button>
+        {onBack && (
+          // Only shown in short landscape, where the top bar (logo → home) is hidden; see index.css.
+          <button type="button" className="back-button landscape-home" onClick={onBack} aria-label={t('home')} title={t('home')}>
+            <span aria-hidden="true">🎤</span>
+          </button>
+        )}
         <div className="song-title" dir={dir}>
           <h1 title={song.title}>{song.title}</h1>
           <p>
@@ -284,7 +291,59 @@ export function SongScreen({
             <span aria-hidden="true">{favorite ? '❤️' : '🤍'}</span>
           </button>
         )}
-        {(onChangeSource || onRate || onFindOther || playAlong) && (
+        {playAlong && (
+          <div className="menu-wrap" ref={playerMenuRef}>
+            <button
+              type="button"
+              className={`player-button${playAlong.active ? ' playing' : ''}`}
+              aria-label={t('playerMenu')}
+              aria-haspopup="menu"
+              aria-expanded={playerMenuOpen}
+              onClick={() => setPlayerMenuOpen((v) => !v)}
+              onKeyDown={(e) => e.key === 'Escape' && setPlayerMenuOpen(false)}
+            >
+              <VinylIcon />
+            </button>
+            {playerMenuOpen && (
+              <div
+                className="menu"
+                role="menu"
+                aria-label={t('playerMenu')}
+                onKeyDown={(e) => e.key === 'Escape' && setPlayerMenuOpen(false)}
+              >
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={playAlong.active}
+                  className="menu-play-along"
+                  disabled={playAlong.loading}
+                  onClick={() => {
+                    setPlayerMenuOpen(false)
+                    playAlong.onToggle()
+                  }}
+                >
+                  <span aria-hidden="true">{playAlong.active ? '⏹ ' : '▶ '}</span>
+                  {playAlong.loading ? t('playAlongLoading') : playAlong.active ? t('stopPlayAlong') : t('playAlong')}
+                </button>
+                {playAlong.onChoose && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-play-along"
+                    onClick={() => {
+                      setPlayerMenuOpen(false)
+                      playAlong.onChoose?.()
+                    }}
+                  >
+                    <span aria-hidden="true">🎬 </span>
+                    {t('chooseVideoMenu')}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        {(onChangeSource || onRate || onFindOther) && (
           <div className="menu-wrap" ref={menuRef}>
             <button
               type="button"
@@ -304,36 +363,6 @@ export function SongScreen({
                 aria-label={t('chordsSource')}
                 onKeyDown={(e) => e.key === 'Escape' && setMenuOpen(false)}
               >
-                {playAlong && (
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={playAlong.active}
-                    className="menu-play-along"
-                    disabled={playAlong.loading}
-                    onClick={() => {
-                      setMenuOpen(false)
-                      playAlong.onToggle()
-                    }}
-                  >
-                    <span aria-hidden="true">{playAlong.active ? '⏹ ' : '▶ '}</span>
-                    {playAlong.loading ? t('playAlongLoading') : playAlong.active ? t('stopPlayAlong') : t('playAlong')}
-                  </button>
-                )}
-                {playAlong?.onChoose && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="menu-play-along"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      playAlong.onChoose?.()
-                    }}
-                  >
-                    <span aria-hidden="true">🎬 </span>
-                    {t('chooseVideoMenu')}
-                  </button>
-                )}
                 {onChangeSource && <p className="menu-title">{t('chordsSource')}</p>}
                 {onChangeSource && CHORD_SOURCES.map((source) => (
                   <button

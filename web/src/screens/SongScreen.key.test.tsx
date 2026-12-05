@@ -21,7 +21,7 @@ function setup(song: SongData = demoSong, extra: Partial<Parameters<typeof SongS
   const clock = new SyncClock(() => 0)
   clock.anchor(0)
   const onKeyOutcome = vi.fn()
-  const props = { song, clock, onBack: () => {}, onKeyOutcome, ...extra }
+  const props = { song, clock, onKeyOutcome, ...extra }
   const view = render(<SongScreen {...props} />)
   const update = (more: Partial<Parameters<typeof SongScreen>[0]>) => view.rerender(<SongScreen {...props} {...more} />)
   return { update, onKeyOutcome }

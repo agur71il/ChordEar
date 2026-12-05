@@ -278,7 +278,7 @@ describe('App', () => {
 
     await openByName(user, 'example')
     await screen.findByRole('heading', { name: 'Example Song' })
-    await user.click(screen.getByRole('button', { name: 'בית' }))
+    await user.click(screen.getByRole('button', { name: 'ChordEar – מסך הבית' }))
 
     const recent = screen.getByRole('region', { name: 'שירים אחרונים' })
     const item = within(recent).getByRole('button', { name: /^Example Song/ })
@@ -295,7 +295,7 @@ describe('App', () => {
     const { user } = setup({ getSong })
     await openByName(user, 'example')
     await screen.findByRole('heading', { name: 'Example Song' })
-    await user.click(screen.getByRole('button', { name: 'בית' }))
+    await user.click(screen.getByRole('button', { name: 'ChordEar – מסך הבית' }))
     localStorage.removeItem('chordear.songCache')
     getSong.mockImplementation(() => new Promise((r) => (resolve = r)))
 
@@ -358,7 +358,7 @@ describe('App', () => {
     expect(JSON.parse(localStorage.getItem('chordear.favorites')!)).toEqual([
       expect.objectContaining({ title: 'Example Song', artist: 'Artist B', lang: 'en', addedAt: expect.any(Number) }),
     ])
-    await user.click(screen.getByRole('button', { name: 'בית' }))
+    await user.click(screen.getByRole('button', { name: 'ChordEar – מסך הבית' }))
 
     const regions = screen.getAllByRole('region').map((r) => r.getAttribute('aria-labelledby'))
     expect(regions).toEqual(['favorites-heading', 'recent-heading'])

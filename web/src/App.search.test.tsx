@@ -231,7 +231,7 @@ describe('App background playback', () => {
     const { api, user } = setup({ videos })
     await searchAndOpen(user)
 
-    await user.click(screen.getByRole('button', { name: 'אפשרויות נוספות' }))
+    await user.click(screen.getByRole('button', { name: 'ניגון השיר' }))
     await user.click(screen.getByRole('menuitem', { name: 'בחר את הגרסה לניגון ברקע' }))
     const dialog = await screen.findByRole('dialog', { name: 'גרסה לניגון ברקע' })
     expect(videos).toHaveBeenCalledWith({ title: result.title, artist: result.artist, durationMs: 30_000 })
@@ -247,16 +247,16 @@ describe('App background playback', () => {
     })
 
     // Stop, then "play in the background" again: the chosen version, without a new lookup.
-    await user.click(screen.getByRole('button', { name: 'אפשרויות נוספות' }))
+    await user.click(screen.getByRole('button', { name: 'ניגון השיר' }))
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'הפסק את ניגון השיר' }))
     expect(screen.queryByRole('complementary', { name: 'נגן השיר' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'אפשרויות נוספות' }))
+    await user.click(screen.getByRole('button', { name: 'ניגון השיר' }))
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'נגן את השיר ברקע' }))
     expect(screen.getByRole('complementary', { name: 'נגן השיר' })).toBeInTheDocument()
     expect(api.video).not.toHaveBeenCalled()
 
     // The dialog marks it as the current version; a pasted link is accepted too.
-    await user.click(screen.getByRole('button', { name: 'אפשרויות נוספות' }))
+    await user.click(screen.getByRole('button', { name: 'ניגון השיר' }))
     await user.click(screen.getByRole('menuitem', { name: 'בחר את הגרסה לניגון ברקע' }))
     const again = await screen.findByRole('dialog', { name: 'גרסה לניגון ברקע' })
     expect(await within(again).findByRole('radio', { name: /Demo \(Live\)/ })).toBeChecked()
