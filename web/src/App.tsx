@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SyncClock, type ChromaFrame } from '@chordear/core'
 import type { Api, Recognition, RecordFn, Recording, SearchResult, SongData, SongQuery, Video } from './api/types'
@@ -555,7 +555,9 @@ export default function App({
   // popping it returns home. Going home in-app pops our entry so Back doesn't need an extra press.
   const awayRef = useRef(false)
   const onHome = view.name === 'home'
-  useEffect(() => {
+  // Layout effect: the history entry must exist before the new screen paints, so an immediate Back press
+  // (fast user, or a test) returns home instead of leaving the app.
+  useLayoutEffect(() => {
     if (!onHome && !awayRef.current) {
       awayRef.current = true
       window.history.pushState({ chordear: 'away' }, '')
