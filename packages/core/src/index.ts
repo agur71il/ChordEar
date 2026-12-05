@@ -1,4 +1,5 @@
 export * from './align';
+export * from './chordRecognition';
 export * from './chordpro';
 export * from './chords';
 export * from './keymatch';

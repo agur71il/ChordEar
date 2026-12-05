@@ -1394,6 +1394,19 @@ html:has(.keycapo-popover) {
   color: var(--chord);
 }
 
+.generate-button {
+  align-self: center;
+  min-height: var(--tap);
+  border-radius: 999px;
+  padding-inline: 1rem;
+  margin-block: 0.25rem;
+}
+
+.generate-button.listening {
+  border-color: var(--chord);
+  color: var(--chord);
+}
+
 .search-results {
   display: flex;
   flex-direction: column;

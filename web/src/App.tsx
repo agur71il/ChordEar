@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SyncClock, type ChromaFrame } from '@chordear/core'
+import { SyncClock, attachDetectedChords, recognizeChords, type ChromaFrame } from '@chordear/core'
 import type { Api, Recognition, RecordFn, Recording, SearchResult, SongData, SongQuery, Video } from './api/types'
 import { ApiError } from './api/http'
 import { accumulate, chromaFromRecording, detectKey } from './audio/keyDetect'
@@ -61,6 +61,8 @@ export const LISTEN_ATTEMPTS = 2
 const SNAPSHOT_AT_MS = [4_000, 7_000]
 /** Length of the "Detect key" recording. */
 export const KEY_DETECT_MS = 8_000
+/** Mic chunk length while creating chords; each chunk refines the chords of everything heard so far. */
+export const GENERATE_CHUNK_MS = 8_000
 
 /** Runs work when the browser is idle (after the song screen has rendered). */
 const whenIdle = (fn: () => void) =>
@@ -92,6 +94,8 @@ type View =
       video?: Video
       /** Looking up a recording to play along (started from the song screen). */
       videoLoading?: boolean
+      /** Listening to the song to create chords (no chord site had them). */
+      generating?: boolean
     }
 
 /** Where the helper ("fix the song") search applies the picked version. */
@@ -133,6 +137,8 @@ export default function App({
 }: Props) {
   const { t, i18n } = useTranslation()
   const [view, setView] = useState<View>({ name: 'home' })
+  const viewRef = useRef(view)
+  viewRef.current = view
   const abortRef = useRef<AbortController | null>(null)
   const { recent, add: addRecent, replace: replaceRecent } = useRecentSongs()
   const {
@@ -307,6 +313,71 @@ export default function App({
     },
     [record, now, runKeyMatch, errorMessage],
   )
+
+  /**
+   * Creates chords for a song no chord site has: while the song plays (the clock runs), records the mic in chunks,
+   * recognizes chords on everything heard so far and places them on the lyric lines. Runs until stopped, the user
+   * leaves the song or the song ends. The result is kept like any song (local cache) with source 'generated'.
+   */
+  const generateRef = useRef<{ session: SongSession; abort: AbortController } | null>(null)
+  const toggleGenerate = useCallback(
+    async (session: SongSession) => {
+      const running = generateRef.current?.session === session ? generateRef.current.abort : null
+      const current = () => {
+        const v = viewRef.current
+        return v.name === 'song' && v.session === session ? v : null
+      }
+      const update = (next: (v: Extract<View, { name: 'song' }>) => Partial<Extract<View, { name: 'song' }>>) =>
+        setView((v) => (v.name === 'song' && v.session === session ? { ...v, ...next(v) } : v))
+      if (running) {
+        running.abort()
+        return
+      }
+      const start = current()
+      if (!start) return
+      if (!start.clock.isRunning) return update(() => ({ notice: t('generateNeedsPlaying') }))
+      generateRef.current?.abort.abort()
+      const abort = new AbortController()
+      generateRef.current = { session, abort }
+      // The lines as found (no chords), so every pass places chords from scratch.
+      const base = start.song.sources.chords === 'generated' ? start.song.lines.map((l) => ({ ...l, segments: [{ text: l.text }], matched: false })) : start.song.lines
+      const frames: ChromaFrame[] = []
+      let chunks = 0
+      update(() => ({ generating: true, notice: t('generateListening') }))
+      recordEvent('generateChords', { outcome: 'start', title: start.song.title })
+      try {
+        while (!abort.signal.aborted) {
+          const v = current()
+          if (!v || !v.clock.isRunning) break
+          if (v.song.durationMs !== undefined && v.clock.position() >= v.song.durationMs) break
+          const recording = await record(GENERATE_CHUNK_MS, abort.signal)
+          const after = current()
+          if (!after) break
+          const songStartMs = after.clock.position() - (now() - recording.startedAt)
+          frames.push(...(await chromaFromRecording(recording.blob, songStartMs)))
+          chunks++
+          const chords = recognizeChords(frames)
+          const lines = attachDetectedChords(base, chords)
+          update((cur) => ({
+            song: { ...cur.song, lines, sources: { ...cur.song.sources, chords: 'generated', unavailable: undefined } },
+            notice: undefined,
+          }))
+        }
+      } catch (error) {
+        if (!abort.signal.aborted) update(() => ({ notice: errorMessage(error) }))
+      } finally {
+        if (generateRef.current?.abort === abort) generateRef.current = null
+        update(() => ({ generating: false }))
+        recordEvent('generateChords', { outcome: 'stop', chunks })
+      }
+    },
+    [record, now, t, errorMessage],
+  )
+  // Leaving the song (or opening another) stops creating chords and frees the mic.
+  const shownSession = view.name === 'song' ? view.session : null
+  useEffect(() => {
+    if (generateRef.current && generateRef.current.session !== shownSession) generateRef.current.abort.abort()
+  }, [shownSession])
 
   const listen = useCallback(async () => {
     abortRef.current?.abort()
@@ -776,6 +847,11 @@ export default function App({
             onDetectKey={() => void detectKeyNow(view.song, view.clock, view.session)}
             detectingKey={view.detectingKey ?? false}
             onFindOther={api.candidates ? () => findOther(view.song, view.session) : undefined}
+            generate={
+              !view.song.sources.chords || view.song.sources.chords === 'generated'
+                ? { active: view.generating ?? false, onToggle: () => void toggleGenerate(view.session) }
+                : undefined
+            }
             playAlong={
               api.video
                 ? {
@@ -791,7 +867,7 @@ export default function App({
           />
         )
     }
-  }, [view, api, listen, search, goHome, resync, recent, openRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, sendGeneralFeedback])
+  }, [view, api, listen, search, goHome, resync, recent, openRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, sendGeneralFeedback, toggleGenerate])
 
   return (
     <div className="app">
