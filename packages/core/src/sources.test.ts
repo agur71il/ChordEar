@@ -65,7 +65,7 @@ describe('SourceRouter', () => {
     });
     const { result, attempts } = await new SourceRouter([down]).first(en);
     expect(result).toBeNull();
-    expect(attempts).toEqual([{ sourceId: 'down', outcome: 'transient' }]);
+    expect(attempts).toEqual([{ sourceId: 'down', outcome: 'transient', detail: '503' }]);
     expect(down.fetch).toHaveBeenCalledTimes(2);
   });
 

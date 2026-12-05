@@ -44,6 +44,8 @@ export interface SourceResult<T> {
 export interface Attempt {
   sourceId: string;
   outcome: 'found' | 'not-found' | 'skipped' | SourceErrorKind | 'error';
+  /** Error message of a failed attempt, for diagnosis. */
+  detail?: string;
 }
 
 export interface RouterOptions {
@@ -55,6 +57,22 @@ export interface RouterOptions {
 /** Orders sources: those covering `lang` first, then the rest; original priority is kept within each group. */
 export function orderSources<T>(sources: readonly Source<T>[], lang: Lang): Source<T>[] {
   return [...sources.filter((s) => s.langs.includes(lang)), ...sources.filter((s) => !s.langs.includes(lang))];
+}
+
+/** "tab4u: network error ← fetch failed ← ECONNRESET": the message plus its causes. */
+function describeError(error: unknown): string {
+  const parts: string[] = [];
+  for (let e: unknown = error, depth = 0; e !== undefined && e !== null && depth < 4; depth++) {
+    if (e instanceof Error) {
+      const code = (e as Error & { code?: unknown }).code;
+      parts.push(typeof code === 'string' && !e.message.includes(code) ? `${e.message} (${code})` : e.message);
+      e = e.cause;
+    } else {
+      parts.push(String(e));
+      break;
+    }
+  }
+  return parts.join(' ← ').slice(0, 300);
 }
 
 export class SourceRouter<T> {
@@ -84,7 +102,11 @@ export class SourceRouter<T> {
         continue;
       }
       const outcome = await this.tryFetch(source, query);
-      attempts.push({ sourceId: source.id, outcome: outcome.kind });
+      attempts.push(
+        'detail' in outcome && outcome.detail
+          ? { sourceId: source.id, outcome: outcome.kind, detail: outcome.detail }
+          : { sourceId: source.id, outcome: outcome.kind },
+      );
       if (outcome.kind === 'found') return { result: { sourceId: source.id, value: outcome.value }, attempts };
     }
     return { result: null, attempts };
@@ -93,19 +115,20 @@ export class SourceRouter<T> {
   private async tryFetch(
     source: Source<T>,
     query: SongQuery,
-  ): Promise<{ kind: 'found'; value: T } | { kind: Exclude<Attempt['outcome'], 'found'> }> {
+  ): Promise<{ kind: 'found'; value: T } | { kind: Exclude<Attempt['outcome'], 'found'>; detail?: string }> {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const value = await source.fetch(query);
         return value === null ? { kind: 'not-found' } : { kind: 'found', value };
       } catch (error) {
-        if (!(error instanceof SourceError)) return { kind: 'error' };
+        const detail = describeError(error);
+        if (!(error instanceof SourceError)) return { kind: 'error', detail };
         if (error.kind === 'rate-limited') {
           this.disabledUntil.set(source.id, this.now() + this.cooldownMs);
-          return { kind: 'rate-limited' };
+          return { kind: 'rate-limited', detail };
         }
-        if (error.kind === 'format-changed') return { kind: 'format-changed' };
-        if (attempt === 1) return { kind: 'transient' };
+        if (error.kind === 'format-changed') return { kind: 'format-changed', detail };
+        if (attempt === 1) return { kind: 'transient', detail };
       }
     }
     return { kind: 'transient' };
