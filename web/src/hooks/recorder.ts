@@ -113,11 +113,27 @@ async function startCapture(
 }
 
 /**
+ * One AudioContext for the page's lifetime. It is first created (and resumed) inside a user gesture, which iOS
+ * requires; reusing it lets later recordings that aren't directly tapped (automatic second attempt, re-sync) work.
+ */
+let sharedContext: AudioContext | undefined
+
+function getContext(Ctor: AudioContextCtor): AudioContext {
+  if (!sharedContext || sharedContext.state === 'closed') sharedContext = new Ctor()
+  return sharedContext
+}
+
+/** Test hook: forget the shared context. */
+export function resetAudioContextForTests() {
+  sharedContext = undefined
+}
+
+/**
  * Records `durationMs` of raw microphone PCM and returns it as a 16 kHz mono 16-bit WAV, identical on every
  * browser. Rejects with MicError or AbortError.
  *
- * Call it synchronously from a user gesture (click handler): iOS Safari only lets an AudioContext start inside
- * one, so the context is created and resumed before the first `await`.
+ * Call it synchronously from a user gesture (click handler) the first time: iOS Safari only lets an AudioContext
+ * start inside one, so the context is created and resumed before the first `await`.
  */
 export const recordMicrophone: RecordFn = (durationMs, signal) => {
   const Ctor = audioContextCtor()
@@ -128,7 +144,7 @@ export const recordMicrophone: RecordFn = (durationMs, signal) => {
 
   let context: AudioContext
   try {
-    context = new Ctor()
+    context = getContext(Ctor)
   } catch {
     return Promise.reject(new MicError('unsupported'))
   }
@@ -146,7 +162,6 @@ async function record(context: AudioContext, durationMs: number, signal?: AbortS
     capture?.stop()
     stream?.getTracks().forEach((t) => t.stop())
     context.onstatechange = null
-    if (context.state !== 'closed') void context.close().catch(() => {})
   }
 
   try {

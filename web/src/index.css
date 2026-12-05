@@ -132,6 +132,40 @@ textarea {
   color: var(--chord);
 }
 
+.debug-panel {
+  margin: 1rem;
+  padding: 0.75rem;
+  border: 1px dashed #555;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  text-align: start;
+}
+
+.debug-panel h2 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+
+.debug-panel ol {
+  padding-inline-start: 1.2rem;
+  margin: 0;
+}
+
+.debug-panel li {
+  margin-bottom: 0.75rem;
+}
+
+.debug-panel audio {
+  width: 100%;
+  margin-top: 0.25rem;
+}
+
+.debug-result {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
 .search {
   display: flex;
   gap: 0.5rem;

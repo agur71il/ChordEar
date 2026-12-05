@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MicError, recordMicrophone } from './recorder'
+﻿import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MicError, recordMicrophone, resetAudioContextForTests } from './recorder'
 
 class FakeNode {
   connect = vi.fn()
@@ -48,6 +48,7 @@ async function workletNode(): Promise<FakeWorkletNode> {
 }
 
 beforeEach(() => {
+  resetAudioContextForTests()
   FakeAudioContext.last = undefined
   FakeWorkletNode.last = undefined
   track.stop.mockClear()
@@ -68,7 +69,20 @@ describe('recordMicrophone', () => {
     expect(FakeAudioContext.last?.resume).toHaveBeenCalled()
   })
 
-  it('returns a 16 kHz mono WAV of the requested duration and closes everything', async () => {
+  it('reuses the AudioContext from the first (tapped) recording for later ones', async () => {
+    const first = recordMicrophone(100)
+    const node = await workletNode()
+    node.emit(4800)
+    await first
+    const context = FakeAudioContext.last
+    FakeWorkletNode.last = undefined
+    const second = recordMicrophone(100)
+    ;(await workletNode()).emit(4800)
+    await second
+    expect(FakeAudioContext.last).toBe(context)
+  })
+
+  it('returns a 16 kHz mono WAV of the requested duration and releases the mic', async () => {
     const promise = recordMicrophone(1000)
     const node = await workletNode()
     const before = performance.now()
@@ -82,7 +96,7 @@ describe('recordMicrophone', () => {
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     })
     expect(track.stop).toHaveBeenCalled()
-    expect(FakeAudioContext.last?.close).toHaveBeenCalled()
+    expect(FakeAudioContext.last?.close).not.toHaveBeenCalled()
     expect(node.port.onmessage).toBeNull()
   })
 
@@ -106,12 +120,11 @@ describe('recordMicrophone', () => {
     ['NotAllowedError', 'denied'],
     ['SecurityError', 'denied'],
     ['NotFoundError', 'unsupported'],
-  ])('maps %s to MicError(%s) and closes the context', async (name, kind) => {
+  ])('maps %s to MicError(%s)', async (name, kind) => {
     getUserMedia.mockRejectedValue(new DOMException('no', name))
     const error = await recordMicrophone(1000).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(MicError)
     expect((error as MicError).kind).toBe(kind)
-    expect(FakeAudioContext.last?.close).toHaveBeenCalled()
   })
 
   it.each([
@@ -125,7 +138,7 @@ describe('recordMicrophone', () => {
     expect(getUserMedia).not.toHaveBeenCalled()
   })
 
-  it('stops the tracks and closes the context on abort', async () => {
+  it('stops the tracks on abort', async () => {
     const abort = new AbortController()
     const promise = recordMicrophone(10_000, abort.signal)
     const node = await workletNode()
@@ -133,7 +146,6 @@ describe('recordMicrophone', () => {
     abort.abort()
     await expect(promise).rejects.toMatchObject({ name: 'AbortError' })
     expect(track.stop).toHaveBeenCalled()
-    expect(FakeAudioContext.last?.close).toHaveBeenCalled()
   })
 
   it('stops the tracks when aborted while waiting for permission', async () => {

@@ -1,7 +1,7 @@
-import { SourceRouter } from '@chordear/core';
+﻿import { SourceRouter } from '@chordear/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { RecognitionChain } from './adapters/recognition/chain';
-import { createHandlers, isAllowedOrigin, MAX_AUDIO_BYTES, type HandlerDeps, type HandlerRequest } from './handlers';
+import { createHandlers, isAllowedOrigin, MAX_AUDIO_BYTES, wavStats, type HandlerDeps, type HandlerRequest } from './handlers';
 import type { LyricsResult } from './adapters/lyrics/lrclib';
 import { RateLimiter } from './rateLimit';
 
@@ -158,5 +158,34 @@ describe('isAllowedOrigin', () => {
     expect(isAllowedOrigin('https://chordear.firebaseapp.com', 'chordear')).toBe(true);
     expect(isAllowedOrigin('http://localhost:5173', undefined)).toBe(true);
     expect(isAllowedOrigin('https://evil.web.app', 'chordear')).toBe(false);
+  });
+});
+
+describe('wavStats', () => {
+  function wav(samples: number[], rate = 16_000): Uint8Array {
+    const buf = Buffer.alloc(44 + samples.length * 2);
+    buf.write('RIFF', 0);
+    buf.writeUInt32LE(36 + samples.length * 2, 4);
+    buf.write('WAVEfmt ', 8);
+    buf.writeUInt32LE(16, 16);
+    buf.writeUInt16LE(1, 20);
+    buf.writeUInt16LE(1, 22);
+    buf.writeUInt32LE(rate, 24);
+    buf.writeUInt32LE(rate * 2, 28);
+    buf.writeUInt16LE(2, 32);
+    buf.writeUInt16LE(16, 34);
+    buf.write('data', 36);
+    buf.writeUInt32LE(samples.length * 2, 40);
+    samples.forEach((s, i) => buf.writeInt16LE(Math.round(s * 32767), 44 + i * 2));
+    return new Uint8Array(buf);
+  }
+
+  it('reports duration, RMS and peak of a 16-bit WAV', () => {
+    const stats = wavStats(wav(Array.from({ length: 16_000 }, (_, i) => (i % 2 ? 0.5 : -0.5))));
+    expect(stats).toEqual({ seconds: 1, rms: 0.5, peak: 0.5 });
+  });
+
+  it('returns {} for other formats', () => {
+    expect(wavStats(new Uint8Array([1, 2, 3]))).toEqual({});
   });
 });

@@ -1,9 +1,12 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SyncClock } from '@chordear/core'
-import type { Api, RecordFn, SongData, SongQuery } from './api/types'
+import type { Api, Recognition, RecordFn, SongData, SongQuery } from './api/types'
 import { ApiError } from './api/http'
+import { isSilent, wavLevel } from './audio/level'
 import { CHORD_SOURCES } from './chordSources'
+import { DebugPanel } from './components/DebugPanel'
+import { addDebugEntry, isDebugEnabled } from './debug'
 import { MicError } from './hooks/recorder'
 import { useRecentSongs, type RecentSong } from './hooks/useRecentSongs'
 import { micErrorMessage } from './micHelp'
@@ -12,19 +15,21 @@ import { ListeningScreen } from './screens/ListeningScreen'
 import { SongScreen } from './screens/SongScreen'
 
 export const RECORD_MS = 10_000
+export const LISTEN_ATTEMPTS = 2
 
 type View =
   | { name: 'home'; message?: string }
-  | { name: 'listening'; phase: 'recording' | 'identifying' }
+  | { name: 'listening'; phase: 'recording' | 'identifying'; attempt?: number }
   | { name: 'song'; song: SongData; clock: SyncClock; notice?: string }
 
 interface Props {
   api: Api
   record: RecordFn
   now?: () => number
+  debug?: boolean
 }
 
-export default function App({ api, record, now = () => performance.now() }: Props) {
+export default function App({ api, record, now = () => performance.now(), debug = isDebugEnabled() }: Props) {
   const { t, i18n } = useTranslation()
   const [view, setView] = useState<View>({ name: 'home' })
   const abortRef = useRef<AbortController | null>(null)
@@ -52,26 +57,43 @@ export default function App({ api, record, now = () => performance.now() }: Prop
     abortRef.current?.abort()
     const abort = new AbortController()
     abortRef.current = abort
-    setView({ name: 'listening', phase: 'recording' })
+    let heardSomething = false
     try {
-      const recording = await record(RECORD_MS, abort.signal)
-      setView({ name: 'listening', phase: 'identifying' })
-      const match = await api.recognize(recording.blob)
-      if (abort.signal.aborted) return
-      if (!match) return setView({ name: 'home', message: t('notFound') })
+      // Like the Shazam app: if the first window doesn't match, keep listening once more before giving up.
+      for (let attempt = 1; attempt <= LISTEN_ATTEMPTS; attempt++) {
+        setView({ name: 'listening', phase: 'recording', attempt })
+        const recording = await record(RECORD_MS, abort.signal)
+        if (attempt === 1) setView({ name: 'listening', phase: 'identifying', attempt })
+        const level = await wavLevel(recording.blob).catch(() => null)
+        if (!isSilent(level)) heardSomething = true
+        let match: Recognition | null
+        try {
+          match = await api.recognize(recording.blob)
+        } catch (error) {
+          if (debug) addDebugEntry(recording.blob, level, `error: ${String(error)}`)
+          throw error
+        }
+        if (debug) {
+          addDebugEntry(recording.blob, level, match ? `match: ${match.title} – ${match.artist} @ ${match.offsetMs} ms` : 'no match')
+        }
+        if (abort.signal.aborted) return
+        if (!match) continue
 
-      const song = await api.getSong(match)
-      if (abort.signal.aborted) return
-      if (!song) return setView({ name: 'home', message: t('notFound') })
+        setView({ name: 'listening', phase: 'identifying', attempt })
+        const song = await api.getSong(match)
+        if (abort.signal.aborted) return
+        if (!song) return setView({ name: 'home', message: t('noSongData', { title: match.title, artist: match.artist }) })
 
-      const clock = new SyncClock(now)
-      clock.anchorFromRecognition(match.offsetMs, recording.startedAt)
-      showSong(song, clock)
+        const clock = new SyncClock(now)
+        clock.anchorFromRecognition(match.offsetMs, recording.startedAt)
+        return showSong(song, clock)
+      }
+      setView({ name: 'home', message: heardSomething ? t('notFound') : t('micSilent') })
     } catch (error) {
       if (abort.signal.aborted) return
       setView({ name: 'home', message: errorMessage(error) })
     }
-  }, [api, record, now, t, showSong, errorMessage])
+  }, [api, record, now, t, showSong, errorMessage, debug])
 
   const resync = useCallback(
     async (song: SongData, clock: SyncClock) => {
@@ -155,7 +177,15 @@ export default function App({ api, record, now = () => performance.now() }: Prop
           />
         )
       case 'listening':
-        return <ListeningScreen durationMs={RECORD_MS} phase={view.phase} onCancel={cancel} />
+        return (
+          <ListeningScreen
+            key={view.attempt ?? 1}
+            durationMs={RECORD_MS}
+            phase={view.phase}
+            attempt={view.attempt ?? 1}
+            onCancel={cancel}
+          />
+        )
       case 'song':
         return (
           <SongScreen
@@ -179,6 +209,7 @@ export default function App({ api, record, now = () => performance.now() }: Prop
         </button>
       </nav>
       {body}
+      {debug && view.name === 'home' && <DebugPanel />}
     </div>
   )
 }

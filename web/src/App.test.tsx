@@ -6,6 +6,7 @@ import { ApiError } from './api/http'
 import type { Api, RecordFn, Recording } from './api/types'
 import { demoSong } from './api/demo'
 import { MicError } from './hooks/recorder'
+import { encodeWav16 } from './audio/wav'
 
 const englishSong = {
   ...demoSong,
@@ -15,15 +16,20 @@ const englishSong = {
   lines: [{ timeMs: 0, text: 'Hello world', matched: true, segments: [{ chord: 'G', text: 'Hello world' }] }],
 }
 
-function setup(overrides: Partial<Api> = {}, record?: RecordFn) {
+function setup(overrides: Partial<Api> = {}, record?: RecordFn, debug = false) {
   const api: Api = {
     recognize: vi.fn(async () => ({ title: demoSong.title, artist: demoSong.artist, offsetMs: 6_500 })),
     getSong: vi.fn(async () => demoSong),
     ...overrides,
   }
   const rec: RecordFn = record ?? vi.fn(async () => ({ blob: new Blob(['x']), startedAt: 0 }))
-  render(<App api={api} record={rec} now={() => 0} />)
+  render(<App api={api} record={rec} now={() => 0} debug={debug} />)
   return { api, record: rec, user: userEvent.setup() }
+}
+
+const wavOf = (amplitude: number) => {
+  const rate = 16_000
+  return encodeWav16(Float32Array.from({ length: rate }, (_, i) => amplitude * Math.sin(i / 3)), rate)
 }
 
 describe('App', () => {
@@ -41,10 +47,49 @@ describe('App', () => {
     expect(screen.getByText('מסונכרן')).toBeInTheDocument()
   })
 
-  it('shows "not found" when recognition fails', async () => {
-    const { user } = setup({ recognize: vi.fn(async () => null) })
+  it('listens a second time before showing "not found"', async () => {
+    const { api, record, user } = setup({ recognize: vi.fn(async () => null) })
     await user.click(screen.getByRole('button', { name: 'האזן' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('לא זיהינו את השיר')
+    expect(record).toHaveBeenCalledTimes(2)
+    expect(api.recognize).toHaveBeenCalledTimes(2)
+  })
+
+  it('opens the song when the second listening window matches', async () => {
+    const recognize = vi
+      .fn<Api['recognize']>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ title: demoSong.title, artist: demoSong.artist, offsetMs: 0 })
+    const { user } = setup({ recognize })
+    await user.click(screen.getByRole('button', { name: 'האזן' }))
+    expect(await screen.findByRole('heading', { name: demoSong.title })).toBeInTheDocument()
+  })
+
+  it('says the microphone heard nothing when every window was silent', async () => {
+    const record = vi.fn<RecordFn>(async () => ({ blob: wavOf(0), startedAt: 0 }))
+    const { user } = setup({ recognize: vi.fn(async () => null) }, record)
+    await user.click(screen.getByRole('button', { name: 'האזן' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('המיקרופון כמעט לא שמע כלום')
+  })
+
+  it('names the song when it was identified but has no lyrics or chords', async () => {
+    const { record, user } = setup({ getSong: vi.fn(async () => null) })
+    await user.click(screen.getByRole('button', { name: 'האזן' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(`זיהינו את "${demoSong.title}"`)
+    expect(record).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the recordings and results in debug mode', async () => {
+    let n = 0
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:test-${n++}`)
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const record = vi.fn<RecordFn>(async () => ({ blob: wavOf(0.1), startedAt: 0 }))
+    const { user } = setup({ recognize: vi.fn(async () => null) }, record, true)
+    await user.click(screen.getByRole('button', { name: 'האזן' }))
+    await screen.findByRole('alert')
+    const panel = screen.getByRole('region', { name: 'Debug' })
+    expect(within(panel).getAllByText('no match')).toHaveLength(2)
+    expect(panel.querySelectorAll('audio')).toHaveLength(2)
   })
 
   it('shows a message when the microphone is denied', async () => {

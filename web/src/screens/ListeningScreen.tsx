@@ -4,10 +4,11 @@ import { useTranslation } from 'react-i18next'
 interface Props {
   durationMs: number
   phase: 'recording' | 'identifying'
+  attempt?: number
   onCancel: () => void
 }
 
-export function ListeningScreen({ durationMs, phase, onCancel }: Props) {
+export function ListeningScreen({ durationMs, phase, attempt = 1, onCancel }: Props) {
   const { t } = useTranslation()
   const [secondsLeft, setSecondsLeft] = useState(Math.ceil(durationMs / 1000))
 
@@ -26,7 +27,7 @@ export function ListeningScreen({ durationMs, phase, onCancel }: Props) {
         🎤
       </div>
       <p className="status">{phase === 'recording' ? t('listening', { seconds: secondsLeft }) : t('identifying')}</p>
-      <p className="hint">{t('holdNear')}</p>
+      <p className="hint">{attempt > 1 ? t('stillListening') : t('holdNear')}</p>
     </main>
   )
 }

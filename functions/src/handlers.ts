@@ -118,7 +118,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       const mimeType = contentType.split(';')[0]!.trim().toLowerCase();
       try {
         const { match, attempts } = await deps.recognizer.recognize(audio, mimeType);
-        log('recognize', { attempts, found: Boolean(match) });
+        log('recognize', { attempts, found: Boolean(match), bytes: audio.length, ...wavStats(audio) });
         if (!match && attempts.length > 0 && !attempts.some((a) => a.outcome === 'not-found')) {
           // The clip's format can't be decoded here (e.g. WebM/Opus without ffmpeg).
           if (attempts.some((a) => a.outcome === 'unsupported-audio')) return error(415, 'unsupported-audio');
@@ -171,6 +171,30 @@ export function createDefaultLimiters(): Pick<HandlerDeps, 'recognizeLimiter' | 
 }
 
 /** CORS: the web app is served same-origin by Firebase Hosting; also allow the project's hosting domains and localhost dev. */
+/** Duration and loudness of a 16-bit PCM WAV, for diagnosing "not found" (silent/too quiet mic). {} otherwise. */
+export function wavStats(audio: Uint8Array): { seconds?: number; rms?: number; peak?: number } {
+  const ascii = (o: number) => String.fromCharCode(audio[o]!, audio[o + 1]!, audio[o + 2]!, audio[o + 3]!);
+  if (audio.length < 44 || ascii(0) !== 'RIFF' || ascii(8) !== 'WAVE') return {};
+  const view = new DataView(audio.buffer, audio.byteOffset, audio.byteLength);
+  const rate = view.getUint32(24, true);
+  const channels = view.getUint16(22, true) || 1;
+  if (view.getUint16(34, true) !== 16 || !rate) return {};
+  const samples = Math.floor((audio.length - 44) / 2);
+  let sum = 0;
+  let peak = 0;
+  for (let i = 0; i < samples; i++) {
+    const x = view.getInt16(44 + i * 2, true) / 32768;
+    sum += x * x;
+    peak = Math.max(peak, Math.abs(x));
+  }
+  const round = (n: number) => Math.round(n * 10_000) / 10_000;
+  return {
+    seconds: Math.round((samples / channels / rate) * 100) / 100,
+    rms: samples ? round(Math.sqrt(sum / samples)) : 0,
+    peak: round(peak),
+  };
+}
+
 export function isAllowedOrigin(origin: string, projectId: string | undefined, extra: readonly string[] = []): boolean {
   if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
   if (extra.includes(origin)) return true;
