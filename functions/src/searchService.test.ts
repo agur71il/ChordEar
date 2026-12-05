@@ -114,6 +114,12 @@ describe('search service (contract)', () => {
     expect(results.map((r) => r.id)).toEqual(['itunes:1']);
   });
 
+  it('drops LRCLIB uploads whose title is just the artist name again', () => {
+    const track = (id: number, trackName: string, artistName: string) => ({ id, trackName, artistName, albumName: '', duration: 238, instrumental: false, syncedLyrics: '[00:01.00] x', plainLyrics: 'x' });
+    const results = mergeResults([], [track(1, 'radiohead creep', 'radiohead  creep'), track(2, 'Creep', 'Radiohead')], { query: 'radiohead creep' });
+    expect(results.map((r) => r.id)).toEqual(['lrclib:2']);
+  });
+
   it('cleans artist prefixes and video tags from LRCLIB titles', () => {
     expect(cleanLrclibTitle('Coldplay - Yellow (Official Video)', 'Coldplay')).toBe('Yellow');
     expect(cleanLrclibTitle('Yellow (Live in Madrid 2011)', 'Coldplay')).toBe('Yellow (Live in Madrid 2011)');

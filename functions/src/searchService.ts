@@ -144,6 +144,8 @@ export function mergeResults(stores: ItunesSong[][], lrclib: LrclibTrack[], requ
   for (const songs of stores) songs.forEach((s, i) => add(fromItunes(s), i, songs.length, RANK_BONUS));
   lrclib.forEach((track, i) => {
     const result = fromLrclib(track);
+    // User uploads such as "radiohead creep" by "radiohead  creep": no real title/artist to look up.
+    if (normalizeText(result.title) === normalizeText(result.artist)) return;
     const sameSong = [...seen.values()].some(
       ({ result: r }) => normalizeText(r.title) === normalizeText(result.title) && near(r.durationMs, result.durationMs),
     );

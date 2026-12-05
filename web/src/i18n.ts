@@ -12,6 +12,7 @@ const resources = {
       listening: 'Listening… {{seconds}}',
       holdNear: 'Hold the phone near the speaker',
       identifying: 'Identifying…',
+      locatingSong: 'Finding the song…',
       notFound: "We couldn't identify the song",
       noSongData: 'Identified “{{title}}” – {{artist}}, but no lyrics or chords were found. Try searching for it.',
       micSilent:
@@ -191,6 +192,7 @@ const resources = {
       listening: 'מאזין… {{seconds}}',
       holdNear: 'קרב את הטלפון לרמקול',
       identifying: 'מזהה…',
+      locatingSong: 'מאתר את השיר…',
       notFound: 'לא זיהינו את השיר',
       noSongData: 'זיהינו את "{{title}}" – {{artist}}, אבל לא מצאנו מילים או אקורדים. נסה לחפש אותו.',
       micSilent: 'המיקרופון כמעט לא שמע כלום. הגבר את המוזיקה, קרב את הטלפון לרמקול, והשמע את השיר ממכשיר אחר.',

@@ -74,4 +74,34 @@ describe('alignChordsToLyrics', () => {
     );
     expect(result.map((r) => r.segments[0]!.chord)).toEqual(['Am', 'C']);
   });
+
+  const lineOf = (r: { segments: { chord?: string; text: string }[] }) =>
+    r.segments.map((s) => (s.chord ? `[${s.chord}]` : '') + s.text).join('');
+
+  it('splits a sheet line that holds two LRC lines, keeping chords and not repeating words', () => {
+    const result = alignChordsToLyrics(
+      [
+        { timeMs: 1000, text: 'Speaking words of wisdom' },
+        { timeMs: 2000, text: 'Let it be' },
+        { timeMs: 3000, text: 'And in my hour of darkness' },
+      ],
+      parseChordPro('[C]Speaking words of [G]wisdom, let it [F]be [C/E]\nAnd [C]in my hour of d[G]arkness'),
+    );
+    expect(result.map(lineOf)).toEqual(['[C]Speaking words of [G]wisdom, ', 'let it [F]be [C/E]', 'And [C]in my hour of d[G]arkness']);
+    expect(result.every((r) => r.matched)).toBe(true);
+  });
+
+  it('joins sheet lines for one LRC line and inserts sheet lines the LRC lacks', () => {
+    const result = alignChordsToLyrics(
+      [
+        { timeMs: 0, text: 'כשאלוהים אמר בפעם הראשונה יהי אור' },
+        { timeMs: 3000, text: 'אבל הם כבר היו לרוב' },
+      ],
+      parseChordPro(
+        ['קאפו על סריג 2', '[Em]כשאלוהים אמר [B7]בפעם הראשונה', '[Em]יהי אור', '[Am] (x2)', '[Gdim7]האלוהים ה[F#7]טוב', 'מעבר, כמו פתיחה:', '[Bm]אבל הם כבר הי[G]ו לרוב'].join('\n'),
+      ),
+    );
+    expect(result.map(lineOf)).toEqual(['[Em]כשאלוהים אמר [B7]בפעם הראשונה [Em]יהי אור', '[Gdim7]האלוהים ה[F#7]טוב', '[Bm]אבל הם כבר הי[G]ו לרוב']);
+    expect(result.map((r) => r.timeMs)).toEqual([0, 1500, 3000]);
+  });
 });

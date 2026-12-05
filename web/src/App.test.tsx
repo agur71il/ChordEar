@@ -282,11 +282,27 @@ describe('App', () => {
     expect(item.querySelector('bdi')).toHaveAttribute('dir', 'auto')
     await user.click(item)
     expect(await screen.findByRole('heading', { name: 'Example Song' })).toBeInTheDocument()
-    expect(api.getSong).toHaveBeenLastCalledWith({
-      title: 'Example Song',
-      artist: 'Artist B',
-      durationMs: englishSong.durationMs,
-    })
+    // Opened from the local copy: no second lookup.
+    expect(api.getSong).toHaveBeenCalledTimes(1)
+  })
+
+  it('locates a recent song again when there is no local copy', async () => {
+    let resolve: (song: typeof englishSong) => void = () => {}
+    const getSong = vi.fn<Api['getSong']>(async () => englishSong)
+    const { user } = setup({ getSong })
+    await user.type(screen.getByRole('searchbox'), 'example{Enter}')
+    await screen.findByRole('heading', { name: 'Example Song' })
+    await user.click(screen.getByRole('button', { name: 'בית' }))
+    localStorage.removeItem('chordear.songCache')
+    getSong.mockImplementation(() => new Promise((r) => (resolve = r)))
+
+    await user.click(within(screen.getByRole('region', { name: 'שירים אחרונים' })).getByRole('button', { name: /^Example Song/ }))
+    expect(await screen.findByText('מאתר את השיר…')).toBeInTheDocument()
+    expect(screen.queryByText('מזהה…')).not.toBeInTheDocument()
+    expect(screen.getByText('Artist B')).toBeInTheDocument()
+    expect(getSong).toHaveBeenLastCalledWith({ title: 'Example Song', artist: 'Artist B', durationMs: englishSong.durationMs })
+    resolve(englishSong)
+    expect(await screen.findByRole('heading', { name: 'Example Song' })).toBeInTheDocument()
   })
 
   it('reloads the song from another chord source and keeps the position', async () => {
@@ -346,11 +362,7 @@ describe('App', () => {
     const favorites = screen.getByRole('region', { name: 'מועדפים' })
     await user.click(within(favorites).getByRole('button', { name: /^Example Song/ }))
     expect(await screen.findByRole('heading', { name: 'Example Song' })).toBeInTheDocument()
-    expect(api.getSong).toHaveBeenLastCalledWith({
-      title: 'Example Song',
-      artist: 'Artist B',
-      durationMs: englishSong.durationMs,
-    })
+    expect(api.getSong).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: 'שמור במועדפים' })).toHaveAttribute('aria-pressed', 'true')
 
     await user.click(screen.getByRole('button', { name: 'ChordEar – מסך הבית' }))

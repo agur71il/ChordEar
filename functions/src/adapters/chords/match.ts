@@ -8,6 +8,12 @@ export const MIN_ARTIST_SIMILARITY = 0.35;
 
 /** Compilation buckets such as UG's "Misc Soundtrack" carry no real artist name. */
 const PLACEHOLDER_ARTIST = /^(misc|various)\b/i;
+const MEDLEY = /\b(mash-?ups?|medley)\b|מחרוזת|מאשאפ/i;
+
+/** Mashups/medleys ("Misc Mashups": "Vampire - Creep") hold several songs: rejected unless asked for. */
+export function isMedley(hitTitle: string, hitArtist: string, queryTitle: string): boolean {
+  return MEDLEY.test(`${hitTitle} ${hitArtist}`) && !MEDLEY.test(queryTitle);
+}
 
 function containsWords(haystack: string, needle: string): boolean {
   return needle.length > 0 && ` ${haystack} `.includes(` ${needle} `);

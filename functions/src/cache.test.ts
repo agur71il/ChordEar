@@ -5,13 +5,13 @@ import type { SongData } from './songService';
 
 describe('songCacheKey', () => {
   it('normalizes case, punctuation, niqqud and whitespace', () => {
-    expect(songCacheKey({ title: '  Yellow! ', artist: 'ColdPlay' })).toBe('v2|coldplay|yellow');
+    expect(songCacheKey({ title: '  Yellow! ', artist: 'ColdPlay' })).toBe('v3|coldplay|yellow');
     expect(songCacheKey({ title: 'שָׁלוֹם', artist: 'אמן  א׳' })).toBe(songCacheKey({ title: 'שלום', artist: 'אמן א' }));
   });
 
   it('includes a forced chords source', () => {
     expect(songCacheKey({ title: 'Yellow', artist: 'Coldplay', chordsSource: 'ultimate-guitar' })).toBe(
-      'v2|coldplay|yellow|ultimate-guitar',
+      'v3|coldplay|yellow|ultimate-guitar',
     );
   });
 

@@ -131,6 +131,14 @@ describe('pickBestVersion', () => {
     expect(pickBestVersion([version({ song_name: 'Viva La Vida' })], yellow)).toBeNull();
   });
 
+  it('rejects mashups even when the artist is unknown', () => {
+    const best = pickBestVersion(
+      [version({ tab_url: 'mashup', song_name: 'Vampire - Yellow', artist_name: 'Misc Mashups', votes: 9_999 }), version({ tab_url: 'song', votes: 5 })],
+      { ...yellow, artist: '' },
+    );
+    expect(best?.tab_url).toBe('song');
+  });
+
   it('rejects a similar title by another same-script artist, but keeps "Misc" compilation listings', () => {
     expect(pickBestVersion([version({ artist_name: 'Ed Sheeran' })], yellow)).toBeNull();
     const shallow = { title: 'Shallow', artist: 'Lady Gaga', lang: 'en' } as const;

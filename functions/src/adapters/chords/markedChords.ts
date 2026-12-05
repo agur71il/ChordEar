@@ -1,5 +1,5 @@
 import { isChord, similarity, type SongQuery } from '@chordear/core';
-import { artistMatches } from './match';
+import { artistMatches, isMedley } from './match';
 
 /**
  * Shared helpers for chord sites whose sheets mark chords explicitly
@@ -145,7 +145,7 @@ const MATCH_TOLERANCE = 0.05;
 export function pickBestCandidate<T>(candidates: Candidate<T>[], query: SongQuery): T | null {
   const scored = candidates
     .map((c) => ({ c, titleSim: similarity(c.title, query.title), artistSim: similarity(c.artist, query.artist) }))
-    .filter((s) => s.titleSim >= MIN_TITLE_SIMILARITY && artistMatches(s.c.artist, query.artist))
+    .filter((s) => s.titleSim >= MIN_TITLE_SIMILARITY && artistMatches(s.c.artist, query.artist) && !isMedley(s.c.title, s.c.artist, query.title))
     .map((s) => ({ ...s, score: s.titleSim * 2 + s.artistSim }));
   if (scored.length === 0) return null;
   const top = Math.max(...scored.map((s) => s.score));

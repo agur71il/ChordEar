@@ -28,9 +28,9 @@ const MAX_KEY_LENGTH = 300;
  */
 /**
  * Bump when the shape or meaning of cached SongData changes, so stale entries are ignored instead of served for up
- * to CACHE_TTL_MS. v2: capo/key from chord sheets.
+ * to CACHE_TTL_MS. v2: capo/key from chord sheets. v3: split/joined sheet lines and inserted missing lines.
  */
-export const CACHE_VERSION = 'v2';
+export const CACHE_VERSION = 'v3';
 
 export function songCacheKey({ title, artist, chordsSource, chordsId, lyricsId }: CacheKeyQuery): string {
   const parts = [CACHE_VERSION, normalizeText(artist), normalizeText(title)];

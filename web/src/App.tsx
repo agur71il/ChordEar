@@ -40,6 +40,8 @@ import { MiniPlayer } from './player/MiniPlayer'
 import { PlayerClockBridge } from './player/youtube'
 import { HomeScreen } from './screens/HomeScreen'
 import { ListeningScreen } from './screens/ListeningScreen'
+import { LoadingScreen } from './screens/LoadingScreen'
+import { getCachedSong, saveCachedSong, songKey } from './songCache'
 import { SearchScreen } from './screens/SearchScreen'
 import { SongScreen } from './screens/SongScreen'
 import type { SongFields } from './searchQuery'
@@ -65,6 +67,8 @@ const whenIdle = (fn: () => void) =>
 type View =
   | { name: 'home'; message?: string }
   | { name: 'listening'; phase: 'recording' | 'identifying'; attempt?: number }
+  /** Opening a known song (recent, favorite, typed name): looking it up. */
+  | { name: 'loading'; title: string; artist: string }
   | {
       name: 'search'
       initial?: Partial<SongFields>
@@ -180,6 +184,12 @@ export default function App({
     },
     [addRecent, api],
   )
+
+  // Keep a local copy of every song shown (incl. source changes) so recent/favorite songs reopen instantly.
+  const shownSong = view.name === 'song' ? view.song : null
+  useEffect(() => {
+    if (shownSong) whenIdle(() => saveCachedSong(shownSong, new Set(favorites.map(songKey))))
+  }, [shownSong, favorites])
 
   // Ratings that couldn't be sent (offline / server down) are retried on start and when back online.
   useEffect(() => startFeedbackRetry(postFeedback), [postFeedback])
@@ -436,7 +446,7 @@ export default function App({
       abortRef.current?.abort()
       const abort = new AbortController()
       abortRef.current = abort
-      setView({ name: 'listening', phase: 'identifying' })
+      setView({ name: 'loading', title: query.title, artist: query.artist })
       try {
         const song = await api.getSong(query)
         if (abort.signal.aborted) return
@@ -597,9 +607,16 @@ export default function App({
   )
 
   const openSaved = useCallback(
-    ({ title, artist, durationMs }: RecentSong, origin: SongOrigin) =>
-      void openQuery(durationMs === undefined ? { title, artist } : { title, artist, durationMs }, origin),
-    [openQuery],
+    ({ title, artist, durationMs }: RecentSong, origin: SongOrigin) => {
+      const cached = getCachedSong({ title, artist })
+      if (!cached) return void openQuery(durationMs === undefined ? { title, artist } : { title, artist, durationMs }, origin)
+      abortRef.current?.abort()
+      recordEvent('open', { outcome: 'cache', origin, title, artist })
+      const clock = new SyncClock(now)
+      clock.seek(0)
+      showSong(cached, clock, newSession(origin))
+    },
+    [openQuery, now, showSong],
   )
   const openRecent = useCallback((song: RecentSong) => openSaved(song, 'recent'), [openSaved])
   const openFavorite = useCallback((song: RecentSong) => openSaved(song, 'favorite'), [openSaved])
@@ -690,6 +707,8 @@ export default function App({
             onCancel={goHome}
           />
         )
+      case 'loading':
+        return <LoadingScreen title={view.title} artist={view.artist} onCancel={goHome} />
       case 'search':
         return (
           <SearchScreen

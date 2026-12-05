@@ -3,7 +3,7 @@ import { parse, type HTMLElement } from 'node-html-parser';
 import { getText, type HttpOptions } from '../../http';
 import { capoFromText } from './capo';
 import { assertChordsUrl } from './chordsId';
-import { artistMatches } from './match';
+import { artistMatches, isMedley } from './match';
 import type { ChordsResult, ChordsSource } from './types';
 
 const BASE_URL = 'https://www.tab4u.com/';
@@ -50,7 +50,7 @@ export function parseSearchResults(html: string): Tab4uHit[] {
 export function pickBestHit(hits: Tab4uHit[], query: SongQuery): Tab4uHit | null {
   const scored = hits
     .map((hit) => ({ hit, title: similarity(hit.title, query.title), artist: similarity(hit.artist, query.artist) }))
-    .filter((s) => s.title >= MIN_TITLE_SIMILARITY && artistMatches(s.hit.artist, query.artist))
+    .filter((s) => s.title >= MIN_TITLE_SIMILARITY && artistMatches(s.hit.artist, query.artist) && !isMedley(s.hit.title, s.hit.artist, query.title))
     .sort((a, b) => b.title * 2 + b.artist - (a.title * 2 + a.artist));
   return scored[0]?.hit ?? null;
 }

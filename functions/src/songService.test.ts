@@ -290,6 +290,6 @@ describe('getSong with picked candidates', () => {
     await getSong({ ...query, chordsId }, { ...d, cache });
     expect([...cache.entries.keys()]).toEqual([songCacheKey({ ...query, chordsId })]);
     expect(songCacheKey({ ...query, chordsId })).not.toBe(songCacheKey(query));
-    expect(songCacheKey({ ...query, lyricsId: '42' })).toBe('v2|coldplay|yellow|l=42');
+    expect(songCacheKey({ ...query, lyricsId: '42' })).toBe('v3|coldplay|yellow|l=42');
   });
 });
