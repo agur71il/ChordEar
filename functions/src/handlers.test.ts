@@ -293,7 +293,28 @@ describe('POST /api/feedback', () => {
     const { handlers, records } = setupFeedback();
     const body = Buffer.from(JSON.stringify({ comment: 'wrong song', song: { title: 'x', artist: '' } }));
     expect((await handlers.feedback({ ...songReq(null), body })).status).toBe(201);
-    expect(records[0]).toMatchObject({ ratings: {}, comment: 'wrong song', context: {} });
+    expect(records[0]).toMatchObject({ kind: 'song', ratings: {}, comment: 'wrong song', context: {} });
+  });
+
+  it('stores a general comment from the home screen without a song', async () => {
+    const { handlers, records, log } = setupFeedback();
+    const general = {
+      kind: 'general',
+      category: 'idea',
+      comment: '  please add a metronome ',
+      context: { app: { version: '1.0.0' }, events: [{ type: 'listen', outcome: 'no-match' }] },
+      deviceId: valid.deviceId,
+    };
+    expect((await handlers.feedback(songReq(general))).status).toBe(201);
+    expect(records[0]).toMatchObject({ kind: 'general', category: 'idea', comment: 'please add a metronome', ratings: {} });
+    expect(records[0]!.song).toBeUndefined();
+    expect(log).toHaveBeenCalledWith('feedback', expect.objectContaining({ kind: 'general', category: 'idea' }));
+  });
+
+  it('keeps the last song with a general comment', async () => {
+    const { handlers, records } = setupFeedback();
+    expect((await handlers.feedback(songReq({ kind: 'general', comment: 'hi', song: valid.song }))).status).toBe(201);
+    expect(records[0]!.song).toEqual(valid.song);
   });
 
   it.each([
@@ -314,6 +335,11 @@ describe('POST /api/feedback', () => {
     ['long context string', { ...valid, context: { a: 'x'.repeat(501) } }],
     ['bad device id', { ...valid, deviceId: 'a b' }],
     ['bad clientTs', { ...valid, clientTs: 'yesterday' }],
+    ['unknown kind', { ...valid, kind: 'spam' }],
+    ['general without comment', { kind: 'general', comment: '  ' }],
+    ['general with ratings', { kind: 'general', comment: 'x', ratings: { lyrics: 3 } }],
+    ['unknown general category', { kind: 'general', comment: 'x', category: 'rant' }],
+    ['category on a song rating', { ...valid, category: 'bug' }],
   ])('returns 400 for %s', async (_, body) => {
     const { handlers, records } = setupFeedback();
     expect(await handlers.feedback(songReq(body))).toEqual({ status: 400, json: { error: 'invalid-request' } });

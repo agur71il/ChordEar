@@ -8,6 +8,8 @@ import { demoSong } from './api/demo'
 import { MicError } from './hooks/recorder'
 import { encodeWav16 } from './audio/wav'
 import type { PostFeedback } from './feedback/queue'
+import type { FeedbackPayload } from './feedback/context'
+import type { GeneralFeedbackPayload } from './feedback/general'
 
 const englishSong = {
   ...demoSong,
@@ -385,6 +387,42 @@ describe('App', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(api.recognize).not.toHaveBeenCalled()
   })
+
+  it('sends a general comment from the home screen with recent activity and device details', async () => {
+    localStorage.removeItem('chordear.events')
+    const postFeedback = vi.fn<PostFeedback>(async () => 'ok')
+    const api: Api = {
+      recognize: vi.fn(async () => null),
+      getSong: vi.fn(async () => demoSong),
+    }
+    const record = vi.fn<RecordFn>(async () => ({ blob: wavOf(0.2), startedAt: 0 }))
+    render(<App api={api} record={record} now={() => 0} debug={false} postFeedback={postFeedback} />)
+    const user = userEvent.setup()
+    // Something to debug: a listen that found nothing.
+    await user.click(screen.getByRole('button', { name: 'האזן' }))
+    await screen.findByRole('alert')
+
+    await user.click(screen.getByRole('button', { name: /הערות והצעות/ }))
+    const dialog = screen.getByRole('dialog', { name: 'הערות והצעות' })
+    const send = within(dialog).getByRole('button', { name: 'שלח' })
+    expect(send).toBeDisabled()
+    await user.click(within(dialog).getByRole('radio', { name: 'שיר לא נמצא' }))
+    await user.type(within(dialog).getByRole('textbox'), 'לא מצא את השיר שניגנתי')
+    await user.click(send)
+
+    expect(await screen.findByText('תודה על המשוב!')).toBeInTheDocument()
+    await vi.waitFor(() => expect(postFeedback).toHaveBeenCalledTimes(1))
+    const payload = postFeedback.mock.calls[0]![0] as GeneralFeedbackPayload
+    expect(payload).toMatchObject({
+      kind: 'general',
+      category: 'missing-song',
+      comment: 'לא מצא את השיר שניגנתי',
+      ratings: {},
+      context: { screen: 'home', app: { uiLang: 'he' }, debug: false },
+    })
+    expect(payload.context.events).toContainEqual(expect.objectContaining({ type: 'listen', outcome: 'no-match' }))
+    expect('song' in payload).toBe(false)
+  })
 
   it('sends a rating with the song, recognition and playback context', async () => {
     const postFeedback = vi.fn<PostFeedback>(async () => 'ok')
@@ -403,7 +441,7 @@ describe('App', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('תודה על המשוב!')
     expect(postFeedback).toHaveBeenCalledTimes(1)
-    const payload = postFeedback.mock.calls[0]![0]
+    const payload = postFeedback.mock.calls[0]![0] as FeedbackPayload
     expect(payload).toMatchObject({
       ratings: { detection: 4 },
       song: { title: demoSong.title, lang: 'he', synced: true, sources: { lyrics: 'demo', chords: 'demo' }, lineCount: 7 },

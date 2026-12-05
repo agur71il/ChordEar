@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AboutSection } from '../components/AboutSection'
+import { GeneralFeedbackDialog } from '../components/GeneralFeedbackDialog'
+import type { GeneralCategory } from '../feedback/general'
 import { InstallPrompt } from '../components/InstallPrompt'
 import { sameFavorite, type FavoriteSong, type SongRef } from '../hooks/useFavorites'
 import type { RecentSong } from '../hooks/useRecentSongs'
@@ -20,6 +22,8 @@ interface Props {
   onToggleFavorite?: (song: SongRef) => void
   /** Saves the merged lists after importing an exported songs file. */
   onImportSongs?: (songs: SavedSongs) => void
+  /** Sends a general comment (with diagnostics added by App). */
+  onSendFeedback?: (input: { category: GeneralCategory; comment: string }) => void
 }
 
 export function HomeScreen({
@@ -33,10 +37,13 @@ export function HomeScreen({
   onRemoveFavorite,
   onToggleFavorite,
   onImportSongs,
+  onSendFeedback,
 }: Props) {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
   const [httpsHint] = useState(() => micContextHint())
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [feedbackSent, setFeedbackSent] = useState(false)
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -136,6 +143,29 @@ export function HomeScreen({
         </section>
       )}
       <InstallPrompt />
+      {onSendFeedback && (
+        <section className="general-feedback-entry">
+          <button type="button" className="feedback-button" onClick={() => setFeedbackOpen(true)}>
+            <span aria-hidden="true">💬 </span>
+            {t('generalFeedbackButton')}
+          </button>
+          {feedbackSent && (
+            <p className="note" role="status">
+              {t('feedbackThanks')}
+            </p>
+          )}
+        </section>
+      )}
+      {feedbackOpen && onSendFeedback && (
+        <GeneralFeedbackDialog
+          onClose={() => setFeedbackOpen(false)}
+          onSubmit={(input) => {
+            onSendFeedback(input)
+            setFeedbackOpen(false)
+            setFeedbackSent(true)
+          }}
+        />
+      )}
       <AboutSection favorites={favorites} recent={recent} onImport={onImportSongs} />
     </main>
   )

@@ -275,9 +275,10 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       const record: FeedbackRecord = { ...feedback, ipHash: hashIp(clientIp(req), deps.ipSalt ?? 'chordear') };
       // What the server serves for this song if it is still cached (best effort; free-text searches may miss).
       const cache = deps.song.cache;
-      if (cache) {
+      const song = feedback.song;
+      if (cache && song) {
         try {
-          const cached = await cache.get(songCacheKey({ title: feedback.song.title, artist: feedback.song.artist }));
+          const cached = await cache.get(songCacheKey({ title: song.title, artist: song.artist }));
           record.server = cached
             ? { cached: true, sources: cached.sources, synced: cached.synced, lineCount: cached.lines.length }
             : { cached: false };
@@ -290,11 +291,12 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         const context = feedback.context as { origin?: unknown; recognition?: { provider?: unknown }; app?: { version?: unknown } };
         log('feedback', {
           id,
+          kind: feedback.kind,
+          ...(feedback.category ? { category: feedback.category } : {}),
           ratings: feedback.ratings,
-          song: `${feedback.song.artist} – ${feedback.song.title}`,
-          lang: feedback.song.lang,
-          synced: feedback.song.synced,
-          sources: feedback.song.sources,
+          ...(song
+            ? { song: `${song.artist} – ${song.title}`, lang: song.lang, synced: song.synced, sources: song.sources }
+            : {}),
           ...(record.server ? { server: record.server } : {}),
           origin: context.origin,
           provider: context.recognition?.provider,

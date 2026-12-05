@@ -27,10 +27,20 @@ export interface FeedbackSong {
 
 export type ContextValue = string | number | boolean | null | ContextValue[] | { [key: string]: ContextValue };
 
+/** 'song' = a rating of the song on screen; 'general' = a free comment from the home screen. */
+export const FEEDBACK_KINDS = ['song', 'general'] as const;
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
+export const GENERAL_CATEGORIES = ['bug', 'idea', 'missing-song', 'other'] as const;
+export type GeneralCategory = (typeof GENERAL_CATEGORIES)[number];
+
 export interface FeedbackRequest {
+  kind: FeedbackKind;
+  /** General comments only. */
+  category?: GeneralCategory;
   ratings: Ratings;
   comment?: string;
-  song: FeedbackSong;
+  /** Required for song ratings; optional for general comments (the last song opened, if any). */
+  song?: FeedbackSong;
   /** Diagnostics collected by the client (recognition, playback, settings, app). */
   context: Record<string, ContextValue>;
   /** Anonymous random id per device (no personal data). */
@@ -117,8 +127,16 @@ function parseSong(value: unknown): FeedbackSong | null {
  * or a non-empty comment, capped text lengths and a bounded `context` object. Null when invalid.
  */
 export function parseFeedback(body: unknown): FeedbackRequest | null {
-  if (!isObject(body) || !onlyKeys(body, ['ratings', 'comment', 'song', 'context', 'deviceId', 'clientTs'])) return null;
-  const { ratings = {}, comment, song, context = {}, deviceId, clientTs } = body;
+  if (
+    !isObject(body) ||
+    !onlyKeys(body, ['kind', 'category', 'ratings', 'comment', 'song', 'context', 'deviceId', 'clientTs'])
+  ) {
+    return null;
+  }
+  const { kind = 'song', category, ratings = {}, comment, song, context = {}, deviceId, clientTs } = body;
+  if (!FEEDBACK_KINDS.includes(kind as FeedbackKind)) return null;
+  const general = kind === 'general';
+  if (category !== undefined && (!general || !GENERAL_CATEGORIES.includes(category as GeneralCategory))) return null;
   if (!isObject(ratings) || !onlyKeys(ratings, RATING_KEYS)) return null;
   const parsedRatings: Ratings = {};
   for (const key of RATING_KEYS) {
@@ -129,18 +147,23 @@ export function parseFeedback(body: unknown): FeedbackRequest | null {
   }
   if (!optText(comment, MAX_COMMENT_LENGTH)) return null;
   const trimmed = comment?.trim() ?? '';
-  if (Object.keys(parsedRatings).length === 0 && !trimmed) return null;
-  const parsedSong = parseSong(song);
-  if (!parsedSong) return null;
+  // A general comment is the text itself; a song rating needs at least one rating or a comment.
+  if (general ? !trimmed || Object.keys(parsedRatings).length > 0 : Object.keys(parsedRatings).length === 0 && !trimmed) {
+    return null;
+  }
+  const parsedSong = song === undefined && general ? undefined : parseSong(song);
+  if (parsedSong === null) return null;
   if (!isObject(context) || !isContextValue(context, 0)) return null;
   if (deviceId !== undefined && (typeof deviceId !== 'string' || !/^[\w-]{1,64}$/.test(deviceId))) return null;
   if (clientTs !== undefined && (typeof clientTs !== 'string' || clientTs.length > 40 || Number.isNaN(Date.parse(clientTs)))) {
     return null;
   }
   return {
+    kind: kind as FeedbackKind,
+    ...(category !== undefined ? { category: category as GeneralCategory } : {}),
     ratings: parsedRatings,
     ...(trimmed ? { comment: trimmed } : {}),
-    song: parsedSong,
+    ...(parsedSong ? { song: parsedSong } : {}),
     context: context as Record<string, ContextValue>,
     ...(deviceId !== undefined ? { deviceId } : {}),
     ...(clientTs !== undefined ? { clientTs } : {}),

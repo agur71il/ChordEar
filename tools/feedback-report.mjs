@@ -204,8 +204,10 @@ const CSV_COLUMNS = [
   ['id', (f) => f.id],
   ['createdAt', (f) => f.createdAt],
   ['clientTs', (f) => f.clientTs],
-  ['title', (f) => f.song?.title],
-  ['artist', (f) => f.song?.artist],
+  ['kind', (f) => f.kind ?? 'song'],
+  ['category', (f) => f.category],
+  ['title', (f) => f.song?.title ?? f.context?.lastSong?.title],
+  ['artist', (f) => f.song?.artist ?? f.context?.lastSong?.artist],
   ['lang', (f) => f.song?.lang],
   ['synced', (f) => f.song?.synced],
   ['durationMs', (f) => f.song?.durationMs],
@@ -270,7 +272,7 @@ async function main() {
   const project = args.project ?? defaultProject();
   let feedback;
   if (args.input) {
-    feedback = JSON.parse(readFileSync(args.input, 'utf8'));
+    feedback = JSON.parse(readFileSync(args.input, 'utf8').replace(/^\uFEFF/, ''));
   } else {
     console.error(`Reading feedback from Firestore project "${project}"…`);
     feedback = await fetchFeedback(project, await accessToken());
@@ -285,6 +287,13 @@ async function main() {
   if (feedback.length > 0) {
     console.log(`From ${new Date(time(feedback[0])).toISOString()} to ${new Date(time(feedback.at(-1))).toISOString()}`);
     console.log(`Devices: ${new Set(feedback.map((f) => f.deviceId)).size}, with comments: ${feedback.filter((f) => f.comment).length}`);
+  }
+  // General comments from the home screen are listed separately; the statistics below are song ratings only.
+  const general = feedback.filter((f) => f.kind === 'general');
+  feedback = feedback.filter((f) => f.kind !== 'general');
+  if (general.length > 0) generalComments(general);
+  if (feedback.length > 0) {
+    console.log(`\n# Song ratings – ${feedback.length}`);
     console.log('\n## Average per category  (avg (count))');
     console.table({ all: stats(feedback) });
     breakdown('chords source', feedback, (f) => f.song?.sources?.chords);
@@ -297,8 +306,34 @@ async function main() {
     breakdown('app version', feedback, (f) => f.context?.app?.version && `${f.context.app.version}${f.context.app.gitSha ? `@${f.context.app.gitSha}` : ''}`);
     worstSongs(feedback, args.worst);
   }
-  writeCsv(args.out, feedback);
+  writeCsv(args.out, [...general, ...feedback]);
   console.log(`\nCSV: ${resolve(args.out)}`);
+}
+
+/** Home-screen comments: count per category, then each comment with the debugging details. */
+function generalComments(items) {
+  console.log(`\n# General comments – ${items.length}`);
+  const byCategory = {};
+  for (const f of items) byCategory[f.category ?? 'other'] = (byCategory[f.category ?? 'other'] ?? 0) + 1;
+  console.table(byCategory);
+  for (const f of items.slice(-30).reverse()) {
+    const c = f.context ?? {};
+    const when = f.createdAt ?? f.clientTs ?? '';
+    console.log(`\n- [${f.category ?? 'other'}] ${String(when).slice(0, 16)}  ${platformOf(f)}  v${c.app?.version ?? '?'}${c.app?.gitSha ? `@${c.app.gitSha}` : ''}${c.app?.standalone ? '  (installed)' : ''}`);
+    console.log(`    “${String(f.comment ?? '').replace(/\s+/g, ' ').slice(0, 300)}”`);
+    if (c.lastSong) console.log(`    last song: ${c.lastSong.artist} – ${c.lastSong.title}`);
+    const extras = [
+      c.micPermission && `mic: ${c.micPermission}`,
+      c.storagePersisted !== undefined && `storage persisted: ${c.storagePersisted}`,
+      c.counts && `recent ${c.counts.recent}, favorites ${c.counts.favorites}, queued ratings ${c.counts.queuedRatings}`,
+    ].filter(Boolean);
+    if (extras.length) console.log(`    ${extras.join(' · ')}`);
+    for (const e of (c.events ?? []).slice(-6)) {
+      const { t, type, ...rest } = e;
+      const at = t ? new Date(t * 1000).toISOString().slice(11, 19) : '';
+      console.log(`      ${at} ${type} ${Object.entries(rest).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+    }
+  }
 }
 
 main().catch((error) => {

@@ -24,11 +24,14 @@ import {
   createFeedbackPoster,
   isSongRated,
   markSongRated,
+  queuedFeedback,
   startFeedbackRetry,
   submitFeedback,
   type PostFeedback,
 } from './feedback/queue'
 import { MicError } from './hooks/recorder'
+import { recentEvents, recordEvent } from './feedback/events'
+import { browserState, buildGeneralFeedback, type GeneralCategory } from './feedback/general'
 import { useFavorites, type FavoriteSong } from './hooks/useFavorites'
 import { useRecentSongs, type RecentSong } from './hooks/useRecentSongs'
 import type { KeyMatchEvent, KeyOutcome } from './hooks/useSongKey'
@@ -40,6 +43,13 @@ import { ListeningScreen } from './screens/ListeningScreen'
 import { SearchScreen } from './screens/SearchScreen'
 import { SongScreen } from './screens/SongScreen'
 import type { SongFields } from './searchQuery'
+
+/** Short, non-personal label of an error for the diagnostics log. */
+function errorKind(error: unknown): string {
+  if (error instanceof MicError) return `mic-${error.kind}`
+  if (error instanceof ApiError) return `api-${error.kind}`
+  return error instanceof Error ? error.name : 'unknown'
+}
 
 export const RECORD_MS = 10_000
 export const LISTEN_ATTEMPTS = 2
@@ -146,6 +156,19 @@ export default function App({
   const showSong = useCallback(
     (song: SongData, clock: SyncClock, session: SongSession, extra: { video?: Video; notice?: string } = {}, autoHelper = true) => {
       addRecent(song)
+      recordEvent('song', {
+        origin: session.origin,
+        title: song.title,
+        artist: song.artist,
+        lyrics: song.sources.lyrics,
+        chords: song.sources.chords,
+        synced: song.synced,
+        lines: song.lines.length,
+        chordLines: song.lines.filter((l) => l.segments.some((s) => s.chord)).length,
+        snapshot: session.recognition?.snapshot,
+        matchMs: session.recognition ? Math.round(session.recognition.timeToMatchMs) : undefined,
+        video: extra.video ? true : undefined,
+      })
       setView({ name: 'song', song, clock, session, rated: isSongRated(song), ...extra })
       // Only chords or only lyrics: offer the helper search right away.
       const reason = missingPart(song)
@@ -167,6 +190,27 @@ export default function App({
       void submitFeedback(payload, postFeedback)
     },
     [i18n, postFeedback],
+  )
+
+  const sendGeneralFeedback = useCallback(
+    async ({ category, comment }: { category: GeneralCategory; comment: string }) => {
+      const browser = await browserState()
+      const last = recent[0]
+      const payload = buildGeneralFeedback({
+        category,
+        comment,
+        screen: 'home',
+        app: appInfo(i18n.language),
+        events: recentEvents(),
+        ...(last ? { lastSong: { title: last.title, artist: last.artist } } : {}),
+        counts: { recent: recent.length, favorites: favorites.length, queuedRatings: queuedFeedback().length },
+        ...browser,
+        debug,
+        deviceId: deviceId(),
+      })
+      void submitFeedback(payload, postFeedback)
+    },
+    [i18n, recent, favorites, debug, postFeedback],
   )
 
   // Key matching runs in the background after the song is shown, on the clip(s) the mic recorded; frames of all
@@ -334,6 +378,7 @@ export default function App({
         const song = await api.getSong(match)
         if (abort.signal.aborted) return
         if (!song) {
+          recordEvent('listen', { outcome: 'no-song-data', title: match.title, artist: match.artist, snapshot: info.snapshot })
           if (!api.candidates) {
             return setView({ name: 'home', message: t('noSongData', { title: match.title, artist: match.artist }) })
           }
@@ -357,9 +402,11 @@ export default function App({
         // The clip that matched starts at match.offsetMs in the song: check the sheet's key against it.
         return runKeyMatch(session, song, 'auto', { recording, songStartMs: match.offsetMs, timed: true })
       }
+      recordEvent('listen', { outcome: heardSomething ? 'no-match' : 'silent', calls: recognizeCalls })
       setView({ name: 'home', message: heardSomething ? t('notFound') : t('micSilent') })
     } catch (error) {
       if (abort.signal.aborted) return
+      recordEvent('listen', { outcome: 'error', error: errorKind(error) })
       setView({ name: 'home', message: errorMessage(error) })
     }
   }, [api, record, now, t, showSong, errorMessage, debug, runKeyMatch])
@@ -391,12 +438,16 @@ export default function App({
       try {
         const song = await api.getSong(query)
         if (abort.signal.aborted) return
-        if (!song) return setView({ name: 'home', message: t('notFound') })
+        if (!song) {
+          recordEvent('open', { outcome: 'not-found', origin, title: query.title, artist: query.artist })
+          return setView({ name: 'home', message: t('notFound') })
+        }
         const clock = new SyncClock(now)
         clock.seek(0)
         showSong(song, clock, newSession(origin))
       } catch (error) {
         if (abort.signal.aborted) return
+        recordEvent('open', { outcome: 'error', origin, error: errorKind(error), title: query.title })
         setView({ name: 'home', message: errorMessage(error) })
       }
     },
@@ -593,6 +644,7 @@ export default function App({
             onRemoveFavorite={removeFavorite}
             onToggleFavorite={toggleFavorite}
             onImportSongs={importSongs}
+            onSendFeedback={sendGeneralFeedback}
           />
         )
       case 'listening':

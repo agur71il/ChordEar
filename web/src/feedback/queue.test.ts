@@ -13,7 +13,7 @@ import {
 } from './queue'
 
 const payload = (title: string) => ({ ratings: { lyrics: 3 }, song: { title }, clientTs: title }) as unknown as FeedbackPayload
-const titles = () => queuedFeedback().map((p) => p.song.title)
+const titles = () => queuedFeedback().map((p) => ('song' in p ? p.song.title : ''))
 
 describe('createFeedbackPoster', () => {
   it('POSTs JSON to /api/feedback and classifies the response', async () => {
