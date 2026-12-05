@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import App from './App'
 import { demoCandidates, demoSong } from './api/demo'
 import type { Api, RecordFn, SearchResult, SongData } from './api/types'
+import { encodeWav16 } from './audio/wav'
+import { renderChords, SYNTH_RATE } from './test/synth'
 
 const result: SearchResult = {
   id: 'r1',
@@ -19,7 +21,7 @@ const currentLyric = () => {
   return current ? Array.from(current.querySelectorAll('.lyric'), (el) => el.textContent).join('') : null
 }
 
-function setup(overrides: Partial<Api> = {}) {
+function setup(overrides: Partial<Api> = {}, props: Partial<Parameters<typeof App>[0]> = {}) {
   const api = {
     recognize: vi.fn<Api['recognize']>(async () => ({ title: demoSong.title, artist: demoSong.artist, offsetMs: 6_500 })),
     getSong: vi.fn<Api['getSong']>(async () => demoSong),
@@ -29,8 +31,8 @@ function setup(overrides: Partial<Api> = {}) {
     ...overrides,
   } satisfies Api
   const record: RecordFn = vi.fn(async () => ({ blob: new Blob(['x']), startedAt: 0 }))
-  render(<App api={api} record={record} now={() => 0} />)
-  return { api, user: userEvent.setup() }
+  render(<App api={api} record={record} now={() => 0} captureTab={undefined} {...props} />)
+  return { api, record, user: userEvent.setup() }
 }
 
 async function searchAndOpen(user: ReturnType<typeof userEvent.setup>, play = false) {
@@ -168,6 +170,54 @@ describe('App background playback', () => {
     const { user } = setup()
     await searchAndOpen(user, true)
     expect(screen.getByRole('alert')).toHaveTextContent('לא מצאנו הקלטה לנגן')
+  })
+
+  it('creates chords from the tab’s own sound (desktop), without the microphone', async () => {
+    ;(window as { YT?: unknown }).YT = { Player: FakeYTPlayer }
+    const noChords: SongData = {
+      ...demoSong,
+      sources: { lyrics: 'demo' },
+      lines: demoSong.lines.map((l) => ({ ...l, segments: [{ text: l.text }], matched: false })),
+    }
+    let chunks = 0
+    const tab = {
+      record: vi.fn((_ms: number, signal?: AbortSignal) =>
+        ++chunks === 1
+          ? Promise.resolve({ blob: new Blob([encodeWav16(renderChords(demoSong.lines, { seconds: 8 }), SYNTH_RATE)]), startedAt: 0 })
+          : new Promise<never>((_r, reject) => signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))),
+      ),
+      stop: vi.fn(),
+    }
+    const captureTab = vi.fn(async () => tab)
+    const { record, user } = setup(
+      { getSong: vi.fn(async () => noChords), video: vi.fn(async () => ({ provider: 'youtube' as const, id: 'vid', title: 'v' })) },
+      { captureTab },
+    )
+    await searchAndOpen(user, true)
+    await waitFor(() => expect(FakeYTPlayer.last?.playVideo).toHaveBeenCalled())
+
+    await user.click(screen.getByRole('button', { name: 'צור אקורדים מהצליל של הלשונית (בלי מיקרופון)' }))
+    expect(captureTab).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.getByText('מקור: אוטומטי (מהשמעה)')).toBeInTheDocument())
+    expect(tab.record).toHaveBeenCalled()
+    expect(record).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'הפסק ליצור אקורדים' }))
+    await waitFor(() => expect(tab.stop).toHaveBeenCalled())
+  })
+
+  it('explains when the tab was shared without its sound', async () => {
+    ;(window as { YT?: unknown }).YT = { Player: FakeYTPlayer }
+    const { TabCaptureError } = await import('./hooks/recorder')
+    const noChords: SongData = { ...demoSong, sources: { lyrics: 'demo' } }
+    const { user } = setup(
+      { getSong: vi.fn(async () => noChords), video: vi.fn(async () => ({ provider: 'youtube' as const, id: 'vid', title: 'v' })) },
+      { captureTab: vi.fn(async () => Promise.reject(new TabCaptureError('no-audio'))) },
+    )
+    await searchAndOpen(user, true)
+    await waitFor(() => expect(FakeYTPlayer.last?.playVideo).toHaveBeenCalled())
+    await user.click(screen.getByRole('button', { name: /מהצליל של הלשונית/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('שותפה בלי הצליל')
   })
 
   it('chooses the version to play from the ⋮ menu and remembers it for the song', async () => {

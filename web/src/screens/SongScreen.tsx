@@ -42,7 +42,7 @@ interface Props {
   /** ⋮ menu: play / stop the song (YouTube) in the background while the lyrics are shown. */
   playAlong?: { active: boolean; loading: boolean; onToggle: () => void; onChoose?: () => void }
   /** Create chords from the playing song (offered when no chord site had them). */
-  generate?: { active: boolean; onToggle: () => void }
+  generate?: { active: boolean; onToggle: () => void; onToggleTab?: () => void }
 }
 
 export const LONG_PRESS_MS = 600
@@ -395,15 +395,23 @@ export function SongScreen({
       )}
       {song.sources.chords === 'generated' && <p className="note">{t('generatedChordsNote')}</p>}
       {generate && (
-        <button
-          type="button"
-          className={`generate-button${generate.active ? ' listening' : ''}`}
-          aria-pressed={generate.active}
-          onClick={generate.onToggle}
-        >
-          <span aria-hidden="true">{generate.active ? '⏹ ' : '🎧 '}</span>
-          {generate.active ? t('generateStop') : hasChords ? t('generateMore') : t('generateChords')}
-        </button>
+        <div className="generate-actions">
+          <button
+            type="button"
+            className={`generate-button${generate.active ? ' listening' : ''}`}
+            aria-pressed={generate.active}
+            onClick={generate.onToggle}
+          >
+            <span aria-hidden="true">{generate.active ? '⏹ ' : '🎧 '}</span>
+            {generate.active ? t('generateStop') : hasChords ? t('generateMore') : t('generateChords')}
+          </button>
+          {generate.onToggleTab && !generate.active && (
+            <button type="button" className="generate-button" onClick={generate.onToggleTab}>
+              <span aria-hidden="true">🖥️ </span>
+              {t('generateFromTab')}
+            </button>
+          )}
+        </div>
       )}
 
       <ol className="lyrics" dir={dir} style={{ fontSize, ['--hold-ms' as string]: `${LONG_PRESS_MS}ms` }}>

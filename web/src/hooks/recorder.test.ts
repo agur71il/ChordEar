@@ -1,5 +1,5 @@
-﻿import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MicError, recordMicrophone, resetAudioContextForTests } from './recorder'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MicError, recordMicrophone, resetAudioContextForTests, tabCaptureSupported } from './recorder'
 
 class FakeNode {
   connect = vi.fn()
@@ -207,5 +207,20 @@ describe('recordMicrophone', () => {
     abort.abort()
     await expect(promise).rejects.toMatchObject({ name: 'AbortError' })
     expect(track.stop).toHaveBeenCalled()
+  })
+})
+
+describe('tabCaptureSupported', () => {
+  const nav = (userAgent: string, getDisplayMedia?: unknown, mobile?: boolean) =>
+    ({ userAgent, mediaDevices: { getDisplayMedia }, ...(mobile === undefined ? {} : { userAgentData: { mobile } }) }) as unknown as Navigator
+
+  it('is offered on desktop browsers with getDisplayMedia only, never on phones', () => {
+    const desktop = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+    const android = 'Mozilla/5.0 (Linux; Android 10; SM-G975F) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/31.0 Chrome/131.0 Mobile Safari/537.36'
+    expect(tabCaptureSupported(nav(desktop, () => {}))).toBe(true)
+    expect(tabCaptureSupported(nav(desktop))).toBe(false)
+    expect(tabCaptureSupported(nav(android, () => {}))).toBe(false)
+    expect(tabCaptureSupported(nav(desktop, () => {}, true))).toBe(false)
+    expect(tabCaptureSupported(undefined)).toBe(false)
   })
 })

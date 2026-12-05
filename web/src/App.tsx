@@ -29,7 +29,7 @@ import {
   submitFeedback,
   type PostFeedback,
 } from './feedback/queue'
-import { MicError } from './hooks/recorder'
+import { MicError, TabCaptureError, captureTabAudio, tabCaptureSupported, type TabCapture } from './hooks/recorder'
 import { recentEvents, recordEvent } from './feedback/events'
 import { browserState, buildGeneralFeedback, type GeneralCategory } from './feedback/general'
 import { useFavorites, type FavoriteSong } from './hooks/useFavorites'
@@ -124,6 +124,8 @@ interface Props {
   debug?: boolean
   /** Sends a rating to the backend (default: POST /api/feedback). */
   postFeedback?: PostFeedback
+  /** Records this tab's own sound (desktop Chrome / Edge only; default: undefined elsewhere). */
+  captureTab?: () => Promise<TabCapture>
 }
 
 const defaultPostFeedback = createFeedbackPoster(import.meta.env.VITE_API_BASE ?? '')
@@ -134,6 +136,7 @@ export default function App({
   now = () => performance.now(),
   debug = isDebugEnabled(),
   postFeedback = defaultPostFeedback,
+  captureTab = tabCaptureSupported() ? captureTabAudio : undefined,
 }: Props) {
   const { t, i18n } = useTranslation()
   const [view, setView] = useState<View>({ name: 'home' })
@@ -315,13 +318,14 @@ export default function App({
   )
 
   /**
-   * Creates chords for a song no chord site has: while the song plays (the clock runs), records the mic in chunks,
-   * recognizes chords on everything heard so far and places them on the lyric lines. Runs until stopped, the user
-   * leaves the song or the song ends. The result is kept like any song (local cache) with source 'generated'.
+   * Creates chords for a song no chord site has: while the song plays (the clock runs), records in chunks – from the
+   * mic, or (desktop Chrome / Edge) from this tab's own sound, with no room noise – recognizes chords on everything
+   * heard so far and places them on the lyric lines. Runs until stopped, the user leaves the song or the song ends.
+   * The result is kept like any song (local cache) with source 'generated'.
    */
   const generateRef = useRef<{ session: SongSession; abort: AbortController } | null>(null)
   const toggleGenerate = useCallback(
-    async (session: SongSession) => {
+    async (session: SongSession, mode: 'mic' | 'tab' = 'mic') => {
       const running = generateRef.current?.session === session ? generateRef.current.abort : null
       const current = () => {
         const v = viewRef.current
@@ -336,6 +340,8 @@ export default function App({
       const start = current()
       if (!start) return
       if (!start.clock.isRunning) return update(() => ({ notice: t('generateNeedsPlaying') }))
+      // The share prompt must open within the tap (before any await).
+      const tabCapture = mode === 'tab' && captureTab ? captureTab() : null
       generateRef.current?.abort.abort()
       const abort = new AbortController()
       generateRef.current = { session, abort }
@@ -343,14 +349,21 @@ export default function App({
       const base = start.song.sources.chords === 'generated' ? start.song.lines.map((l) => ({ ...l, segments: [{ text: l.text }], matched: false })) : start.song.lines
       const frames: ChromaFrame[] = []
       let chunks = 0
-      update(() => ({ generating: true, notice: t('generateListening') }))
-      recordEvent('generateChords', { outcome: 'start', title: start.song.title })
+      let tab: TabCapture | null = null
+      update(() => ({ generating: true, notice: t(mode === 'tab' ? 'generateTabPrompt' : 'generateListening') }))
+      recordEvent('generateChords', { outcome: 'start', mode, title: start.song.title })
       try {
+        if (tabCapture) {
+          tab = await tabCapture
+          if (abort.signal.aborted) return
+          update(() => ({ notice: t('generateTabListening') }))
+        }
+        const recordChunk = tab ? tab.record : (ms: number, signal?: AbortSignal) => record(ms, signal)
         while (!abort.signal.aborted) {
           const v = current()
           if (!v || !v.clock.isRunning) break
           if (v.song.durationMs !== undefined && v.clock.position() >= v.song.durationMs) break
-          const recording = await record(GENERATE_CHUNK_MS, abort.signal)
+          const recording = await recordChunk(GENERATE_CHUNK_MS, abort.signal)
           const after = current()
           if (!after) break
           const songStartMs = after.clock.position() - (now() - recording.startedAt)
@@ -364,14 +377,19 @@ export default function App({
           }))
         }
       } catch (error) {
-        if (!abort.signal.aborted) update(() => ({ notice: errorMessage(error) }))
+        if (!abort.signal.aborted) {
+          update(() => ({
+            notice: error instanceof TabCaptureError ? t(`tabCapture_${error.kind}`) : errorMessage(error),
+          }))
+        }
       } finally {
+        tab?.stop()
         if (generateRef.current?.abort === abort) generateRef.current = null
         update(() => ({ generating: false }))
-        recordEvent('generateChords', { outcome: 'stop', chunks })
+        recordEvent('generateChords', { outcome: 'stop', mode, chunks })
       }
     },
-    [record, now, t, errorMessage],
+    [record, captureTab, now, t, errorMessage],
   )
   // Leaving the song (or opening another) stops creating chords and frees the mic.
   const shownSession = view.name === 'song' ? view.session : null
@@ -849,7 +867,13 @@ export default function App({
             onFindOther={api.candidates ? () => findOther(view.song, view.session) : undefined}
             generate={
               !view.song.sources.chords || view.song.sources.chords === 'generated'
-                ? { active: view.generating ?? false, onToggle: () => void toggleGenerate(view.session) }
+                ? {
+                    active: view.generating ?? false,
+                    onToggle: () => void toggleGenerate(view.session),
+                    // The song's sound is in this tab only while it plays in the background.
+                    onToggleTab:
+                      captureTab && view.video ? () => void toggleGenerate(view.session, 'tab') : undefined,
+                  }
                 : undefined
             }
             playAlong={
@@ -867,7 +891,7 @@ export default function App({
           />
         )
     }
-  }, [view, api, listen, search, goHome, resync, recent, openRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, sendGeneralFeedback, toggleGenerate])
+  }, [view, api, listen, search, goHome, resync, recent, openRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, sendGeneralFeedback, toggleGenerate, captureTab])
 
   return (
     <div className="app">

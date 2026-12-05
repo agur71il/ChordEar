@@ -1,4 +1,4 @@
-import type { RecordFn, RecordOptions } from '../api/types'
+import type { RecordFn, RecordOptions, Recording } from '../api/types'
 import { downsampleToMono, encodeWav16 } from '../audio/wav'
 
 export class MicError extends Error {
@@ -156,25 +156,102 @@ export const recordMicrophone: RecordFn = (durationMs, signal, options) => {
 
 export const DEFAULT_SNAPSHOT_AT_MS = [4_000, 7_000]
 
-async function record(context: AudioContext, durationMs: number, signal?: AbortSignal, options: RecordOptions = {}) {
+/** Why capturing the tab's sound failed: cancelled / refused, or the user shared without "Share tab audio". */
+export class TabCaptureError extends Error {
+  readonly kind: 'denied' | 'no-audio' | 'unsupported'
+  constructor(kind: TabCaptureError['kind']) {
+    super(`tab capture ${kind}`)
+    this.name = 'TabCaptureError'
+    this.kind = kind
+  }
+}
+
+/** The tab's own sound, recorded in chunks (no microphone, no room noise). */
+export interface TabCapture {
+  record: (durationMs: number, signal?: AbortSignal) => Promise<Recording>
+  stop: () => void
+}
+
+/**
+ * Tab audio capture works only in desktop Chromium browsers (getDisplayMedia with tab audio); no mobile browser
+ * supports it, so it is not offered on phones and tablets.
+ */
+export function tabCaptureSupported(nav: Navigator | undefined = typeof navigator === 'undefined' ? undefined : navigator): boolean {
+  if (!nav?.mediaDevices || typeof nav.mediaDevices.getDisplayMedia !== 'function') return false
+  const mobile = (nav as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData?.mobile
+  return !(mobile ?? /Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent))
+}
+
+/**
+ * Asks to share this tab with its audio (Chrome preselects the current tab) and returns a recorder of its sound.
+ * Must be called from a user gesture, before any `await`.
+ */
+export async function captureTabAudio(): Promise<TabCapture> {
+  const Ctor = audioContextCtor()
+  if (!Ctor || !tabCaptureSupported()) throw new TabCaptureError('unsupported')
+  const context = getContext(Ctor)
+  void context.resume().catch(() => {})
+  let stream: MediaStream
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: true,
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      // Chrome-only hints: offer this tab first, and keep playing its sound to the user while it is captured.
+      preferCurrentTab: true,
+      selfBrowserSurface: 'include',
+      suppressLocalAudioPlayback: false,
+    } as DisplayMediaStreamOptions)
+  } catch (error) {
+    throw new TabCaptureError(error instanceof DOMException && error.name === 'NotAllowedError' ? 'denied' : 'unsupported')
+  }
+  const audio = stream.getAudioTracks()
+  if (audio.length === 0) {
+    stream.getTracks().forEach((t) => t.stop())
+    throw new TabCaptureError('no-audio')
+  }
+  // Only the sound is needed.
+  stream.getVideoTracks().forEach((t) => t.stop())
+  const audioOnly = new MediaStream(audio)
+  return {
+    record: (durationMs, signal) => record(context, durationMs, signal, {}, async () => audioOnly, false),
+    stop: () => audioOnly.getTracks().forEach((t) => t.stop()),
+  }
+}
+
+const openMicrophone = async () => {
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    })
+  } catch (error) {
+    throw micErrorFor(error)
+  }
+}
+
+/**
+ * Records from `openStream()` (default: the microphone). A stream passed in by the caller (`ownStream` false, e.g.
+ * a captured tab used for several chunks) is left running.
+ */
+async function record(
+  context: AudioContext,
+  durationMs: number,
+  signal?: AbortSignal,
+  options: RecordOptions = {},
+  openStream: () => Promise<MediaStream> = openMicrophone,
+  ownStream = true,
+) {
   let stream: MediaStream | undefined
   let capture: Capture | undefined
   let finished = false
   const cleanup = () => {
     finished = true
     capture?.stop()
-    stream?.getTracks().forEach((t) => t.stop())
+    if (ownStream) stream?.getTracks().forEach((t) => t.stop())
     context.onstatechange = null
   }
 
   try {
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      })
-    } catch (error) {
-      throw micErrorFor(error)
-    }
+    stream = await openStream()
     if (signal?.aborted) throw abortError()
 
     // iOS can suspend/interrupt the context when the mic session starts (or on a phone call); resume it.
