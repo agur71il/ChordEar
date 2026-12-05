@@ -18,14 +18,27 @@ interface SpeechRecognitionLike {
 
 export type SpeechRecognitionCtor = new () => SpeechRecognitionLike
 
-export type SpeechErrorKind = 'denied' | 'network' | 'unsupported' | 'error'
+export type SpeechLang = 'he' | 'en'
+export const SPEECH_LOCALES: Record<SpeechLang, string> = { he: 'he-IL', en: 'en-US' }
+
+/**
+ * denied      – the user blocked the microphone for this site
+ * unavailable – the browser has no working speech service (e.g. 'service-not-allowed', or a browser such as
+ *               Samsung Internet that exposes the API without a recognizer behind it)
+ * network     – the speech service couldn't be reached
+ * unsupported – no API at all
+ */
+export type SpeechErrorKind = 'denied' | 'unavailable' | 'network' | 'unsupported' | 'error'
 
 export class SpeechError extends Error {
   readonly kind: SpeechErrorKind
-  constructor(kind: SpeechErrorKind) {
-    super(`Speech recognition: ${kind}`)
+  /** The browser's raw error code (for diagnostics), e.g. 'service-not-allowed'. */
+  readonly code: string
+  constructor(kind: SpeechErrorKind, code: string = kind) {
+    super(`Speech recognition: ${kind} (${code})`)
     this.name = 'SpeechError'
     this.kind = kind
+    this.code = code
   }
 }
 
@@ -35,64 +48,117 @@ export function getSpeechRecognition(win: unknown = typeof window === 'undefined
   return w?.SpeechRecognition ?? w?.webkitSpeechRecognition ?? null
 }
 
-/** One utterance in `lang` (e.g. 'he-IL'); resolves '' when nothing was understood. */
-export function listenOnce(Recognition: SpeechRecognitionCtor, lang: string, signal?: AbortSignal): Promise<string> {
+const HEBREW = /[\u05D0-\u05EA]/
+
+/** Stop waiting if a browser never ends the session (some do, when no recognizer backs the API). */
+export const SPEECH_TIMEOUT_MS = 15_000
+
+/**
+ * One utterance in `locale` (e.g. 'he-IL'); resolves '' when nothing was understood. Among the alternatives it
+ * prefers one written in the expected script (Hebrew letters for he-IL).
+ */
+export function listenOnce(
+  Recognition: SpeechRecognitionCtor,
+  locale: string,
+  signal?: AbortSignal,
+  timeoutMs = SPEECH_TIMEOUT_MS,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const rec = new Recognition()
-    rec.lang = lang
+    rec.lang = locale
     rec.continuous = false
     rec.interimResults = false
-    rec.maxAlternatives = 1
+    rec.maxAlternatives = 3
     let transcript = ''
     let failed: SpeechError | null = null
-    const onAbort = () => rec.abort()
-    rec.onresult = (event) => {
-      transcript = Array.from(event.results, (r) => r[0]?.transcript ?? '').join(' ').trim()
-    }
-    rec.onerror = (event) => {
-      if (event.error === 'no-speech' || event.error === 'aborted' || event.error === 'no-match') return
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') failed = new SpeechError('denied')
-      else if (event.error === 'network') failed = new SpeechError('network')
-      else if (event.error === 'language-not-supported') return
-      else failed = new SpeechError('error')
-    }
-    rec.onend = () => {
+    let settled = false
+    const wantHebrew = locale.startsWith('he')
+    const finish = () => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
       signal?.removeEventListener('abort', onAbort)
       if (failed) reject(failed)
       else resolve(transcript)
     }
+    const onAbort = () => {
+      try {
+        rec.abort()
+      } catch {
+        // already stopped
+      }
+      finish()
+    }
+    const timer = setTimeout(onAbort, timeoutMs)
+    rec.onresult = (event) => {
+      transcript = Array.from(event.results, (alternatives) => {
+        const list = Array.from(alternatives, (a) => a.transcript.trim()).filter(Boolean)
+        return list.find((t) => HEBREW.test(t) === wantHebrew) ?? list[0] ?? ''
+      })
+        .join(' ')
+        .trim()
+    }
+    rec.onerror = (event) => {
+      const code = event.error
+      if (code === 'no-speech' || code === 'aborted' || code === 'no-match') return
+      if (code === 'not-allowed') failed = new SpeechError('denied', code)
+      else if (code === 'service-not-allowed' || code === 'language-not-supported') failed = new SpeechError('unavailable', code)
+      else if (code === 'network') failed = new SpeechError('network', code)
+      else failed = new SpeechError('error', code)
+    }
+    rec.onend = finish
     signal?.addEventListener('abort', onAbort)
     try {
       rec.start()
-    } catch {
-      signal?.removeEventListener('abort', onAbort)
-      reject(new SpeechError('error'))
+    } catch (error) {
+      const name = (error as { name?: unknown } | null)?.name
+      failed = new SpeechError('unavailable', typeof name === 'string' ? name : 'start-failed')
+      finish()
     }
   })
 }
 
-/** Listens in the UI language first, then in the other one (he ↔ en) if nothing was understood. */
+/**
+ * Listens once in the chosen language. No automatic second try in the other language: a late start would
+ * otherwise turn Hebrew speech into English gibberish – the user picks the language instead.
+ */
 export async function recognizeSongSpeech(
-  uiLang: string,
+  lang: SpeechLang,
   Recognition: SpeechRecognitionCtor | null = getSpeechRecognition(),
   signal?: AbortSignal,
 ): Promise<string> {
   if (!Recognition) throw new SpeechError('unsupported')
-  const langs = uiLang === 'he' ? ['he-IL', 'en-US'] : ['en-US', 'he-IL']
-  for (const lang of langs) {
-    if (signal?.aborted) return ''
-    const text = await listenOnce(Recognition, lang, signal)
-    if (text) return text
+  return listenOnce(Recognition, SPEECH_LOCALES[lang], signal)
+}
+
+export const SPEECH_LANG_KEY = 'chordear.speechLang'
+
+export function loadSpeechLang(uiLang: string): SpeechLang {
+  try {
+    const saved = localStorage.getItem(SPEECH_LANG_KEY)
+    if (saved === 'he' || saved === 'en') return saved
+  } catch {
+    // ignore
   }
-  return ''
+  return uiLang === 'en' ? 'en' : 'he'
+}
+
+export function saveSpeechLang(lang: SpeechLang) {
+  try {
+    localStorage.setItem(SPEECH_LANG_KEY, lang)
+  } catch {
+    // ignore
+  }
 }
 
 const LEADING = /^(?:please\s+)?(?:play|find|search(?:\s+for)?|the\s+song|תנגן|נגן|תמצא|מצא|חפש|תחפש|את\s+השיר|השיר)\s+/i
-const SEPARATORS = [/\s+by\s+/gi, /\s+(?:של|מאת|בביצוע)\s+/g]
+// "של" is deliberately not a separator: it is part of countless Hebrew titles ("ירושלים של זהב"), and the search
+// handles "<song> של <artist>" well as free text.
+const SEPARATORS = [/\s+by\s+/gi, /\s+(?:מאת|בביצוע)\s+/g]
 
 /**
- * Splits a spoken "<song> by <artist>" / "<song> של <artist>" into fields (heuristic). Uses the last
- * separator, since titles can contain "של" too; without one the whole text is the song.
+ * Splits a spoken "<song> by <artist>" / "<song> מאת|בביצוע <artist>" into fields (heuristic, last separator
+ * wins). Anything else – including "<song> של <artist>" – stays one free-text song field.
  */
 export function parseSpokenQuery(text: string): { title: string; artist: string } {
   let s = text.trim().replace(/[.?!]+$/, '')

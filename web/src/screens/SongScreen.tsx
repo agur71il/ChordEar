@@ -39,6 +39,8 @@ interface Props {
   detectingKey?: boolean
   /** ⋮ menu: "Wrong lyrics/chords? Find another" (the helper search). */
   onFindOther?: () => void
+  /** ⋮ menu: play / stop the song (YouTube) in the background while the lyrics are shown. */
+  playAlong?: { active: boolean; loading: boolean; onToggle: () => void }
 }
 
 export const LONG_PRESS_MS = 600
@@ -73,6 +75,7 @@ export function SongScreen({
   onDetectKey,
   detectingKey = false,
   onFindOther,
+  playAlong,
 }: Props) {
   const { t } = useTranslation()
   const {
@@ -272,7 +275,7 @@ export function SongScreen({
             <span aria-hidden="true">{favorite ? '❤️' : '🤍'}</span>
           </button>
         )}
-        {(onChangeSource || onRate || onFindOther) && (
+        {(onChangeSource || onRate || onFindOther || playAlong) && (
           <div className="menu-wrap" ref={menuRef}>
             <button
               type="button"
@@ -292,6 +295,22 @@ export function SongScreen({
                 aria-label={t('chordsSource')}
                 onKeyDown={(e) => e.key === 'Escape' && setMenuOpen(false)}
               >
+                {playAlong && (
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={playAlong.active}
+                    className="menu-play-along"
+                    disabled={playAlong.loading}
+                    onClick={() => {
+                      setMenuOpen(false)
+                      playAlong.onToggle()
+                    }}
+                  >
+                    <span aria-hidden="true">{playAlong.active ? '⏹ ' : '▶ '}</span>
+                    {playAlong.loading ? t('playAlongLoading') : playAlong.active ? t('stopPlayAlong') : t('playAlong')}
+                  </button>
+                )}
                 {onChangeSource && <p className="menu-title">{t('chordsSource')}</p>}
                 {onChangeSource && CHORD_SOURCES.map((source) => (
                   <button

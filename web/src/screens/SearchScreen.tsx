@@ -2,7 +2,17 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SearchQuery, SearchResult } from '../api/types'
 import { loadPlayAlong, savePlayAlong, searchQueryFor, type SongFields } from '../searchQuery'
-import { SpeechError, getSpeechRecognition, parseSpokenQuery, recognizeSongSpeech, type SpeechRecognitionCtor } from '../speech'
+import {
+  SpeechError,
+  getSpeechRecognition,
+  loadSpeechLang,
+  parseSpokenQuery,
+  recognizeSongSpeech,
+  saveSpeechLang,
+  type SpeechLang,
+  type SpeechRecognitionCtor,
+} from '../speech'
+import { recordEvent } from '../feedback/events'
 
 interface Props {
   search: (query: SearchQuery) => Promise<SearchResult[]>
@@ -56,6 +66,8 @@ export function SearchScreen({
   const [state, setState] = useState<State>(() => (autoRan ? { name: 'loading' } : { name: 'idle' }))
   const [listening, setListening] = useState(false)
   const [speechMessage, setSpeechMessage] = useState<string | null>(null)
+  const [speechTip, setSpeechTip] = useState(false)
+  const [speechLang, setSpeechLang] = useState<SpeechLang>(() => loadSpeechLang(i18n.language))
   const [missing, setMissing] = useState(false)
   const titleRef = useRef<HTMLInputElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -118,12 +130,16 @@ export function SearchScreen({
     const abort = new AbortController()
     speechAbortRef.current = abort
     setSpeechMessage(null)
+    setSpeechTip(false)
     setListening(true)
+    const started = Date.now()
     try {
-      const text = await recognizeSongSpeech(i18n.language, speech, abort.signal)
-      if (abort.signal.aborted) return
+      const text = await recognizeSongSpeech(speechLang, speech, abort.signal)
+      if (abort.signal.aborted && !text) return
+      recordEvent('speech', { lang: speechLang, outcome: text ? 'ok' : 'nothing', chars: text.length, ms: Date.now() - started })
       if (!text) {
         setSpeechMessage(t('speechNothing'))
+        setSpeechTip(true)
         return
       }
       const fields = parseSpokenQuery(text)
@@ -132,11 +148,31 @@ export function SearchScreen({
       void run(fields)
     } catch (error) {
       const kind = error instanceof SpeechError ? error.kind : 'error'
-      setSpeechMessage(kind === 'denied' ? t('speechDenied') : kind === 'network' ? t('networkError') : t('speechError'))
+      recordEvent('speech', {
+        lang: speechLang,
+        outcome: kind,
+        code: error instanceof SpeechError ? error.code : String(error).slice(0, 40),
+        ms: Date.now() - started,
+      })
+      setSpeechMessage(
+        kind === 'denied' ? t('speechDenied') : kind === 'network' ? t('speechNetwork') : t('speechUnavailable'),
+      )
+      setSpeechTip(kind !== 'denied')
     } finally {
       if (speechAbortRef.current === abort) speechAbortRef.current = null
       setListening(false)
     }
+  }
+
+  const changeSpeechLang = (lang: SpeechLang) => {
+    setSpeechLang(lang)
+    saveSpeechLang(lang)
+  }
+
+  /** Puts the cursor in the song field so the phone keyboard (and its own 🎤 dictation key) opens. */
+  const typeInstead = () => {
+    titleRef.current?.focus()
+    setSpeechTip(false)
   }
 
   return (
@@ -191,24 +227,50 @@ export function SearchScreen({
         </label>
         <div className="search-actions">
           {speech && (
-            <button
-              type="button"
-              className={`say-button${listening ? ' listening' : ''}`}
-              onClick={() => void sayIt()}
-              aria-pressed={listening}
-            >
-              <span aria-hidden="true">🎙️ </span>
-              {listening ? t('speechListening') : t('sayIt')}
-            </button>
+            <>
+              <div className="speech-lang" role="radiogroup" aria-label={t('speechLanguage')}>
+                {(['he', 'en'] as const).map((lang) => (
+                  <button
+                    key={lang}
+                    type="button"
+                    role="radio"
+                    aria-checked={speechLang === lang}
+                    className={speechLang === lang ? 'on' : undefined}
+                    onClick={() => changeSpeechLang(lang)}
+                    disabled={listening}
+                    lang={lang}
+                  >
+                    {lang === 'he' ? 'עב' : 'EN'}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                className={`say-button${listening ? ' listening' : ''}`}
+                onClick={() => void sayIt()}
+                aria-pressed={listening}
+              >
+                <span aria-hidden="true">🎙️ </span>
+                {listening ? t('speechListening') : t('sayIt')}
+              </button>
+            </>
           )}
           <button type="submit" className="primary">
             {t('search')}
           </button>
         </div>
         {speechMessage && (
-          <p className="message" role="alert">
-            {speechMessage}
-          </p>
+          <div className="message speech-message" role="alert">
+            <p>{speechMessage}</p>
+            {speechTip && (
+              <>
+                <p className="note">{t('speechKeyboardTip')}</p>
+                <button type="button" onClick={typeInstead}>
+                  ⌨️ {t('typeInstead')}
+                </button>
+              </>
+            )}
+          </div>
         )}
       </form>
 

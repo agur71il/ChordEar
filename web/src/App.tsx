@@ -84,6 +84,8 @@ type View =
       detectingKey?: boolean
       /** Played in the background; the clock is then a PlayerClockBridge. */
       video?: Video
+      /** Looking up a recording to play along (started from the song screen). */
+      videoLoading?: boolean
     }
 
 /** Where the helper ("fix the song") search applies the picked version. */
@@ -563,6 +565,37 @@ export default function App({
     [t],
   )
 
+  /**
+   * Starts / stops background playback of the song on the song screen (whatever opened it: mic, search, recent).
+   * The player takes over from the current position, so a mic-synced song keeps its place.
+   */
+  const togglePlayAlong = useCallback(
+    async (song: SongData, clock: SyncClock, session: SongSession, active: boolean) => {
+      const sameSong = (v: View): v is Extract<View, { name: 'song' }> => v.name === 'song' && v.session === session
+      if (active) {
+        const plain = new SyncClock(now)
+        plain.seek(clock.position())
+        if (!clock.isRunning) plain.pause()
+        recordEvent('playAlong', { outcome: 'stopped', title: song.title })
+        return setView((v) => (sameSong(v) ? { ...v, clock: plain, video: undefined } : v))
+      }
+      if (!api.video) return
+      setView((v) => (sameSong(v) ? { ...v, videoLoading: true, notice: undefined } : v))
+      const video = await api.video(helperQuery(song)).catch(() => null)
+      recordEvent('playAlong', { outcome: video ? 'found' : 'no-video', title: song.title, videoId: video?.id })
+      setView((v) => {
+        if (!sameSong(v) || v.clock !== clock) return v
+        if (!video) return { ...v, videoLoading: false, notice: t('noVideo') }
+        // The player (MiniPlayer) seeks to this position and starts playing once it is ready.
+        const bridge = new PlayerClockBridge(now)
+        bridge.seek(clock.position())
+        if (!clock.isRunning) bridge.pause()
+        return { ...v, clock: bridge, video, videoLoading: false }
+      })
+    },
+    [api, now, t],
+  )
+
   const openSaved = useCallback(
     ({ title, artist, durationMs }: RecentSong, origin: SongOrigin) =>
       void openQuery(durationMs === undefined ? { title, artist } : { title, artist, durationMs }, origin),
@@ -694,10 +727,19 @@ export default function App({
             onDetectKey={() => void detectKeyNow(view.song, view.clock, view.session)}
             detectingKey={view.detectingKey ?? false}
             onFindOther={api.candidates ? () => findOther(view.song, view.session) : undefined}
+            playAlong={
+              api.video
+                ? {
+                    active: Boolean(view.video),
+                    loading: view.videoLoading ?? false,
+                    onToggle: () => void togglePlayAlong(view.song, view.clock, view.session, Boolean(view.video)),
+                  }
+                : undefined
+            }
           />
         )
     }
-  }, [view, api, listen, search, goHome, resync, recent, openRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther])
+  }, [view, api, listen, search, goHome, resync, recent, openRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, sendGeneralFeedback])
 
   return (
     <div className="app">

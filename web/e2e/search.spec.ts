@@ -113,3 +113,30 @@ test('playing the song in the background: the lyrics follow the player', async (
   // The toggle is remembered for the next search.
   expect(await page.evaluate(() => localStorage.getItem('chordear.playAlong'))).toBe('1')
 })
+
+test('play the song from the song screen: ⋮ → play along keeps the position, and stops again', async ({ page }) => {
+  await mockYouTube(page)
+  await openApp(page)
+  await searchDemoSong(page)
+  // Start the plain clock and let it run a little.
+  await page.getByRole('button', { name: he.play }).click()
+  await expect.poll(() => currentLineIndex(page), { timeout: 8_000 }).toBeGreaterThanOrEqual(0)
+  const lineBefore = await currentLineIndex(page)
+  await expect(page.getByRole('complementary', { name: s.player })).toHaveCount(0)
+
+  await page.getByRole('button', { name: s.moreOptions }).click()
+  await page.getByRole('menuitemcheckbox', { name: s.playAlong }).click()
+  const player = page.getByRole('complementary', { name: s.player })
+  await expect(player.locator('.fake-yt')).toBeVisible()
+  // The player took over where the lyrics were (not from the start of the song).
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __fakeYT: { getCurrentTime(): number } }).__fakeYT.getCurrentTime()))
+    .toBeGreaterThan(0.5)
+  expect(await currentLineIndex(page)).toBeGreaterThanOrEqual(lineBefore)
+
+  await page.getByRole('button', { name: s.moreOptions }).click()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'הפסק את ניגון השיר' })).toHaveAttribute('aria-checked', 'true')
+  await page.getByRole('menuitemcheckbox', { name: 'הפסק את ניגון השיר' }).click()
+  await expect(player).toHaveCount(0)
+  await expect(lyrics(page).locator('li')).toHaveCount(7)
+})

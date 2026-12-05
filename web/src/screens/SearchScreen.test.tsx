@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { SearchResult } from '../api/types'
 import { PLAY_ALONG_KEY } from '../searchQuery'
@@ -17,7 +17,7 @@ const result: SearchResult = {
   source: 'itunes',
 }
 
-function speaking(transcript: string): SpeechRecognitionCtor {
+function speaking(transcript: string, langs: string[] = []): SpeechRecognitionCtor {
   return class {
     lang = ''
     continuous = false
@@ -27,8 +27,28 @@ function speaking(transcript: string): SpeechRecognitionCtor {
     onerror = null
     onend: (() => void) | null = null
     start() {
+      langs.push(this.lang)
       queueMicrotask(() => {
         this.onresult?.({ results: [[{ transcript }]] })
+        this.onend?.()
+      })
+    }
+    abort() {}
+  } as unknown as SpeechRecognitionCtor
+}
+
+function failing(error: string): SpeechRecognitionCtor {
+  return class {
+    lang = ''
+    continuous = false
+    interimResults = false
+    maxAlternatives = 1
+    onresult = null
+    onerror: ((event: { error: string }) => void) | null = null
+    onend: (() => void) | null = null
+    start() {
+      queueMicrotask(() => {
+        this.onerror?.({ error })
         this.onend?.()
       })
     }
@@ -104,13 +124,40 @@ describe('SearchScreen', () => {
     expect(onHelper).toHaveBeenCalledWith({ title: 'nothing', artist: '' }, false)
   })
 
-  it('fills the fields from speech and searches', async () => {
-    const { search, user } = setup({ speech: speaking('ירושלים של זהב של נעמי שמר') })
+  it('fills the fields from Hebrew speech and searches the whole "של" phrase as free text', async () => {
+    const langs: string[] = []
+    const { search, user } = setup({ speech: speaking('ירושלים של זהב של נעמי שמר', langs) })
     await user.click(screen.getByRole('button', { name: /אמור את השם/ }))
     expect(await screen.findByRole('button', { name: /Yellow/ })).toBeInTheDocument()
-    expect(screen.getByRole('searchbox', { name: 'שיר' })).toHaveValue('ירושלים של זהב')
-    expect(screen.getByRole('searchbox', { name: 'זמר/להקה' })).toHaveValue('נעמי שמר')
-    expect(search).toHaveBeenCalledWith({ title: 'ירושלים של זהב', artist: 'נעמי שמר', lang: 'he' })
+    expect(langs).toEqual(['he-IL'])
+    expect(screen.getByRole('searchbox', { name: 'שיר' })).toHaveValue('ירושלים של זהב של נעמי שמר')
+    expect(screen.getByRole('searchbox', { name: 'זמר/להקה' })).toHaveValue('')
+    expect(search).toHaveBeenCalledWith({ query: 'ירושלים של זהב של נעמי שמר', lang: 'he' })
+  })
+
+  it('listens in the language picked next to the button, and remembers it', async () => {
+    localStorage.removeItem('chordear.speechLang')
+    const langs: string[] = []
+    const { search, user } = setup({ speech: speaking('Yellow by Coldplay', langs) })
+    const picker = screen.getByRole('radiogroup', { name: 'שפת הדיבור' })
+    expect(within(picker).getByRole('radio', { name: 'עב' })).toHaveAttribute('aria-checked', 'true')
+    await user.click(within(picker).getByRole('radio', { name: 'EN' }))
+    await user.click(screen.getByRole('button', { name: /אמור את השם/ }))
+    await vi.waitFor(() => expect(search).toHaveBeenCalledWith({ title: 'Yellow', artist: 'Coldplay', lang: 'en' }))
+    expect(langs).toEqual(['en-US'])
+    expect(localStorage.getItem('chordear.speechLang')).toBe('en')
+    localStorage.removeItem('chordear.speechLang')
+  })
+
+  it('explains a browser without a working speech service and offers keyboard dictation', async () => {
+    const { search, user } = setup({ speech: failing('service-not-allowed') })
+    await user.click(screen.getByRole('button', { name: /אמור את השם/ }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('הדפדפן הזה לא יכול להמיר כאן דיבור לטקסט')
+    expect(alert).toHaveTextContent('מקש המיקרופון')
+    await user.click(within(alert).getByRole('button', { name: /הקלד \/ הכתב במקלדת/ }))
+    expect(screen.getByRole('searchbox', { name: 'שיר' })).toHaveFocus()
+    expect(search).not.toHaveBeenCalled()
   })
 
   it('hides the speech button when the browser has no speech recognition', () => {
