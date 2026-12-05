@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import type { SongData } from './songService';
+import { seedSongs, MAX_SEED_SONGS } from './surpriseSeed';
+import {
+  addPlayed,
+  addRating,
+  checkNextSeed,
+  MemoryPoolStore,
+  poolKey,
+  sampleSurprise,
+  seedPool,
+  type PoolEntry,
+} from './surprisePool';
+
+const song = (over: Partial<SongData> = {}): SongData => ({
+  title: 'ירח',
+  artist: 'שלמה ארצי',
+  lang: 'he',
+  synced: true,
+  sources: { lyrics: 'lrclib', chords: 'tab4u' },
+  lines: Array.from({ length: 10 }, (_, i) => ({ timeMs: i * 1000, text: `l${i}`, segments: [{ chord: 'Am', text: `l${i}` }], matched: i < 8 })),
+  ...over,
+});
+
+const entry = (over: Partial<PoolEntry>): PoolEntry => ({ title: 't', artist: 'a', lang: 'he', origin: 'seed', status: 'ok', rand: 0.5, ...over });
+
+let seq = 0;
+const random = () => ((seq = (seq * 9301 + 49297) % 233280) / 233280);
+
+describe('surprise pool', () => {
+  it('adds songs users open only when they came out well, and confirms waiting seed songs', async () => {
+    const store = new MemoryPoolStore();
+    await addPlayed({ store, random }, song());
+    await addPlayed({ store, random }, song({ title: 'בלי אקורדים', sources: { lyrics: 'lrclib' } }));
+    await addPlayed({ store, random }, song({ title: 'מעט שורות', lines: song().lines.map((l, i) => ({ ...l, matched: i < 5 })) }));
+    await addPlayed({ store, random }, song({ title: 'נוצר', sources: { lyrics: 'lrclib', chords: 'generated' } }));
+    expect([...store.entries.keys()]).toEqual([poolKey('ירח', 'שלמה ארצי')]);
+    expect(store.entries.get(poolKey('ירח', 'שלמה ארצי'))).toMatchObject({ origin: 'played', status: 'ok' });
+
+    await store.put(poolKey('Yellow', 'Coldplay'), entry({ title: 'Yellow', artist: 'Coldplay', lang: 'en', status: 'pending' }));
+    await addPlayed({ store, random }, song({ title: 'Yellow', artist: 'Coldplay', lang: 'en' }));
+    expect(store.entries.get(poolKey('Yellow', 'Coldplay'))).toMatchObject({ origin: 'seed', status: 'ok' });
+  });
+
+  it('takes a song out after 5 ratings averaging below 2 for lyrics or chords', async () => {
+    const store = new MemoryPoolStore();
+    await addPlayed({ store, random }, song());
+    const ref = { title: 'ירח', artist: 'שלמה ארצי' };
+    for (const chords of [1, 2, 1, 3]) await addRating({ store }, ref, { lyrics: 5, chords });
+    expect(store.entries.get(poolKey('ירח', 'שלמה ארצי'))!.status).toBe('ok');
+    await addRating({ store }, ref, { chords: 1 });
+    expect(store.entries.get(poolKey('ירח', 'שלמה ארצי'))).toMatchObject({ status: 'rejected', reason: 'low chords rating' });
+    // Songs not in the pool are ignored.
+    await addRating({ store }, { title: 'x', artist: 'y' }, { chords: 1 });
+    expect(store.entries.size).toBe(1);
+  });
+
+  it('samples 3 songs in the UI language and 2 in the other, only checked ones, skipping the previous draw', async () => {
+    const store = new MemoryPoolStore();
+    for (let i = 0; i < 6; i++) await store.put(`he${i}`, entry({ title: `he${i}`, rand: i / 10 }));
+    for (let i = 0; i < 6; i++) await store.put(`en${i}`, entry({ title: `en${i}`, lang: 'en', rand: i / 10 }));
+    await store.put('heP', entry({ title: 'pending', status: 'pending' }));
+    const first = await sampleSurprise({ store, random }, 'he');
+    expect(first).toHaveLength(5);
+    expect(first.filter((r) => r.lang === 'he')).toHaveLength(3);
+    expect(first.every((r) => r.source === 'surprise' && r.title !== 'pending')).toBe(true);
+    const second = await sampleSurprise({ store, random }, 'he', 5, first.map((r) => r.id));
+    expect(second.filter((r) => first.some((f) => f.id === r.id))).toEqual([]);
+  });
+
+  it('fills up from the other language when one is short', async () => {
+    const store = new MemoryPoolStore();
+    for (let i = 0; i < 6; i++) await store.put(`en${i}`, entry({ title: `en${i}`, lang: 'en', rand: i / 10 }));
+    expect(await sampleSurprise({ store, random }, 'en')).toHaveLength(5);
+    // No Hebrew songs yet: all 5 come from English.
+    expect(await sampleSurprise({ store, random }, 'he')).toHaveLength(5);
+  });
+
+  it('checks a waiting seed song: accepted, retried while sites are busy, or given up', async () => {
+    const store = new MemoryPoolStore();
+    await seedPool({ store, random }, [{ title: 'ירח', artist: 'שלמה ארצי', lang: 'he' }]);
+    const key = poolKey('ירח', 'שלמה ארצי');
+    const busy = async () => ({ song: null, chordAttempts: [{ sourceId: 'tab4u', outcome: 'transient' as const }] });
+    for (let i = 1; i <= 3; i++) {
+      expect(await checkNextSeed({ store, random }, busy)).toEqual({ key, status: 'pending' });
+      expect(store.entries.get(key)!.attempts).toBe(i);
+    }
+    expect(await checkNextSeed({ store, random }, busy)).toEqual({ key, status: 'rejected' });
+
+    await store.put(key, entry({ title: 'ירח', artist: 'שלמה ארצי', status: 'pending' }));
+    expect(await checkNextSeed({ store, random }, async () => ({ song: song(), chordAttempts: [] }))).toEqual({ key, status: 'ok' });
+    expect(await checkNextSeed({ store, random }, async () => ({ song: song(), chordAttempts: [] }))).toBeNull();
+  });
+
+  it('seeds without touching existing entries; the seed list is within the limit and has no duplicates', async () => {
+    const store = new MemoryPoolStore();
+    await store.put(poolKey('ירח', 'שלמה ארצי'), entry({ status: 'rejected' }));
+    const added = await seedPool({ store, random }, [
+      { title: 'ירח', artist: 'שלמה ארצי', lang: 'he', verified: true },
+      { title: 'Yellow', artist: 'Coldplay', lang: 'en' },
+    ]);
+    expect(added).toBe(1);
+    expect(store.entries.get(poolKey('ירח', 'שלמה ארצי'))!.status).toBe('rejected');
+    const seeds = seedSongs();
+    expect(seeds.length).toBeGreaterThan(500);
+    expect(seeds.length).toBeLessThanOrEqual(MAX_SEED_SONGS);
+    expect(new Set(seeds.map((s) => poolKey(s.title, s.artist))).size).toBe(seeds.length);
+    expect(seeds.filter((s) => s.verified)).toHaveLength(44);
+  });
+});

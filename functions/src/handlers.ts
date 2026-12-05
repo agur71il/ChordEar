@@ -7,8 +7,8 @@ import { songCacheKey } from './cache';
 import type { CandidatesFn, CandidatesRequest } from './candidatesService';
 import { hashIp, logOnlyFeedbackStore, MAX_FEEDBACK_BYTES, parseFeedback, type FeedbackRecord, type FeedbackStore } from './feedback';
 import { RateLimiter } from './rateLimit';
-import type { SearchFn, SearchRequest } from './searchService';
-import { CHORDS_SOURCE_IDS, getSong, type SongRequest, type SongServiceDeps } from './songService';
+import type { SearchFn, SearchRequest, SearchResult } from './searchService';
+import { CHORDS_SOURCE_IDS, getSong, type SongData, type SongRequest, type SongServiceDeps } from './songService';
 import type { VideoFn, VideoListFn } from './videoService';
 
 export interface HandlerRequest {
@@ -43,6 +43,13 @@ export interface HandlerDeps {
   candidates?: CandidatesFn;
   /** YouTube lookup; omitted = 501. */
   video?: VideoFn;
+  /** "Surprise me": random checked songs from the pool; omitted = 501. */
+  surprise?: (request: SurpriseRequest) => Promise<SearchResult[]>;
+  surpriseLimiter?: RateLimiter;
+  /** Called after a song is served (best effort): good songs join the surprise pool. */
+  onSongServed?: (song: SongData) => Promise<void>;
+  /** Called after a song rating is stored (best effort): badly rated songs leave the surprise pool. */
+  onSongRated?: (song: { title: string; artist: string }, ratings: { lyrics?: number; chords?: number }) => Promise<void>;
   /** Versions to choose from (`/video` with `list: true`); omitted = empty list. */
   videos?: VideoListFn;
   recognizeLimiter?: RateLimiter;
@@ -65,6 +72,7 @@ export interface Handlers {
   search: Handler;
   candidates: Handler;
   video: Handler;
+  surprise: Handler;
 }
 
 function header(req: HandlerRequest, name: string): string | undefined {
@@ -163,6 +171,21 @@ export function parseSearchRequest(body: unknown): SearchRequest | null {
   };
 }
 
+export interface SurpriseRequest {
+  lang: 'he' | 'en';
+  /** Result ids of the previous draw. */
+  exclude: string[];
+}
+
+/** `{ lang, exclude? }` (at most 20 short ids); null when invalid. */
+export function parseSurpriseRequest(body: unknown): SurpriseRequest | null {
+  const object = asObject(body);
+  if (!object || (object.lang !== 'he' && object.lang !== 'en')) return null;
+  const exclude = object.exclude ?? [];
+  if (!Array.isArray(exclude) || exclude.length > 20 || !exclude.every((id) => typeof id === 'string' && id.length <= 400)) return null;
+  return { lang: object.lang, exclude: exclude as string[] };
+}
+
 export function parseCandidatesRequest(body: unknown): CandidatesRequest | null {
   const object = asObject(body);
   return object && parseSongNames(object);
@@ -205,6 +228,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
   return {
     search: jsonHandler('search', deps.searchLimiter, parseSearchRequest, deps.search && (async (q) => ({ results: await deps.search!(q) }))),
     candidates: jsonHandler('candidates', deps.candidatesLimiter, parseCandidatesRequest, deps.candidates),
+    surprise: jsonHandler('surprise', deps.surpriseLimiter, parseSurpriseRequest, deps.surprise && (async (q) => ({ results: await deps.surprise!(q) }))),
     video: jsonHandler(
       'video',
       deps.videoLimiter,
@@ -265,6 +289,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       if (!query) return error(400, 'invalid-request');
       try {
         const song = await getSong(query, deps.song);
+        if (song && deps.onSongServed) await deps.onSongServed(song).catch((e: unknown) => log('surprise pool failed', String(e)));
         return song ? { status: 200, json: song } : error(404, 'not-found');
       } catch (cause) {
         log('song failed', String(cause));
@@ -300,6 +325,12 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       }
       try {
         const id = await (deps.feedbackStore ?? logOnlyFeedbackStore).add(record);
+        if (song && feedback.kind === 'song' && deps.onSongRated) {
+          const { lyrics, chords } = feedback.ratings;
+          await deps
+            .onSongRated(song, { ...(lyrics !== undefined ? { lyrics } : {}), ...(chords !== undefined ? { chords } : {}) })
+            .catch((e: unknown) => log('surprise pool failed', String(e)));
+        }
         const context = feedback.context as { origin?: unknown; recognition?: { provider?: unknown }; app?: { version?: unknown } };
         log('feedback', {
           id,
@@ -330,7 +361,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
  */
 export function createDefaultLimiters(): Pick<
   HandlerDeps,
-  'recognizeLimiter' | 'songLimiter' | 'feedbackLimiter' | 'searchLimiter' | 'candidatesLimiter' | 'videoLimiter'
+  'recognizeLimiter' | 'songLimiter' | 'feedbackLimiter' | 'searchLimiter' | 'candidatesLimiter' | 'videoLimiter' | 'surpriseLimiter'
 > {
   return {
     recognizeLimiter: new RateLimiter({ capacity: 40, windowMs: 60_000 }),
@@ -338,6 +369,7 @@ export function createDefaultLimiters(): Pick<
     feedbackLimiter: new RateLimiter({ capacity: 10, windowMs: 60_000 }),
     searchLimiter: new RateLimiter({ capacity: 30, windowMs: 60_000 }),
     candidatesLimiter: new RateLimiter({ capacity: 20, windowMs: 60_000 }),
+    surpriseLimiter: new RateLimiter({ capacity: 30, windowMs: 60_000 }),
     videoLimiter: new RateLimiter({ capacity: 20, windowMs: 60_000 }),
   };
 }
@@ -374,7 +406,7 @@ export function isAllowedOrigin(origin: string, projectId: string | undefined, e
   return origin === `https://${projectId}.web.app` || origin === `https://${projectId}.firebaseapp.com`;
 }
 
-const ROUTES: readonly (keyof Handlers)[] = ['recognize', 'song', 'feedback', 'search', 'candidates', 'video'];
+const ROUTES: readonly (keyof Handlers)[] = ['recognize', 'song', 'feedback', 'search', 'candidates', 'video', 'surprise'];
 
 /** `/api/song` via a Hosting rewrite, `/song` when the function URL is called directly. */
 export function routeName(path: string): keyof Handlers | null {

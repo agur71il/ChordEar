@@ -17,6 +17,8 @@ import { pickSurprise, SURPRISE_COUNT } from '../surprise'
 
 interface Props {
   search: (query: SearchQuery) => Promise<SearchResult[]>
+  /** "Surprise me" from the server's song pool; omitted or failing = the built-in list. */
+  fetchSurprise?: (query: { lang: 'he' | 'en'; exclude: string[] }) => Promise<SearchResult[]>
   initial?: Partial<SongFields>
   /** Search right away with `initial` (e.g. the home screen's search box). */
   autoRun?: boolean
@@ -48,6 +50,7 @@ type State =
 /** New-song search: song and/or artist (typed or spoken), "play it too" toggle, and the results. */
 export function SearchScreen({
   search,
+  fetchSurprise,
   initial,
   autoRun = false,
   onOpen,
@@ -124,12 +127,26 @@ export function SearchScreen({
   }
 
   /** "Surprise me": 5 random songs known to have synced lyrics and chords (none from the previous draw). */
-  const surprise = () => {
-    ++requestRef.current
+  const surprise = async () => {
+    const request = ++requestRef.current
     setMissing(false)
-    const previous = new Set(state.name === 'done' && state.surprise ? state.results.map((r) => r.id) : [])
-    const results = pickSurprise(i18n.language === 'en' ? 'en' : 'he', SURPRISE_COUNT, previous)
-    recordEvent('surprise', { count: results.length })
+    const lang = i18n.language === 'en' ? 'en' : 'he'
+    const previous = state.name === 'done' && state.surprise ? state.results.map((r) => r.id) : []
+    setState({ name: 'loading' })
+    let results: SearchResult[]
+    let from: 'server' | 'local' = 'server'
+    try {
+      results = fetchSurprise ? await fetchSurprise({ lang, exclude: previous }) : []
+    } catch {
+      results = []
+    }
+    // Offline, server busy or its pool still small: the built-in list.
+    if (results.length < SURPRISE_COUNT) {
+      from = 'local'
+      results = pickSurprise(lang, SURPRISE_COUNT, new Set(previous))
+    }
+    if (request !== requestRef.current) return
+    recordEvent('surprise', { count: results.length, from })
     setState({ name: 'done', results, fields: { title: '', artist: '' }, surprise: true })
   }
 
@@ -285,7 +302,7 @@ export function SearchScreen({
         )}
       </form>
 
-      <button type="button" className="surprise-button" onClick={surprise}>
+      <button type="button" className="surprise-button" onClick={() => void surprise()}>
         <span aria-hidden="true">🎲 </span>
         {t('surpriseMe')}
       </button>

@@ -835,6 +835,7 @@ export default function App({
           <SearchScreen
             key={`${view.initial?.title ?? ''}\u0000${view.initial?.artist ?? ''}`}
             search={(query) => (api.search ? api.search(query) : Promise.resolve([]))}
+            fetchSurprise={api.surprise ? (query) => api.surprise!(query) : undefined}
             initial={view.initial}
             autoRun={view.autoRun}
             opening={view.opening}

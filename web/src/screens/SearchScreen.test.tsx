@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { SearchResult } from '../api/types'
 import { PLAY_ALONG_KEY } from '../searchQuery'
@@ -91,19 +91,40 @@ describe('SearchScreen', () => {
   it('"Surprise me" lists 5 random songs without searching, and draws different ones next time', async () => {
     const { search, onOpen, user } = setup()
     await user.click(screen.getByRole('button', { name: 'תפתיע אותי' }))
-    expect(screen.getByRole('status')).toHaveTextContent('5 שירים אקראיים')
+    expect(await screen.findByText(/5 שירים אקראיים/)).toBeInTheDocument()
     const first = within(screen.getByRole('list')).getAllByRole('button')
     expect(first).toHaveLength(5)
     const titles = first.map((b) => b.textContent)
     expect(screen.queryByRole('button', { name: 'לא ברשימה? חפש מילים ואקורדים' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'תפתיע אותי' }))
+    await waitFor(() => expect(within(screen.getByRole('list')).getAllByRole('button').map((b) => b.textContent)).not.toEqual(titles))
     const second = within(screen.getByRole('list')).getAllByRole('button').map((b) => b.textContent)
     expect(second.filter((t) => titles.includes(t))).toEqual([])
     expect(search).not.toHaveBeenCalled()
 
     await user.click(within(screen.getByRole('list')).getAllByRole('button')[0]!)
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ source: 'surprise' }), false)
+  })
+
+  it('"Surprise me" takes the songs from the server pool, passing the previous draw to skip', async () => {
+    const pool = (n: number) =>
+      Array.from({ length: 5 }, (_, i) => ({ id: `surprise:k${n}${i}`, title: `Pool ${n}${i}`, artist: 'A', lang: 'en' as const, source: 'surprise' as const }))
+    const fetchSurprise = vi.fn().mockResolvedValueOnce(pool(1)).mockResolvedValueOnce(pool(2))
+    const { user } = setup({ fetchSurprise })
+    await user.click(screen.getByRole('button', { name: 'תפתיע אותי' }))
+    expect(await screen.findByText('Pool 10')).toBeInTheDocument()
+    expect(fetchSurprise).toHaveBeenLastCalledWith({ lang: 'he', exclude: [] })
+    await user.click(screen.getByRole('button', { name: 'תפתיע אותי' }))
+    expect(await screen.findByText('Pool 20')).toBeInTheDocument()
+    expect(fetchSurprise).toHaveBeenLastCalledWith({ lang: 'he', exclude: pool(1).map((r) => r.id) })
+  })
+
+  it('"Surprise me" falls back to the built-in list when the server fails', async () => {
+    const { user } = setup({ fetchSurprise: vi.fn(async () => Promise.reject(new Error('offline'))) })
+    await user.click(screen.getByRole('button', { name: 'תפתיע אותי' }))
+    expect(await screen.findByText(/5 שירים אקראיים/)).toBeInTheDocument()
+    expect(within(screen.getByRole('list')).getAllByRole('button')).toHaveLength(5)
   })
 
   it('searches song + singer and opens a result, playing it when the toggle is on', async () => {

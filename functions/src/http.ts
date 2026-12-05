@@ -1,5 +1,5 @@
 import { errorForStatus, SourceError } from '@chordear/core';
-import { hostLimiter } from './hostLimiter';
+import { outboundLimiter } from './hostLimiter';
 
 export type FetchFn = typeof fetch;
 
@@ -27,7 +27,7 @@ export async function getJson<T>(url: string, sourceId: string, options: HttpOpt
 export async function getText(url: string, sourceId: string, options: HttpOptions = {}): Promise<string | null> {
   const { fetchFn = fetch, timeoutMs = 8000, headers } = options;
   // Real network only: tests pass their own fetch.
-  if (!options.fetchFn) await hostLimiter.acquire(url);
+  if (!options.fetchFn) await outboundLimiter().acquire(url);
   return withTimeout(timeoutMs, sourceId, async (signal) => {
     let response: Response;
     try {

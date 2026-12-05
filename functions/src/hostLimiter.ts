@@ -78,3 +78,37 @@ export class HostLimiter {
 
 /** Shared by all real network requests of this server instance (tests that pass their own fetch skip it). */
 export const hostLimiter = new HostLimiter();
+
+export interface OutboundLimiter {
+  acquire(url: string, maxWaitMs?: number): Promise<void>;
+}
+
+/**
+ * At most `max` requests per host in any `windowMs` (strict sliding window, no waiting): used by background jobs,
+ * which must stay far below what a user-facing request may use.
+ */
+export class SlidingWindowLimiter implements OutboundLimiter {
+  private readonly sent = new Map<string, number[]>();
+  constructor(
+    private readonly max = 3,
+    private readonly windowMs = 60_000,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  async acquire(url: string): Promise<void> {
+    const host = new URL(url).hostname;
+    const t = this.now();
+    const recent = (this.sent.get(host) ?? []).filter((at) => t - at < this.windowMs);
+    if (recent.length >= this.max) throw new OutboundLimitError(host);
+    recent.push(t);
+    this.sent.set(host, recent);
+  }
+}
+
+let active: OutboundLimiter = hostLimiter;
+/** The limiter every outbound request goes through. */
+export const outboundLimiter = (): OutboundLimiter => active;
+/** Replaces it for this server instance (the background song check uses a stricter one). */
+export function setOutboundLimiter(limiter: OutboundLimiter): void {
+  active = limiter;
+}

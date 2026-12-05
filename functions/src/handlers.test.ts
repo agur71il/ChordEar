@@ -288,6 +288,13 @@ describe('POST /api/feedback', () => {
     expect(log).toHaveBeenCalledWith('feedback', expect.objectContaining({ id: 'id1', ratings: valid.ratings, sources: valid.song.sources, origin: 'mic', provider: 'shazam' }));
   });
 
+  it('passes song ratings (lyrics / chords) on to the surprise pool', async () => {
+    const onSongRated = vi.fn(async () => {});
+    const { handlers } = setupFeedback({ onSongRated });
+    expect((await handlers.feedback(songReq(valid))).status).toBe(201);
+    expect(onSongRated).toHaveBeenCalledWith(valid.song, { lyrics: 3, chords: 1 });
+  });
+
   it('adds what the server cache holds for the song', async () => {
     const cache = new MemoryCache();
     await cache.set(songCacheKey({ title: 'Yellow', artist: 'Coldplay' }), { title: 'Yellow', artist: 'Coldplay', lang: 'en', synced: false, lines: [], sources: { chords: 'nagnu' } });
@@ -425,5 +432,27 @@ describe('wavStats', () => {
 
   it('returns {} for other formats', () => {
     expect(wavStats(new Uint8Array([1, 2, 3]))).toEqual({});
+  });
+});
+describe('POST /api/surprise', () => {
+  it('returns random pool songs for the UI language, validating the request', async () => {
+    const results = [{ id: 'surprise:a|b', title: 'b', artist: 'a', lang: 'he' as const, source: 'surprise' as const }];
+    const surprise = vi.fn(async () => results);
+    const { handlers } = setup({ surprise });
+    expect(await handlers.surprise(songReq({ lang: 'he', exclude: ['surprise:x|y'] }))).toEqual({ status: 200, json: { results } });
+    expect(surprise).toHaveBeenCalledWith({ lang: 'he', exclude: ['surprise:x|y'] });
+    expect(await handlers.surprise(songReq({ lang: 'he' }))).toEqual({ status: 200, json: { results } });
+    for (const bad of [{}, { lang: 'fr' }, { lang: 'en', exclude: 'x' }, { lang: 'en', exclude: Array(21).fill('x') }]) {
+      expect((await handlers.surprise(songReq(bad))).status).toBe(400);
+    }
+    expect((await setup().handlers.surprise(songReq({ lang: 'en' }))).status).toBe(501);
+  });
+
+  it('offers every served song to the pool, and a pool failure does not break the song', async () => {
+    const onSongServed = vi.fn(async () => Promise.reject(new Error('firestore down')));
+    const { handlers } = setup({ onSongServed });
+    const res = await handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay' }));
+    expect(res.status).toBe(200);
+    expect(onSongServed).toHaveBeenCalledWith(expect.objectContaining({ title: 'Yellow' }));
   });
 });

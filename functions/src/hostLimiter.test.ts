@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HostLimiter, OutboundLimitError } from './hostLimiter';
+import { HostLimiter, OutboundLimitError, SlidingWindowLimiter } from './hostLimiter';
 
 describe('HostLimiter', () => {
   function setup() {
@@ -32,5 +32,23 @@ describe('HostLimiter', () => {
     await limiter.acquire(url);
     await limiter.acquire(url);
     await expect(limiter.acquire(url)).rejects.toMatchObject({ kind: 'transient' });
+  });
+});
+
+describe('SlidingWindowLimiter (background checks)', () => {
+  it('allows at most 3 requests per host in any 60 s', async () => {
+    let now = 0;
+    const limiter = new SlidingWindowLimiter(3, 60_000, () => now);
+    const url = 'https://www.tab4u.com/x';
+    for (const t of [0, 10_000, 20_000]) {
+      now = t;
+      await limiter.acquire(url);
+    }
+    now = 59_999;
+    await expect(limiter.acquire(url)).rejects.toBeInstanceOf(OutboundLimitError);
+    await limiter.acquire('https://lrclib.net/api/get/1');
+    now = 60_000;
+    await limiter.acquire(url);
+    await expect(limiter.acquire(url)).rejects.toBeInstanceOf(OutboundLimitError);
   });
 });

@@ -113,6 +113,8 @@ export interface Api {
   video?(query: CandidatesQuery): Promise<Video | null>
   /** Versions of the song to choose from for background playback (best first). */
   videos?(query: CandidatesQuery): Promise<Video[]>
+  /** "Surprise me": random songs from the server's checked pool (`exclude`: ids of the previous draw). */
+  surprise?(query: { lang: 'he' | 'en'; exclude: string[] }): Promise<SearchResult[]>
 }
 
 export interface Recording {

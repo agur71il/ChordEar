@@ -117,5 +117,12 @@ export function createHttpApi(baseUrl = '', fetchFn: FetchFn = fetch, timeoutMs 
       const data = await readJson<{ videos?: Video[] }>(res)
       return Array.isArray(data.videos) ? data.videos : []
     },
+
+    async surprise(query: { lang: 'he' | 'en'; exclude: string[] }): Promise<SearchResult[]> {
+      const res = await postJson('/api/surprise', query)
+      check(res)
+      const data = await readJson<{ results?: SearchResult[] }>(res)
+      return Array.isArray(data.results) ? data.results : []
+    },
   }
 }

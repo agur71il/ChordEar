@@ -23,7 +23,7 @@ export interface SearchResult {
   durationMs?: number;
   artworkUrl?: string;
   lang: Lang;
-  source: 'itunes' | 'lrclib' | ChordsSourceId;
+  source: 'itunes' | 'lrclib' | 'surprise' | ChordsSourceId;
   /** What the lyrics / chord sites have for this song. */
   available?: Availability;
 }
