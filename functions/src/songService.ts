@@ -8,6 +8,7 @@ import {
   lineText,
   parseChordPro,
   SourceRouter,
+  type Attempt,
   type Lang,
   type SongAlias,
   type SongQuery as SourceQuery,
@@ -70,6 +71,8 @@ export interface SongServiceDeps {
   cache?: SongCache;
   /** Called when the cache fails; the request continues without it. */
   onCacheError?: (error: unknown) => void;
+  /** Called when a song is served without lyrics or chords, with what each source answered (for diagnosis). */
+  onIncomplete?: (info: { title: string; artist: string; lyrics: Attempt[]; chords: Attempt[] }) => void;
   /**
    * Other names for a Hebrew song (e.g. its Latin store names), tried on LRCLIB when no synced lyrics
    * were found under the requested names. Best effort; omitted = no lookup.
@@ -163,8 +166,8 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
     query.chordsId ? pickedChords(query.chordsId, deps) : null,
   ]);
   const [lyricsHit, chordsHit] = await Promise.all([
-    pinnedLyrics ? { result: pinnedLyrics } : deps.lyrics.first(sourceQuery),
-    pinnedChords ? { result: pinnedChords } : deps.chords.first(chordsQuery, query.chordsSource),
+    pinnedLyrics ? { result: pinnedLyrics, attempts: [] } : deps.lyrics.first(sourceQuery),
+    pinnedChords ? { result: pinnedChords, attempts: [] } : deps.chords.first(chordsQuery, query.chordsSource),
   ]);
 
   const resolved = chordsHit.result?.value;
@@ -207,6 +210,9 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
 
   const lyrics = lyricsResult && lyricsResult.value.lines.length > 0 ? lyricsResult : null;
   const chords = chordsHit.result;
+  if (!lyrics || !chords) {
+    deps.onIncomplete?.({ title: query.title, artist: query.artist, lyrics: lyricsHit.attempts, chords: chordsHit.attempts });
+  }
   if (!lyrics && !chords) return null;
 
   const durationMs = query.durationMs ?? lyrics?.value.durationMs;

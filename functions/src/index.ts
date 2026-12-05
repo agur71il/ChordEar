@@ -30,7 +30,11 @@ function getHandlers(): Handlers {
     const songDeps = createDefaultSongDeps(cache);
     handlers = createHandlers({
       recognizer: createDefaultRecognitionChain(),
-      song: { ...songDeps, onCacheError: (e) => logger.warn('song cache failed', String(e)) },
+      song: {
+        ...songDeps,
+        onCacheError: (e) => logger.warn('song cache failed', String(e)),
+        onIncomplete: (info) => logger.warn('song incomplete', info),
+      },
       search: createSearchService(),
       candidates: createCandidatesService({ chordSources: songDeps.chordSources ?? [], findAliases: createItunesAliasFinder() }),
       video: createVideoService({

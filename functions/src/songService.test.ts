@@ -71,11 +71,21 @@ describe('getSong', () => {
   });
 
   it('returns plain lyric segments when no chords are found', async () => {
-    const song = await getSong({ ...query, durationMs: 200_000 }, deps(LYRICS, null).deps);
+    const onIncomplete = vi.fn();
+    const song = await getSong({ ...query, durationMs: 200_000 }, deps(LYRICS, null, { onIncomplete }).deps);
     expect(song!.sources).toEqual({ lyrics: 'lrclib' });
     expect(song!.durationMs).toBe(200_000);
     expect(song!.lines.map((l) => l.segments)).toEqual([[{ text: 'Look at the stars' }], [{ text: 'Something unrelated' }]]);
     expect(song!.lines.every((l) => !l.matched)).toBe(true);
+    expect(onIncomplete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Yellow',
+        chords: [
+          { sourceId: 'tab4u', outcome: 'not-found' },
+          { sourceId: 'ultimate-guitar', outcome: 'not-found' },
+        ],
+      }),
+    );
   });
 
   it('spreads chord sheet lines over the duration when there are no lyrics', async () => {
