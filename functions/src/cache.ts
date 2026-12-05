@@ -26,8 +26,14 @@ const MAX_KEY_LENGTH = 300;
  * `artist|title` (normalized: case, niqqud, punctuation, whitespace), plus `|chordsSource` when forced,
  * `|c=<hash>` for a picked chord sheet and `|l=<id>` for a picked LRCLIB track.
  */
+/**
+ * Bump when the shape or meaning of cached SongData changes, so stale entries are ignored instead of served for up
+ * to CACHE_TTL_MS. v2: capo/key from chord sheets.
+ */
+export const CACHE_VERSION = 'v2';
+
 export function songCacheKey({ title, artist, chordsSource, chordsId, lyricsId }: CacheKeyQuery): string {
-  const parts = [normalizeText(artist), normalizeText(title)];
+  const parts = [CACHE_VERSION, normalizeText(artist), normalizeText(title)];
   if (chordsSource) parts.push(normalizeText(chordsSource).replace(/\s/g, '-'));
   const base = parts.join('|').slice(0, MAX_KEY_LENGTH);
   const picks = [

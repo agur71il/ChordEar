@@ -1,0 +1,239 @@
+# ChordEar 🎸
+
+Listen to a song, identify it, and show synced lyrics with guitar chords — in English and Hebrew.
+
+**Live: https://chordear.web.app** — Firebase Hosting + Cloud Functions (Blaze plan, inside the free quota).
+Personal, non-profit project. Free services only.
+
+## Docs
+- [Design](docs/DESIGN.md) – architecture, sources, sync, data model, GUI
+- [Work plan](docs/WORK_PLAN.md) – status, phases, experiments, test plan (Hebrew)
+- [Decisions](experiments/DECISIONS.md) – which source won for each interface, with coverage numbers
+
+## Features
+
+### Recording & recognition
+- The browser records raw PCM through an **AudioWorklet** (ScriptProcessor fallback) and uploads a
+  **16 kHz mono 16-bit WAV** (~320 KB per 10 s) on every browser — no ffmpeg needed server-side.
+- **Progressive recognition:** snapshots at **4 s and 7 s** and the full **10 s** clip are sent one at a time;
+  the first match stops the recording and opens the song. If the first 10 s window doesn't match, the app
+  listens a **second window** before giving up.
+- One **shared AudioContext** for the page, created and resumed inside the first tap (iOS Safari requirement)
+  and resumed again when iOS suspends it.
+- **Silent-mic detection:** if every clip is near silence (RMS < 0.002) the app says "the mic heard almost
+  nothing" instead of "not found".
+- **`?debug`** (remembered per device, `?debug=0` turns it off) shows the last 5 recordings with playback,
+  level (RMS/peak) and the server's answer.
+
+### Song screen
+- Round **🎤-styled back/home button**; the 🎸 logo and the browser / Android **Back** also return home.
+- **❤️ Favorites** (also addable from the recent list with ♡) and **recent songs** (last 10) on the home screen.
+- **Long-press a line** (600 ms, vibration + toast) re-syncs the clock to that line; a tap never seeks.
+  The **Re-sync** button records 5 s and re-anchors from the mic.
+- **Follow-scroll:** the current line is kept in view until you scroll; **⤓ Back to current line** resumes it.
+- **Key & capo popover** (non-modal): transpose, capo, text size (14–40 px), 🎤 *Detect key*.
+- Tap a chord → **fingering diagram**. **⋮ menu**: switch chord source, rate, "find other lyrics/chords".
+- **Rating dialog** and **key detection** — see below.
+- **Helper search sheet** (⋮ → find another, or automatically when lyrics/chords are missing): editable
+  title/artist, chord-sheet candidates from all sites (with rating/votes) and LRCLIB lyrics versions (✓ synced).
+  Picking one reloads the song with that exact `chordsId` / `lyricsId` and keeps the current sync.
+
+### New-song search
+- Song + artist fields, or **🎙️ say it** (Web Speech API, when the browser has it).
+- Results from the iTunes Search API + LRCLIB, with artwork.
+- Optional **"play the song"** switch (remembered): a YouTube mini-player plays the official audio/video and
+  **the player drives the sync** (the clock follows `getCurrentTime()`, re-anchors on > 150 ms drift, mirrors
+  pause/buffering). iOS only starts playback from a tap on the video itself, so the app shows
+  "Tap ▶ on the video". The player keeps YouTube's **200×200 px minimum** (356×200), except on short
+  landscape screens (≤ 500 px high) and when collapsed.
+
+### PWA, updates & storage
+- Installable PWA (Chrome install button; iOS "Share → Add to Home Screen" hint), Wake Lock while a song plays.
+- **Updates in prompt mode:** a "New version available – Update" banner, plus **Check for updates** and the
+  version (`__APP_VERSION__` from `web/package.json`, build time, git sha) in *About & your data*.
+- **Storage:** favorites, recent songs and settings live in `localStorage` on the device only (no account).
+  The app asks for `navigator.storage.persist()` when installed or when the first favorite is added, and
+  shows the storage status. **Export / import** the songs as a JSON file. Note: on **iPhone, the installed
+  app has its own storage, separate from Safari**; on Android, the installed app shares storage with Chrome.
+
+## Key matching
+
+Chord sheets are often in another key than the recording (written for a capo, or transposed by the
+uploader). Two fixes:
+
+- **Capo from the sheet**: Ultimate Guitar / E-Chords metadata and Tab4U / Nagnu text lines ("Capo
+  on the second fret", "קאפו 2") become `SongData.capo` (+ `key`). The song screen then starts at
+  capo N with the shapes as written, and the key shows how it sounds.
+- **From the audio** (`packages/core/src/keymatch.ts`, `web/src/audio/chroma.ts`): after a
+  mic-identified song is shown, the matched clip is turned into 100 ms chroma frames (Hann 4096,
+  radix-2 FFT, 55 Hz–2 kHz → 12 pitch classes) and correlated with the chord expected at each moment
+  for every shift −6..+5 (timing-free histogram fallback for unsynced songs). Confidence ≥ 0.25
+  applies the shift with an Undo notice, ≥ 0.15 suggests it (histogram: 0.35 / 0.2); manual key
+  changes are never overridden. Mic re-syncs refine it, and **Key & capo → 🎤 Detect key** records
+  8 s on demand. It runs when the browser is idle after the song is displayed (0 ms added to opening;
+  ~29 ms per 10 s clip in Node).
+
+## Feedback & analysis
+
+On the song screen, **☆ (header)** or **⋮ → Rate / דרג** opens a bottom sheet with optional 1–5
+star ratings for *song detection, lyrics, sync, key, chords* plus an optional comment (≤ 1000
+chars). Unrated categories are simply omitted. After sending, the song is remembered as rated on
+the device (★; rating again is allowed). If the request fails (offline, 5xx, 429) the rating is
+queued in `localStorage` (`chordear.feedbackQueue`) and re-sent on the next app start or when the
+browser comes back online (`web/src/feedback/queue.ts`).
+
+Every rating carries diagnostics, built in `web/src/feedback/context.ts`:
+
+| Group | Fields |
+|---|---|
+| `song` | title, artist, lang, durationMs, synced, `sources.lyrics` / `sources.chords`, lineCount, chordLineCount |
+| `context.origin` | `mic` \| `search` \| `recent` \| `favorite` |
+| `context.recognition` (mic only) | provider (`shazam`/`audd`), offsetMs, matched clip (`4s`/`7s`/`10s` snapshot), attempt, timeToMatchMs, recognizeCalls, clip `{seconds, rms, peak}` |
+| `context.playback` | positionMs and current lineIndex at rating time, paused, long-press re-syncs + their drift (ms), mic re-syncs + drift, mic re-sync misses |
+| `context.settings` | transpose, capo, fontSize, current chordsSource, chordSourcesTried (⋮ menu switches), sheetCapo / sheetKey (as the chord sheet states them) |
+| `context.keyMatch` (when run) | detected shift (−6..+5), confidence, method (`timed`/`histogram`/`none`), frames, processing ms, runs, source (`auto`/`resync`/`manual`), outcome (`applied`/`suggest`/`undone`/`accepted`/`same`/`unsure`) |
+| `context.app` | version, buildTime, gitSha, uiLang, standalone (installed PWA), platform, userAgent, screen, viewport, online |
+| `deviceId`, `clientTs` | anonymous random id per device (no personal data); client time of the rating |
+
+The backend validates strictly (integer ratings 1–5, at least one rating or a comment, capped
+lengths, a bounded `context` object), stores the rating in the Firestore collection **`feedback`**
+with a server `createdAt`, a salted SHA-256 `ipHash` (salt: env `FEEDBACK_IP_SALT`, default the
+project id; the raw IP is never stored) and — when the song is in the server cache — the cached
+`server.sources`, and logs one structured `feedback` line (ratings, song, sources, origin,
+provider, version) to Cloud Logging. The Vercel backend has no database: it only logs.
+
+- Firestore console: https://console.firebase.google.com/project/chordear/firestore/databases/-default-/data/~2Ffeedback
+- Logs: Google Cloud console → Logging, query `jsonPayload.message="feedback"`.
+- Report (uses your Firebase CLI login, `npx firebase-tools login`):
+
+  ```powershell
+  npm run feedback:report                        # averages, breakdowns, worst songs, feedback.csv
+  npm run feedback:report -- --days 7            # last week only
+  npm run feedback:report -- --json raw.json     # also save the raw documents
+  npm run feedback:report -- --input raw.json    # re-analyze a saved export offline
+  ```
+
+  It prints the count, average per category, breakdowns by chords source, lyrics source, song
+  language, synced, origin, recognition provider, platform and app version, the worst-rated songs
+  with their comments, and writes `feedback.csv` (git-ignored; one row per rating, all fields).
+  Set `FIRESTORE_ACCESS_TOKEN` to use another token (e.g. `gcloud auth print-access-token`).
+
+## API
+
+All endpoints are `POST` (other methods → 405), rate-limited per IP (429 with `Retry-After`), and return
+`{ error: code }` on failure (500 `internal` for unexpected errors). Text fields are ≤ 200 chars.
+
+| Endpoint | Request → response | Limit / errors |
+|---|---|---|
+| `/api/recognize` | raw audio body (`audio/*`, `video/webm\|mp4` or `application/octet-stream`, ≤ 2 MB) → `{ match: { title, artist, durationMs?, offsetMs, provider? } \| null }` | 40/min · 400 empty body, 413 too large, 415 wrong type or `unsupported-audio`, 502 all recognizers failed |
+| `/api/song` | `{ title, artist, durationMs?, chordsSource?, chordsId?, lyricsId? }` → `SongData` (with `capo?`, `key?`) | 60/min · 400 invalid, 404 `not-found` |
+| `/api/search` | `{ query?, title?, artist?, lang?: 'he'\|'en' }` (query or title required) → `{ results: SearchResult[] }` (≤ 10) | 30/min · 400, 502 every provider failed |
+| `/api/candidates` | `{ title, artist, durationMs? }` → `{ lyrics: LyricsCandidate[] (≤ 8), chords: ChordsCandidate[] (≤ 12) }` | 20/min · 400 |
+| `/api/video` | `{ title, artist, durationMs? }` → `{ video: { provider: 'youtube', id, title, channel?, durationMs? } \| null }` | 20/min · 400, 502 YouTube blocked the request |
+| `/api/feedback` | rating JSON (see above) → 201 `{ id }` | 10/min · 400 invalid, 413 body over 16 KB |
+
+Notes:
+- **Recognition**: Shazam (`shazamio-core` WASM fingerprint) reads the WAV directly; MP3/MP4-AAC are decoded by
+  the same WASM module. WebM/Opus needs `ffmpeg` on `PATH` or `FFMPEG_PATH` (not on the deployed function), else
+  415 `unsupported-audio`. AudD is a fallback only when `AUDD_API_TOKEN` is set.
+- **Song**: `chordsSource` is one of `tab4u`, `nagnu`, `ultimate-guitar`, `e-chords`. Manual free text can be sent
+  as `title` with `artist: ''`. `chordsId` / `lyricsId` (from `/api/candidates`) pin that exact chord sheet /
+  LRCLIB track; a failing pick falls back to the automatic lookup. A `chordsId` whose URL is not an https URL on
+  its chord site's hosts is rejected with 400 (SSRF protection, `functions/src/adapters/chords/chordsId.ts`).
+  `sources` also carries `chordsUrl` and `lyricsId` when known. Types: [`web/src/api/types.ts`](web/src/api/types.ts).
+- **Search**: iTunes Search API (Israeli store, plus the US store for Latin text) merged with LRCLIB, ranked by
+  similarity; identical queries cached in memory for 10 minutes.
+- **Candidates**: LRCLIB tracks (also searched under the song's iTunes aliases) and chord sheets from all chord
+  sites in parallel; slow or failing sites are skipped.
+- **Video**: scrapes the YouTube results page, or uses the YouTube Data API v3 when `YOUTUBE_API_KEY` is set
+  (falling back to the scrape). Prefers matching duration and "- Topic"/VEVO/artist channels, skips
+  live/cover/karaoke/lyrics versions. Hits cached 30 days (Firestore `videos`), misses 6 hours in memory.
+- Songs are cached 30 days in Firestore `songs`. Firestore rules deny all client access; only the function
+  (Admin SDK) reads/writes `songs`, `videos` and `feedback`.
+
+## Deploy
+
+Every push to `main` runs `npm run check` and, if it passes, publishes automatically
+([.github/workflows/deploy.yml](.github/workflows/deploy.yml)). The workflow picks the backend mode:
+
+| Mode | How to turn on | Status |
+|---|---|---|
+| **Firebase backend** | Blaze plan + Firestore, repo variable `BACKEND_ENABLED=true` | **In use** (live site) |
+| **Vercel backend** (optional) | Repo secret `VERCEL_TOKEN` (and `BACKEND_ENABLED` not `true`) | Free Hobby plan, no credit card |
+| **Demo** | Neither of the above | Website only, built with `VITE_DEMO=1` |
+
+GitHub deploys to Firebase with the `github-deployer` service account, whose key is the repo secret
+`FIREBASE_SERVICE_ACCOUNT_CHORDEAR`. Optional repo secrets `YOUTUBE_API_KEY` and `AUDD_API_TOKEN` are written to
+`functions/.env.chordear` (git-ignored) at deploy time and reach the function as environment variables.
+
+### Firebase backend (Blaze plan)
+
+Firebase Hosting serves the Vite build from `web/dist` (SPA routing). `/api/**` is rewritten to the `api`
+Cloud Function (Functions v2, Node 22, `europe-west1`, 512 MiB, 60 s timeout, `maxInstances: 3`), which uses
+Firestore collections `songs` (30-day cache), `videos` (30-day cache) and `feedback`.
+
+1. Log in: `npx firebase-tools login`
+2. Project: `.firebaserc` points at `chordear`. To use another project, edit `projects.default` in
+   `.firebaserc` or run `npx firebase-tools use --add <project-id>`.
+3. Cloud Functions need the **Blaze** plan. Usage stays inside the free tier, but set a budget alert first:
+   Google Cloud console → Billing → Budgets & alerts → budget of **$1** with email alerts.
+4. Create the Firestore database once (Firebase console → Firestore → Create, production mode).
+5. Build and deploy from the repository root:
+
+   ```powershell
+   npm run build
+   npx firebase-tools deploy                     # hosting + functions + firestore rules
+   npx firebase-tools deploy --only hosting      # web app only
+   npx firebase-tools deploy --only functions    # API only
+   ```
+
+   Predeploy hooks rebuild `web` and `functions`. The functions build type-checks and bundles
+   `functions/src` together with `@chordear/core` into `functions/lib/index.js` with esbuild.
+
+Optional function environment variables (`functions/.env` or `functions/.env.<project-id>`, both git-ignored):
+`AUDD_API_TOKEN`, `YOUTUBE_API_KEY`, `FEEDBACK_IP_SALT`.
+
+### Vercel backend (optional, no Blaze plan)
+
+1. Create a free account at https://vercel.com/signup and a token at https://vercel.com/account/tokens.
+2. GitHub → repo **Settings → Secrets and variables → Actions**: add secret `VERCEL_TOKEN`, and make sure the
+   variable `BACKEND_ENABLED` is not `true`.
+3. Re-run the **Deploy** workflow or push to `main`.
+
+The workflow bundles `functions/src/vercel.ts` (`npm run build:vercel -w @chordear/functions`, Vercel Build
+Output API), deploys it to the Vercel project `chordear-api` (override with repo variable `VERCEL_PROJECT`), then
+builds the web app with `VITE_API_BASE=https://<project>.vercel.app` and deploys it to Firebase Hosting. CORS
+allows `chordear.web.app` / `chordear.firebaseapp.com` (more via Vercel env `ALLOWED_ORIGINS`). Songs and videos
+are cached in memory per warm instance; feedback is only logged.
+
+Manual deploy: `cd functions && npm run build:vercel && npx vercel deploy --prebuilt --prod`.
+
+## Development & testing
+
+```powershell
+npm ci
+npm run dev -w @chordear/web      # http://localhost:5173 – add ?demo for the built-in demo song (no backend)
+npm run check                     # typecheck + lint + unit tests + build, in parallel (tools/check-parallel.mjs)
+npm run check:serial              # the same, one after another
+npm test                          # unit tests only (Vitest projects core, web, functions)
+npm run test:smoke                # live tests against the real sources (network; not in CI)
+npm run test:e2e                  # Playwright, 4 device projects
+```
+
+- **Unit tests:** 653 tests in 56 files (`core`, `web` with jsdom, `functions` with recorded HTML/JSON fixtures).
+- **Smoke tests** (`*.smoke.test.ts`): recognition, LRCLIB, Tab4U, Nagnu, Ultimate Guitar, E-Chords, search,
+  candidates and YouTube against the live services.
+- **E2E** (`web/e2e`): projects `desktop-chrome`, `android-chrome` (Pixel 7), `iphone-safari` (iPhone 14),
+  `iphone-se` (WebKit); the mic is faked per page. Workers: `50%` of the CPUs locally, 3 on CI; override with
+  `PW_WORKERS=<n>`. `PW_WEBKIT=0` skips WebKit. Run one device with
+  `npm run test:e2e -- --project=iphone-safari`.
+- **CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml)): `npm run check` plus one E2E job per device
+  project, in parallel.
+
+### Debugging on real phones
+- **Android:** connect via USB, open `chrome://inspect` in desktop Chrome and inspect the page / installed app.
+- **iPhone:** open the site with **`?debug`** to see the last recordings, their level and the server's answer
+  on the phone itself. With a Mac: Settings → Safari → Advanced → Web Inspector, then Safari → Develop menu.
+  Without a Mac: [inspect.dev](https://inspect.dev) (Windows/Linux).
+- **Backend logs:** `npx firebase-tools functions:log` (or Google Cloud console → Logging). Each recognition
+  logs its attempts and the clip's level.

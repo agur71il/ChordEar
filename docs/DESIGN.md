@@ -43,14 +43,18 @@ Live: **https://chordear.web.app** · Repo: https://github.com/agur71il/ChordEar
 │ per-IP rate limits · SSRF-checked source URLs                                     │
 └──────────────────────────────────┬────────────────────────────────────────────────┘
                                    ▼
-             Firestore: `songs` (30-day cache) · `feedback` (ratings). Clients: no access.
+   Firestore: `songs` (30-day cache) · `videos` (30-day cache) · `feedback` (ratings). Clients: no access.
+
+Optional (no Blaze): the same handlers bundled for Vercel (`functions/src/vercel.ts`), in-memory cache,
+feedback only logged; the web app then calls it via `VITE_API_BASE` (CORS allow-list).
 ```
 `packages/core` holds the pure logic shared by both sides: LRC/ChordPro parsing, transpose/capo, text direction,
 `SyncClock`, chord↔lyric alignment, source router, key matching.
 
-Deploy: every push to `main` → GitHub Actions (`ci.yml` tests incl. iPhone/Android E2E; `deploy.yml` deploys).
-Firebase Blaze plan with a $1 budget alert; build images auto-deleted after 1 day. A Vercel backend mode exists
-as a no-credit-card alternative (see README).
+Deploy: every push to `main` → GitHub Actions (`ci.yml`: `npm run check` + one E2E job per device;
+`deploy.yml`: check, then deploy with the `github-deployer` service account). Mode: `BACKEND_ENABLED=true` →
+Firebase (in use); else `VERCEL_TOKEN` → Vercel backend; else demo-only site. Optional secrets
+`YOUTUBE_API_KEY` / `AUDD_API_TOKEN` → `functions/.env.chordear` at deploy. Blaze plan with a $1 budget alert.
 
 ## Sources (decided by `experiments/DECISIONS.md`)
 
@@ -67,10 +71,12 @@ Chord-site matches must agree on title **and** artist (same script). Sources wit
 volume and cached; acceptable only for personal, non-public use.
 
 ## Sync
-- Mic: `position = matchOffset + (now − recordingStart)`; the match can come from the 4 s, 7 s or 10 s snapshot.
-- Re-sync button (mic) and **long-press a line** (~600 ms) re-anchor the clock.
-- Player mode: the clock follows the YouTube player's `getCurrentTime()` (re-anchor on drift > 150 ms;
-  pause/buffering mirrored; seeks go to the player).
+- Mic: `position = matchOffset + (now − recordingStart)`; the match can come from the 4 s, 7 s or 10 s snapshot
+  (the offset is for the start of that clip, so the earlier snapshot needs no correction).
+- Re-sync button (records 5 s, re-anchors if the same song matches) and **long-press a line** (600 ms) re-anchor
+  the clock; the drift of each is recorded for feedback.
+- Player mode (`PlayerClockBridge`): the clock follows the YouTube player's `getCurrentTime()` (re-anchor when
+  the drift exceeds 150 ms twice in a row; pause/buffering mirrored; seeks go to the player).
 - No synced lyrics → lines spread evenly over the song (auto-scroll).
 - Follow mode: auto-scroll to the current line until the user scrolls; "Back to current line" restores it.
 
@@ -90,8 +96,15 @@ SongData   { title, artist, lang, synced, durationMs?, capo?, key?,
 Recognition{ title, artist, durationMs?, offsetMs, provider? }
 Feedback   { ratings { detection, lyrics, sync, key, chords: 1–5 }, comment?, song, context, deviceId, createdAt, ipHash }
 ```
-On the device (localStorage, per origin): `chordear.favorites`, recent songs, play-in-background choice,
-anonymous device id, debug flag, queued ratings. Export/import as JSON from the home screen.
+Server (Firestore, Admin SDK only): `songs/{key}` = SongData + `updatedAt`, `videos/{key}` = video info,
+`feedback/{id}` = Feedback + `server` (cached sources, if any).
+
+On the device (localStorage, per origin, no account): `chordear.favorites` (`{ title, artist, durationMs?, lang?,
+addedAt }`), `chordear.recentSongs` (last 10, `{ title, artist, durationMs? }`), `chordear.playAlong`,
+`chordear.deviceId`, `chordear.debug`, `chordear.feedbackQueue`, `chordear.ratedSongs`,
+`chordear.iosInstallHintDismissed`. `navigator.storage.persist()` is requested when installed or on the first
+favorite. Export/import favorites + recent as JSON (About & your data). The iPhone home-screen app has storage
+separate from Safari; Android's installed app shares Chrome's.
 
 ## Hebrew / RTL
 - `dir="rtl"` when text matches `/[\u0590-\u05FF]/`.
@@ -125,10 +138,14 @@ almost nothing" when the clip is silent. Updates: banner "New version available 
    - **Scrolling** pauses auto-follow; "⤓ Back to current line" resumes it.
    - Tap a chord → fingering diagram.
 5. **⋮ Menu** – switch chord source, rate, "wrong lyrics/chords? find another" (helper search).
-6. **Helper search sheet** – editable title/artist, chord-sheet list (source, rating) and lyrics versions
-   (✓ synced); Apply keeps the current sync.
+6. **Helper search sheet** – opens from ⋮ or automatically when a song has only lyrics / only chords / nothing;
+   editable title/artist, chord-sheet list (source, rating) and lyrics versions (✓ synced); picking one reloads
+   with that exact `chordsId` / `lyricsId` and keeps the current sync.
 7. **Rating sheet** – 1–5 stars for detection, lyrics, sync, key, chords + comment; sent with diagnostic
    metadata (sources, recognition timing/level, playback, settings, app version, platform); queued offline.
+8. **Mini-player** (search with "play the song") – YouTube IFrame player above the footer, collapsible; at least
+   200×200 px as YouTube requires, compact on landscape phones (≤ 500 px high); on iOS the first play needs a tap
+   on the video ("Tap ▶ on the video").
 
 Navigation: the 🎸 logo and the song screen's round 🎤 button return home from any screen; browser / Android
 Back returns home (one history entry; `?demo` / `?debug` survive). `?debug` shows the last recordings with their

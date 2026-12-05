@@ -52,15 +52,7 @@ jobs:
 
       - name: Deploy hosting + Firebase backend
         if: env.BACKEND_ENABLED == 'true'
-        env:
-          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-        run: |
-          set -euo pipefail
-          # Optional server-side keys go into the function's env file (git-ignored, deployed with the function).
-          if [ -n "${YOUTUBE_API_KEY:-}" ]; then
-            printf 'YOUTUBE_API_KEY=%s\n' "$YOUTUBE_API_KEY" > functions/.env.chordear
-          fi
-          npx --yes firebase-tools@14 deploy --project chordear --non-interactive --force
+        run: npx --yes firebase-tools@14 deploy --project chordear --non-interactive --force
 
       # 2. Vercel backend
       - name: Deploy backend to Vercel
