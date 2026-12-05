@@ -93,4 +93,4 @@ project-specific `functions/.env.<project-id>`.
   title/artist the chord site resolved.
 
 ## Status
-Live at https://chordear.web.app (demo mode until a backend is enabled – see Deploy).
+Live at https://chordear.web.app with the Firebase backend (Blaze plan, `BACKEND_ENABLED=true`).
