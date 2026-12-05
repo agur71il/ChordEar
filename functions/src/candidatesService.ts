@@ -1,4 +1,4 @@
-import { detectLang, normalizeText, similarity, type SongAlias } from '@chordear/core';
+import { cleanArtist, cleanSongTitle, detectLang, normalizeText, similarity, type SongAlias } from '@chordear/core';
 import { encodeChordsId, isAllowedChordsUrl } from './adapters/chords/chordsId';
 import { artistMatches } from './adapters/chords/match';
 import type { ChordsSearchHit, ChordsSource, ChordsSourceId } from './adapters/chords/types';
@@ -170,7 +170,10 @@ export function createCandidatesService(deps: CandidatesDeps): CandidatesFn {
     }
   };
 
-  return async ({ title, artist, durationMs }) => {
+  return async ({ title: rawTitle, artist: rawArtist, durationMs }) => {
+    // Search chord sites and LRCLIB by the plain title ("More Than A Woman", not "… (From … Soundtrack)").
+    const title = cleanSongTitle(rawTitle);
+    const artist = cleanArtist(rawArtist);
     const query: SongAlias = { title, artist };
     const aliasesPromise: Promise<SongAlias[]> = deps.findAliases
       ? deps

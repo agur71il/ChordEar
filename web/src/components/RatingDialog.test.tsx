@@ -7,7 +7,7 @@ function setup(alreadyRated = false) {
   const onSubmit = vi.fn()
   const onClose = vi.fn()
   render(<RatingDialog onSubmit={onSubmit} onClose={onClose} alreadyRated={alreadyRated} />)
-  return { onSubmit, onClose, user: userEvent.setup(), dialog: screen.getByRole('dialog', { name: 'דרג את השיר' }) }
+  return { onSubmit, onClose, user: userEvent.setup(), dialog: screen.getByRole('dialog', { name: 'דרג את איכות השיר' }) }
 }
 
 const group = (name: string) => screen.getByRole('radiogroup', { name })

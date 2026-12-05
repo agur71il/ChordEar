@@ -128,6 +128,17 @@ describe('getSong', () => {
     expect(lrclib.fetch).toHaveBeenCalledWith(expect.objectContaining({ lang: 'he', title: 'שיר', artist: 'אמן' }));
   });
 
+  it('searches chord sites by the plain title and retries lyrics with it', async () => {
+    const { deps: d, tab4u, lrclib } = deps(null, CHORDS);
+    const title = 'More Than A Woman (From "Saturday Night Fever" Soundtrack)';
+    const song = await getSong({ title, artist: 'Bee Gees feat. Someone' }, d);
+    expect(tab4u.fetch).toHaveBeenCalledWith(expect.objectContaining({ title: 'More Than A Woman', artist: 'Bee Gees' }));
+    expect(lrclib.fetch).toHaveBeenCalledWith(expect.objectContaining({ title }));
+    expect(lrclib.fetch).toHaveBeenCalledWith(expect.objectContaining({ title: 'More Than A Woman', artist: 'Bee Gees' }));
+    // The song keeps the title it was recognized with.
+    expect(song!.title).toBe(title);
+  });
+
   it('serves cache hits without calling sources and caches successes only', async () => {
     const cache = new MemoryCache();
     const first = deps(LYRICS, CHORDS, { cache });
@@ -141,6 +152,21 @@ describe('getSong', () => {
 
     expect(await getSong({ title: 'Nope', artist: 'X' }, second.deps)).toBeNull();
     expect(cache.entries.size).toBe(1);
+  });
+
+  it('does not cache, and refreshes, songs that are missing lyrics or chords', async () => {
+    const cache = new MemoryCache();
+    const partial = await getSong(query, deps(LYRICS, null, { cache }).deps);
+    expect(partial!.sources.chords).toBeUndefined();
+    expect(cache.entries.size).toBe(0);
+
+    // An incomplete entry left over from before is looked up again.
+    cache.entries.set(songCacheKey(query), partial!);
+    const fresh = deps(LYRICS, CHORDS, { cache });
+    const song = await getSong(query, fresh.deps);
+    expect(song!.sources.chords).toBeDefined();
+    expect(fresh.tab4u.fetch).toHaveBeenCalled();
+    expect(cache.entries.get(songCacheKey(query))).toEqual(song);
   });
 
   it('keeps working when the cache fails', async () => {

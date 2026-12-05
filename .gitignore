@@ -44,3 +44,4 @@ lib
 feedback.csv
 feedback*.json
 
+dist-e2e

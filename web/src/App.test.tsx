@@ -396,8 +396,8 @@ describe('App', () => {
     render(<App api={api} record={record} now={() => 0} debug={false} postFeedback={postFeedback} />)
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'האזן' }))
-    await user.click(await screen.findByRole('button', { name: 'דרג את השיר' }))
-    const dialog = screen.getByRole('dialog', { name: 'דרג את השיר' })
+    await user.click(await screen.findByRole('button', { name: 'דרג את איכות השיר' }))
+    const dialog = screen.getByRole('dialog', { name: 'דרג את איכות השיר' })
     await user.click(within(within(dialog).getByRole('radiogroup', { name: 'זיהוי השיר' })).getByRole('radio', { name: '4 מתוך 5' }))
     await user.click(within(dialog).getByRole('button', { name: 'שלח' }))
 
@@ -418,6 +418,6 @@ describe('App', () => {
     expect(payload.context.recognition!.clip!.rms).toBeGreaterThan(0.3)
     expect(payload.deviceId).toMatch(/^[\w-]+$/)
     // Remembered per song: the header star is filled now.
-    expect(screen.getByRole('button', { name: 'דרג את השיר' })).toHaveTextContent('★')
+    expect(screen.getByRole('button', { name: 'דרג את איכות השיר' })).toHaveTextContent('★')
   })
 })

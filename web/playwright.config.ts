@@ -36,7 +36,7 @@ export default defineConfig({
   ],
   webServer: {
     // --bypass-lock: tolerate other local `vite preview` processes (e.g. a dev's own preview).
-    command: `npx vite build && npx vite preview --port ${PORT} --strictPort --bypass-lock`,
+    command: `npx vite build --outDir dist-e2e --emptyOutDir --bypass-lock && npx vite preview --outDir dist-e2e --port ${PORT} --strictPort --bypass-lock`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

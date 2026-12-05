@@ -213,6 +213,7 @@ Manual deploy: `cd functions && npm run build:vercel && npx vercel deploy --preb
 ```powershell
 npm ci
 npm run dev -w @chordear/web      # http://localhost:5173 – add ?demo for the built-in demo song (no backend)
+npm run verify                    # everything at once: typecheck + lint + unit + build + e2e (use before committing)
 npm run check                     # typecheck + lint + unit tests + build, in parallel (tools/check-parallel.mjs)
 npm run check:serial              # the same, one after another
 npm test                          # unit tests only (Vitest projects core, web, functions)
@@ -220,7 +221,12 @@ npm run test:smoke                # live tests against the real sources (network
 npm run test:e2e                  # Playwright, 4 device projects
 ```
 
-- **Unit tests:** 653 tests in 56 files (`core`, `web` with jsdom, `functions` with recorded HTML/JSON fixtures).
+**Testing policy:** checks always run in parallel – `npm run verify` locally, parallel jobs in CI, and when an
+AI agent verifies a change it splits the test work across several agents at once (see
+[.github/copilot-instructions.md](.github/copilot-instructions.md)). The E2E suite builds into `web/dist-e2e`
+on its own port, so it never clashes with `npm run build`.
+
+- **Unit tests:** 673 tests in 56 files (`core`, `web` with jsdom, `functions` with recorded HTML/JSON fixtures).
 - **Smoke tests** (`*.smoke.test.ts`): recognition, LRCLIB, Tab4U, Nagnu, Ultimate Guitar, E-Chords, search,
   candidates and YouTube against the live services.
 - **E2E** (`web/e2e`): projects `desktop-chrome`, `android-chrome` (Pixel 7), `iphone-safari` (iPhone 14),

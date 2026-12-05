@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { containsHebrew, detectDirection, detectLang, normalizeText } from './text';
+import { cleanArtist, cleanSongTitle, containsHebrew, detectDirection, detectLang, normalizeText } from './text';
 
 describe('detectDirection', () => {
   it.each([
@@ -29,5 +29,45 @@ describe('normalizeText', () => {
     expect(normalizeText('שָׁלוֹם, עוֹלָם!')).toBe('שלום עולם');
     expect(normalizeText("  Don't   STOP  ")).toBe('don t stop');
     expect(normalizeText('Café')).toBe('cafe');
+  });
+});
+
+describe('cleanSongTitle', () => {
+  it.each([
+    ['More Than A Woman (From "Saturday Night Fever" Soundtrack)', 'More Than A Woman'],
+    ['Hey Jude - Remastered 2015', 'Hey Jude'],
+    ['Yesterday [Remastered 2009]', 'Yesterday'],
+    ['Shallow (Radio Edit)', 'Shallow'],
+    ['Señorita (feat. Camila Cabello)', 'Señorita'],
+    ['Hallelujah (Live) - 2019 Remaster', 'Hallelujah'],
+    ['ירושלים של זהב (מתוך הסרט)', 'ירושלים של זהב'],
+    ['שיר לשלום - גרסה חדשה', 'שיר לשלום'],
+  ])('%s -> %s', (input, expected) => {
+    expect(cleanSongTitle(input)).toBe(expected);
+  });
+
+  it.each([
+    "(I Can't Get No) Satisfaction",
+    'Hotel California',
+    'Smells Like Teen Spirit',
+    'Who Says (You Can\'t Go Home)',
+    'Rock - Paper - Scissors',
+  ])('keeps meaningful titles: %s', (title) => {
+    expect(cleanSongTitle(title)).toBe(title);
+  });
+
+  it('never returns an empty title', () => {
+    expect(cleanSongTitle('(Live)')).toBe('(Live)');
+  });
+});
+
+describe('cleanArtist', () => {
+  it.each([
+    ['Shawn Mendes feat. Camila Cabello', 'Shawn Mendes'],
+    ['Lady Gaga (ft. Bradley Cooper)', 'Lady Gaga'],
+    ['Bee Gees', 'Bee Gees'],
+    ['שלמה ארצי', 'שלמה ארצי'],
+  ])('%s -> %s', (input, expected) => {
+    expect(cleanArtist(input)).toBe(expected);
   });
 });

@@ -418,7 +418,7 @@ describe('SongScreen rating', () => {
     fireEvent.click(screen.getByRole('button', { name: 'אפשרויות נוספות' }))
     expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('menuitem', { name: /דרג/ }))
-    const dialog = screen.getByRole('dialog', { name: 'דרג את השיר' })
+    const dialog = screen.getByRole('dialog', { name: 'דרג את איכות השיר' })
     fireEvent.click(within(within(dialog).getByRole('radiogroup', { name: 'אקורדים' })).getByRole('radio', { name: '2 מתוך 5' }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'שלח' }))
 
@@ -426,7 +426,7 @@ describe('SongScreen rating', () => {
       { ratings: { chords: 2 }, comment: '' },
       expect.objectContaining({ paused: false, transpose: 1, capo: 0, fontSize: 20, longPressResyncs: [{ driftMs: 9_000 }] }),
     )
-    expect(screen.queryByRole('dialog', { name: 'דרג את השיר' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'דרג את איכות השיר' })).not.toBeInTheDocument()
     expect(screen.getByText('תודה על המשוב!')).toBeInTheDocument()
   })
 })

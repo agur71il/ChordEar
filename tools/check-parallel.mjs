@@ -7,6 +7,8 @@ const tasks = [
   ['lint', 'npm run lint'],
   ['test', 'npm test'],
   ['build', 'npm run build'],
+  // --e2e: also run the Playwright suite (it builds into web/dist-e2e, so it can't clash with the build above).
+  ...(process.argv.includes('--e2e') ? [['e2e', 'npm run test:e2e']] : []),
 ];
 
 const started = Date.now();
@@ -23,7 +25,7 @@ function run([name, command]) {
       const ok = code === 0;
       const header = `${ok ? '✔' : '✖'} ${name} (${seconds(Date.now() - t0)})`;
       // Keep successful runs short; show everything for failures.
-      const body = ok ? output.split(/\r?\n/).filter((l) => /Test Files|Tests |built in/.test(l)).join('\n') : output;
+      const body = ok ? output.split(/\r?\n/).filter((l) => /Test Files|Tests |built in|\d+ (passed|skipped|flaky)/.test(l)).join('\n') : output;
       console.log(`\n━━ ${header} ━━\n${body.trim()}`);
       resolve({ name, ok });
     });

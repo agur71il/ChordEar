@@ -1,5 +1,7 @@
 import {
   alignChordsToLyrics,
+  cleanArtist,
+  cleanSongTitle,
   containsHebrew,
   detectLang,
   estimateLineTimes,
@@ -139,7 +141,8 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
   if (deps.cache) {
     try {
       const cached = await deps.cache.get(key);
-      if (cached) return cached;
+      // Incomplete entries (no lyrics or no chords) are looked up again: sources and our matching improve.
+      if (cached && isComplete(cached)) return cached;
     } catch (error) {
       deps.onCacheError?.(error);
     }
@@ -152,13 +155,16 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
     lang,
     ...(query.durationMs ? { durationMs: query.durationMs } : {}),
   };
+  // Chord sites list plain titles: "More Than A Woman", not "… (From "Saturday Night Fever" Soundtrack)".
+  const plain: SongAlias = { title: cleanSongTitle(query.title), artist: cleanArtist(query.artist) };
+  const chordsQuery: SourceQuery = { ...sourceQuery, ...plain };
   const [pinnedLyrics, pinnedChords] = await Promise.all([
     query.lyricsId ? pickedLyrics(query.lyricsId, deps) : null,
     query.chordsId ? pickedChords(query.chordsId, deps) : null,
   ]);
   const [lyricsHit, chordsHit] = await Promise.all([
     pinnedLyrics ? { result: pinnedLyrics } : deps.lyrics.first(sourceQuery),
-    pinnedChords ? { result: pinnedChords } : deps.chords.first(sourceQuery, query.chordsSource),
+    pinnedChords ? { result: pinnedChords } : deps.chords.first(chordsQuery, query.chordsSource),
   ]);
 
   const resolved = chordsHit.result?.value;
@@ -183,6 +189,8 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
       containsHebrew(resolved.artist) !== containsHebrew(query.artist);
     if (!query.artist || otherScript) await retryLyrics([{ title: resolved.title, artist: resolved.artist }]);
   }
+  // Titles with edition notes ("… - Remastered 2009") often only exist under the plain title.
+  if (!sameNames(plain, sourceQuery)) await retryLyrics([plain]);
   // Hebrew song still without synced lyrics: LRCLIB often only has it under its Latin store names.
   const hebrewSong = lang === 'he' || containsHebrew(`${resolved?.title ?? ''} ${resolved?.artist ?? ''}`);
   if (hebrewSong && deps.findAliases && !pinnedLyrics && !isFinalLyrics(lyricsResult?.value ?? null)) {
@@ -231,7 +239,7 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
     ...(chords?.value.key ? { key: chords.value.key } : {}),
   };
 
-  if (deps.cache) {
+  if (deps.cache && isComplete(song)) {
     try {
       await deps.cache.set(key, song);
     } catch (error) {
@@ -239,4 +247,9 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
     }
   }
   return song;
+}
+
+/** Both lyrics and chords were found – worth caching for the full TTL. */
+function isComplete(song: SongData): boolean {
+  return Boolean(song.sources.lyrics && song.sources.chords);
 }

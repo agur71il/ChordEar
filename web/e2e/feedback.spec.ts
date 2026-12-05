@@ -1,6 +1,6 @@
 import { expect, openApp, searchDemoSong, test, DEMO_TITLE } from './fixtures'
 
-const rateSong = 'דרג את השיר'
+const rateSong = 'דרג את איכות השיר'
 
 test('rates the demo song and posts ratings with diagnostics to /api/feedback', async ({ page }) => {
   const bodies: unknown[] = []
