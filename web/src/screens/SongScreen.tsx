@@ -75,6 +75,32 @@ export function SongScreen({
     currentRef.current?.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
   }, [index, keyCapoOpen])
 
+  // The space the sticky footer (+ open popover) covers depends on screen size and how the popover wraps,
+  // so measure it and expose it as --bottom-cover for scroll padding and the lyrics' end margin.
+  useEffect(() => {
+    const footer = footerRef.current
+    if (!footer) return
+    const root = document.documentElement
+    const update = () => {
+      const popover = footer.querySelector<HTMLElement>('.keycapo-popover')
+      const footerTop = footer.getBoundingClientRect().top
+      const top = popover ? Math.min(footerTop, popover.getBoundingClientRect().top) : footerTop
+      const cover = Math.max(0, Math.ceil(window.innerHeight - top))
+      root.style.setProperty('--bottom-cover', `${cover}px`)
+    }
+    update()
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : undefined
+    observer?.observe(footer)
+    const popover = footer.querySelector('.keycapo-popover')
+    if (popover) observer?.observe(popover)
+    window.addEventListener('resize', update)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', update)
+      root.style.removeProperty('--bottom-cover')
+    }
+  }, [keyCapoOpen])
+
   useEffect(() => {
     if (!menuOpen) return
     const onPointerDown = (e: PointerEvent) => {

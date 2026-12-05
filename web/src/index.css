@@ -528,12 +528,12 @@ textarea {
 
 /* While the popover is open, center the current line in the space above it… */
 html:has(.keycapo-popover) {
-  scroll-padding-block-end: calc(20rem + var(--safe-bottom));
+  scroll-padding-block-end: var(--bottom-cover, calc(20rem + var(--safe-bottom)));
 }
 
 /* …and leave room to scroll the last lines above it. */
 .song:has(.keycapo-popover) .lyrics {
-  margin-block-end: 12rem;
+  margin-block-end: var(--bottom-cover, 12rem);
 }
 
 .song-footer .time {
@@ -804,11 +804,11 @@ html:has(.keycapo-popover) {
   }
 
   html:has(.keycapo-popover) {
-    scroll-padding-block-end: calc(8rem + var(--safe-bottom));
+    scroll-padding-block-end: var(--bottom-cover, calc(8rem + var(--safe-bottom)));
   }
 
   .song:has(.keycapo-popover) .lyrics {
-    margin-block-end: 5rem;
+    margin-block-end: var(--bottom-cover, 5rem);
   }
 
   .mic-button,
