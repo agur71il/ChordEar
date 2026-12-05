@@ -11,7 +11,7 @@ import type { FeedbackStore } from './feedback';
 import { createDefaultLimiters, createHandlers, isAllowedOrigin, routeName, type HandlerRequest, type Handlers } from './handlers';
 import { createSearchService } from './searchService';
 import { createDefaultSongDeps } from './songService';
-import { createVideoService } from './videoService';
+import { createVideoListService, createVideoService } from './videoService';
 
 let handlers: Handlers | undefined;
 
@@ -39,6 +39,10 @@ function getHandlers(): Handlers {
       candidates: createCandidatesService({ chordSources: songDeps.chordSources ?? [], findAliases: createItunesAliasFinder() }),
       video: createVideoService({
         cache: new FirestoreCache<VideoInfo>(db, { collection: 'videos' }),
+        ...(process.env.YOUTUBE_API_KEY ? { apiKey: process.env.YOUTUBE_API_KEY } : {}),
+        log: (message, data) => logger.warn(message, data),
+      }),
+      videos: createVideoListService({
         ...(process.env.YOUTUBE_API_KEY ? { apiKey: process.env.YOUTUBE_API_KEY } : {}),
         log: (message, data) => logger.warn(message, data),
       }),

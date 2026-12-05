@@ -65,15 +65,17 @@ describe('createHttpApi', () => {
         ? json({ results: [result] })
         : url.endsWith('/candidates')
           ? json({ chords: [{ id: 'c1' }] })
-          : json({ video }),
+          : json({ video, videos: [video] }),
     )
     const api = createHttpApi('', fetchFn)
 
     await expect(api.search!({ title: 'T', artist: 'A', lang: 'en' })).resolves.toEqual([result])
     await expect(api.candidates!({ title: 'T', artist: 'A' })).resolves.toEqual({ lyrics: [], chords: [{ id: 'c1' }] })
     await expect(api.video!({ title: 'T', artist: 'A', durationMs: 1 })).resolves.toEqual(video)
-    expect(fetchFn.mock.calls.map(([url]) => url)).toEqual(['/api/search', '/api/candidates', '/api/video'])
+    await expect(api.videos!({ title: 'T', artist: 'A' })).resolves.toEqual([video])
+    expect(fetchFn.mock.calls.map(([url]) => url)).toEqual(['/api/search', '/api/candidates', '/api/video', '/api/video'])
     expect(JSON.parse(fetchFn.mock.calls[2]![1]!.body as string)).toEqual({ title: 'T', artist: 'A', durationMs: 1 })
+    expect(JSON.parse(fetchFn.mock.calls[3]![1]!.body as string)).toEqual({ title: 'T', artist: 'A', list: true })
   })
 
   it('maps search / video errors like the other endpoints', async () => {

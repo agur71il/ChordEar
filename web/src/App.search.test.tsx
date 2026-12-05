@@ -168,4 +168,54 @@ describe('App background playback', () => {
     await searchAndOpen(user, true)
     expect(screen.getByRole('alert')).toHaveTextContent('לא מצאנו הקלטה לנגן')
   })
+
+  it('chooses the version to play from the ⋮ menu and remembers it for the song', async () => {
+    ;(window as { YT?: unknown }).YT = { Player: FakeYTPlayer }
+    const versions = [
+      { provider: 'youtube' as const, id: 'official001', title: 'Demo (Official)', channel: 'Artist', durationMs: 30_000 },
+      { provider: 'youtube' as const, id: 'liveversion', title: 'Demo (Live)', channel: 'Artist', durationMs: 95_000 },
+    ]
+    const videos = vi.fn<NonNullable<Api['videos']>>(async () => versions)
+    const { api, user } = setup({ videos })
+    await searchAndOpen(user)
+
+    await user.click(screen.getByRole('button', { name: 'אפשרויות נוספות' }))
+    await user.click(screen.getByRole('menuitem', { name: 'בחר את הגרסה לניגון ברקע' }))
+    const dialog = await screen.findByRole('dialog', { name: 'גרסה לניגון ברקע' })
+    expect(videos).toHaveBeenCalledWith({ title: result.title, artist: result.artist, durationMs: 30_000 })
+    expect(await within(dialog).findByRole('radio', { name: /Demo \(Official\)/ })).toBeChecked()
+    expect(within(dialog).getByText('1:35')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('radio', { name: /Demo \(Live\)/ }))
+    await user.click(within(dialog).getByRole('button', { name: 'נגן גרסה זו' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: 'נגן השיר' })).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem('chordear.videoChoice')!)).toEqual({
+      [`${result.artist.toLowerCase()}|${result.title.toLowerCase()}`]: expect.objectContaining({ id: 'liveversion' }),
+    })
+
+    // Stop, then "play in the background" again: the chosen version, without a new lookup.
+    await user.click(screen.getByRole('button', { name: 'אפשרויות נוספות' }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'הפסק את ניגון השיר' }))
+    expect(screen.queryByRole('complementary', { name: 'נגן השיר' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'אפשרויות נוספות' }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'נגן את השיר ברקע' }))
+    expect(screen.getByRole('complementary', { name: 'נגן השיר' })).toBeInTheDocument()
+    expect(api.video).not.toHaveBeenCalled()
+
+    // The dialog marks it as the current version; a pasted link is accepted too.
+    await user.click(screen.getByRole('button', { name: 'אפשרויות נוספות' }))
+    await user.click(screen.getByRole('menuitem', { name: 'בחר את הגרסה לניגון ברקע' }))
+    const again = await screen.findByRole('dialog', { name: 'גרסה לניגון ברקע' })
+    expect(await within(again).findByRole('radio', { name: /Demo \(Live\)/ })).toBeChecked()
+    const link = within(again).getByRole('textbox', { name: 'או הדבק קישור ליוטיוב' })
+    await user.type(link, 'not a link')
+    expect(within(again).getByRole('button', { name: 'נגן גרסה זו' })).toBeDisabled()
+    await user.clear(link)
+    await user.type(link, 'https://youtu.be/dQw4w9WgXcQ?si=x')
+    await user.click(within(again).getByRole('button', { name: 'נגן גרסה זו' }))
+    expect(JSON.parse(localStorage.getItem('chordear.videoChoice')!)).toEqual({
+      [`${result.artist.toLowerCase()}|${result.title.toLowerCase()}`]: expect.objectContaining({ id: 'dQw4w9WgXcQ' }),
+    })
+  })
 })

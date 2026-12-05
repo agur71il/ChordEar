@@ -9,7 +9,7 @@ import { hashIp, logOnlyFeedbackStore, MAX_FEEDBACK_BYTES, parseFeedback, type F
 import { RateLimiter } from './rateLimit';
 import type { SearchFn, SearchRequest } from './searchService';
 import { CHORDS_SOURCE_IDS, getSong, type SongRequest, type SongServiceDeps } from './songService';
-import type { VideoFn } from './videoService';
+import type { VideoFn, VideoListFn } from './videoService';
 
 export interface HandlerRequest {
   method: string;
@@ -43,6 +43,8 @@ export interface HandlerDeps {
   candidates?: CandidatesFn;
   /** YouTube lookup; omitted = 501. */
   video?: VideoFn;
+  /** Versions to choose from (`/video` with `list: true`); omitted = empty list. */
+  videos?: VideoListFn;
   recognizeLimiter?: RateLimiter;
   songLimiter?: RateLimiter;
   feedbackLimiter?: RateLimiter;
@@ -166,8 +168,12 @@ export function parseCandidatesRequest(body: unknown): CandidatesRequest | null 
   return object && parseSongNames(object);
 }
 
-export function parseVideoRequest(body: unknown): VideoRequest | null {
-  return parseCandidatesRequest(body);
+export function parseVideoRequest(body: unknown): (VideoRequest & { list?: boolean }) | null {
+  const names = parseCandidatesRequest(body);
+  if (!names) return null;
+  const { list } = body as { list?: unknown };
+  if (list !== undefined && typeof list !== 'boolean') return null;
+  return list ? { ...names, list } : names;
 }
 
 export function createHandlers(deps: HandlerDeps): Handlers {
@@ -199,7 +205,13 @@ export function createHandlers(deps: HandlerDeps): Handlers {
   return {
     search: jsonHandler('search', deps.searchLimiter, parseSearchRequest, deps.search && (async (q) => ({ results: await deps.search!(q) }))),
     candidates: jsonHandler('candidates', deps.candidatesLimiter, parseCandidatesRequest, deps.candidates),
-    video: jsonHandler('video', deps.videoLimiter, parseVideoRequest, deps.video && (async (q) => ({ video: await deps.video!(q) }))),
+    video: jsonHandler(
+      'video',
+      deps.videoLimiter,
+      parseVideoRequest,
+      deps.video &&
+        (async ({ list, ...q }) => (list ? { videos: deps.videos ? await deps.videos(q) : [] } : { video: await deps.video!(q) })),
+    ),
 
     async recognize(req) {
       if (req.method !== 'POST') return error(405, 'method-not-allowed', { Allow: 'POST' });

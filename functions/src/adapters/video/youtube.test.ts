@@ -10,6 +10,7 @@ import {
   parseIsoDuration,
   parseSearchPage,
   pickVideo,
+  rankVideos,
   scrapeSearch,
   type VideoInfo,
 } from './youtube';
@@ -74,6 +75,18 @@ describe('pickVideo', () => {
   it('returns null when nothing is plausibly the song', () => {
     expect(pickVideo([v('aaaaaaaaaaa', 'Cooking pasta', 'Chef', 600_000)], yellow)).toBeNull();
     expect(pickVideo([], yellow)).toBeNull();
+  });
+});
+
+describe('rankVideos', () => {
+  it('lists the version pickVideo plays first, other plausible versions next and unrelated results last', () => {
+    const videos = [
+      v('aaaaaaaaaaa', 'Cooking pasta', 'Chef', 600_000),
+      v('bbbbbbbbbbb', 'Yellow (Live)', 'Coldplay', 300_000),
+      v('ccccccccccc', 'Yellow', 'Coldplay - Topic', 268_000),
+    ];
+    expect(rankVideos(videos, yellow).map((x) => x.id)).toEqual(['ccccccccccc', 'bbbbbbbbbbb', 'aaaaaaaaaaa']);
+    expect(rankVideos(videos, yellow, 1).map((x) => x.id)).toEqual([pickVideo(videos, yellow)!.id]);
   });
 });
 

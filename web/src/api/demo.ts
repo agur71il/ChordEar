@@ -86,4 +86,10 @@ export const demoApi: Api = {
   async video() {
     return { provider: 'youtube', id: 'demo-video', title: demoSong.title, channel: demoSong.artist, durationMs: demoSong.durationMs }
   },
+  async videos() {
+    return [
+      { provider: 'youtube', id: 'demo-video', title: demoSong.title, channel: demoSong.artist, durationMs: demoSong.durationMs },
+      { provider: 'youtube', id: 'demo-live01', title: `${demoSong.title} (Live)`, channel: demoSong.artist, durationMs: 300_000 },
+    ]
+  },
 }

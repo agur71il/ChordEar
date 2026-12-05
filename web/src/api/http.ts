@@ -109,5 +109,13 @@ export function createHttpApi(baseUrl = '', fetchFn: FetchFn = fetch, timeoutMs 
       const data = await readJson<{ video?: Video | null }>(res)
       return data.video ?? null
     },
+
+    async videos(query: CandidatesQuery): Promise<Video[]> {
+      const res = await postJson('/api/video', { ...query, list: true })
+      if (res.status === 404) return []
+      check(res)
+      const data = await readJson<{ videos?: Video[] }>(res)
+      return Array.isArray(data.videos) ? data.videos : []
+    },
   }
 }

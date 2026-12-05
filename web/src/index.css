@@ -1156,7 +1156,8 @@ html:has(.keycapo-popover) {
   color: var(--muted);
 }
 
-.comment-field textarea {
+.comment-field textarea,
+.comment-field input {
   width: 100%;
   resize: vertical;
   color: var(--text);
@@ -1165,6 +1166,10 @@ html:has(.keycapo-popover) {
   border-radius: 8px;
   padding: 0.5rem;
   font-family: inherit;
+}
+
+.comment-field input[aria-invalid='true'] {
+  border-color: #c0392b;
 }
 
 .sheet-actions {

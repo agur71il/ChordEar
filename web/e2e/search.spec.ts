@@ -140,3 +140,17 @@ test('play the song from the song screen: ⋮ → play along keeps the position,
   await expect(player).toHaveCount(0)
   await expect(lyrics(page).locator('li')).toHaveCount(7)
 })
+
+test('choose the version to play from the song screen', async ({ page }) => {
+  await mockYouTube(page)
+  await openApp(page)
+  await searchDemoSong(page)
+  await page.getByRole('button', { name: s.moreOptions }).click()
+  await page.getByRole('menuitem', { name: 'בחר את הגרסה לניגון ברקע' }).click()
+  const dialog = page.getByRole('dialog', { name: 'גרסה לניגון ברקע' })
+  await dialog.getByRole('radio', { name: /Live/ }).check()
+  await dialog.getByRole('button', { name: 'נגן גרסה זו' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('complementary', { name: s.player }).locator('.fake-yt')).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('chordear.videoChoice'))).toContain('demo-live01')
+})

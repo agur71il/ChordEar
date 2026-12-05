@@ -183,6 +183,17 @@ export function pickVideo(videos: readonly VideoInfo[], request: VideoRequest): 
   return (best as { video: VideoInfo } | null)?.video ?? null;
 }
 
+/**
+ * Versions to choose from: plausible results best first (the one pickVideo would play leads), then the rest in
+ * YouTube's order, so a live or cover version the user wants is still listed.
+ */
+export function rankVideos(videos: readonly VideoInfo[], request: VideoRequest, max = 12): VideoInfo[] {
+  const scored = videos.map((video, i) => ({ video, i, score: scoreVideo(video, request, i) }));
+  const plausible = scored.filter((s) => s.score !== null).sort((a, b) => b.score! - a.score! || a.i - b.i);
+  const rest = scored.filter((s) => s.score === null);
+  return [...plausible, ...rest].slice(0, max).map((s) => s.video);
+}
+
 const searchQuery = (r: VideoRequest) => `${r.artist} ${r.title}`.replace(/\s+/g, ' ').trim();
 
 /** Scrapes the (video-only) results page; no API key needed. */

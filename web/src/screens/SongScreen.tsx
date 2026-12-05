@@ -40,7 +40,7 @@ interface Props {
   /** ⋮ menu: "Wrong lyrics/chords? Find another" (the helper search). */
   onFindOther?: () => void
   /** ⋮ menu: play / stop the song (YouTube) in the background while the lyrics are shown. */
-  playAlong?: { active: boolean; loading: boolean; onToggle: () => void }
+  playAlong?: { active: boolean; loading: boolean; onToggle: () => void; onChoose?: () => void }
 }
 
 export const LONG_PRESS_MS = 600
@@ -309,6 +309,20 @@ export function SongScreen({
                   >
                     <span aria-hidden="true">{playAlong.active ? '⏹ ' : '▶ '}</span>
                     {playAlong.loading ? t('playAlongLoading') : playAlong.active ? t('stopPlayAlong') : t('playAlong')}
+                  </button>
+                )}
+                {playAlong?.onChoose && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-play-along"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      playAlong.onChoose?.()
+                    }}
+                  >
+                    <span aria-hidden="true">🎬 </span>
+                    {t('chooseVideoMenu')}
                   </button>
                 )}
                 {onChangeSource && <p className="menu-title">{t('chordsSource')}</p>}

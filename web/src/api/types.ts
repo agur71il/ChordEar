@@ -102,6 +102,8 @@ export interface Api {
   candidates?(query: CandidatesQuery): Promise<Candidates>
   /** A video of the song for background playback. */
   video?(query: CandidatesQuery): Promise<Video | null>
+  /** Versions of the song to choose from for background playback (best first). */
+  videos?(query: CandidatesQuery): Promise<Video[]>
 }
 
 export interface Recording {

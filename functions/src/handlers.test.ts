@@ -200,6 +200,15 @@ describe('POST /api/search, /api/candidates, /api/video', () => {
     expect(await handlers.video(songReq({ title: 'Yellow', artist: 'Coldplay' }))).toEqual({ status: 200, json: { video: null } });
   });
 
+  it('lists versions to choose from with list: true', async () => {
+    const videos = vi.fn(async () => [VIDEO]);
+    const { handlers, video } = setupText({ videos });
+    expect(await handlers.video(songReq({ title: 'Yellow', artist: 'Coldplay', list: true }))).toEqual({ status: 200, json: { videos: [VIDEO] } });
+    expect(videos).toHaveBeenCalledWith({ title: 'Yellow', artist: 'Coldplay' });
+    expect(video).not.toHaveBeenCalled();
+    expect((await handlers.video(songReq({ title: 'Yellow', artist: 'Coldplay', list: 'yes' }))).status).toBe(400);
+  });
+
   it.each([
     ['search', {}],
     ['search', { query: '   ' }],

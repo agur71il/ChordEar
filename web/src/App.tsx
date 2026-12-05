@@ -42,6 +42,8 @@ import { HomeScreen } from './screens/HomeScreen'
 import { ListeningScreen } from './screens/ListeningScreen'
 import { LoadingScreen } from './screens/LoadingScreen'
 import { getCachedSong, saveCachedSong, songKey } from './songCache'
+import { getVideoChoice, saveVideoChoice } from './videoChoice'
+import { VideoPickerDialog } from './components/VideoPickerDialog'
 import { SearchScreen } from './screens/SearchScreen'
 import { SongScreen } from './screens/SongScreen'
 import type { SongFields } from './searchQuery'
@@ -576,6 +578,24 @@ export default function App({
   )
 
   /**
+   * Plays `video` in the background from the current position (replacing a video already playing).
+   * The player (MiniPlayer) seeks to this position and starts playing once it is ready.
+   */
+  const playVideo = useCallback(
+    (song: SongData, clock: SyncClock, session: SongSession, video: Video, outcome: 'found' | 'chosen' | 'picked') => {
+      recordEvent('playAlong', { outcome, title: song.title, videoId: video.id })
+      setView((v) => {
+        if (v.name !== 'song' || v.session !== session || v.clock !== clock) return v
+        const bridge = new PlayerClockBridge(now)
+        bridge.seek(clock.position())
+        if (!clock.isRunning) bridge.pause()
+        return { ...v, clock: bridge, video, videoLoading: false, notice: undefined }
+      })
+    },
+    [now],
+  )
+
+  /**
    * Starts / stops background playback of the song on the song screen (whatever opened it: mic, search, recent).
    * The player takes over from the current position, so a mic-synced song keeps its place.
    */
@@ -590,20 +610,34 @@ export default function App({
         return setView((v) => (sameSong(v) ? { ...v, clock: plain, video: undefined } : v))
       }
       if (!api.video) return
+      const chosen = getVideoChoice(song)
+      if (chosen) return playVideo(song, clock, session, chosen, 'chosen')
       setView((v) => (sameSong(v) ? { ...v, videoLoading: true, notice: undefined } : v))
       const video = await api.video(helperQuery(song)).catch(() => null)
-      recordEvent('playAlong', { outcome: video ? 'found' : 'no-video', title: song.title, videoId: video?.id })
-      setView((v) => {
-        if (!sameSong(v) || v.clock !== clock) return v
-        if (!video) return { ...v, videoLoading: false, notice: t('noVideo') }
-        // The player (MiniPlayer) seeks to this position and starts playing once it is ready.
-        const bridge = new PlayerClockBridge(now)
-        bridge.seek(clock.position())
-        if (!clock.isRunning) bridge.pause()
-        return { ...v, clock: bridge, video, videoLoading: false }
-      })
+      if (!video) {
+        recordEvent('playAlong', { outcome: 'no-video', title: song.title })
+        return setView((v) => (sameSong(v) && v.clock === clock ? { ...v, videoLoading: false, notice: t('noVideo') } : v))
+      }
+      playVideo(song, clock, session, video, 'found')
     },
-    [api, now, t],
+    [api, now, t, playVideo],
+  )
+
+  const [videoPicker, setVideoPicker] = useState<{ song: SongData; clock: SyncClock; session: SongSession } | null>(null)
+  const pickVideo = useCallback(
+    (video: Video) => {
+      if (!videoPicker) return
+      const { song, clock, session } = videoPicker
+      setVideoPicker(null)
+      saveVideoChoice(song, video)
+      playVideo(song, clock, session, video, 'picked')
+    },
+    [videoPicker, playVideo],
+  )
+  const closeVideoPicker = useCallback(() => setVideoPicker(null), [])
+  const loadVideos = useCallback(
+    () => (videoPicker && api.videos ? api.videos(helperQuery(videoPicker.song)) : Promise.resolve([])),
+    [api, videoPicker],
   )
 
   const openSaved = useCallback(
@@ -649,6 +683,7 @@ export default function App({
   const goHome = useCallback(() => {
     abortRef.current?.abort()
     setHelper(null)
+    setVideoPicker(null)
     setView({ name: 'home' })
   }, [])
 
@@ -752,6 +787,9 @@ export default function App({
                     active: Boolean(view.video),
                     loading: view.videoLoading ?? false,
                     onToggle: () => void togglePlayAlong(view.song, view.clock, view.session, Boolean(view.video)),
+                    onChoose: api.videos
+                      ? () => setVideoPicker({ song: view.song, clock: view.clock, session: view.session })
+                      : undefined,
                   }
                 : undefined
             }
@@ -791,6 +829,15 @@ export default function App({
           onApply={(song) => applyHelper(helper, song)}
           onClose={closeHelper}
           onNewSearch={helperNewSearch}
+          errorMessage={errorMessage}
+        />
+      )}
+      {videoPicker && view.name === 'song' && view.session === videoPicker.session && (
+        <VideoPickerDialog
+          load={loadVideos}
+          currentId={view.video?.id ?? getVideoChoice(videoPicker.song)?.id}
+          onPick={pickVideo}
+          onClose={closeVideoPicker}
           errorMessage={errorMessage}
         />
       )}
