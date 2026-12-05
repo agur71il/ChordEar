@@ -405,7 +405,7 @@ export function SongScreen({
         <span className="time">
           <bdi dir="ltr">
             {formatTime(positionMs)}
-            {song.durationMs ? ` / ${formatTime(song.durationMs)}` : ''}
+            {song.durationMs ? <span className="time-total">{` / ${formatTime(song.durationMs)}`}</span> : null}
           </bdi>
         </span>
         <div className="keycapo-wrap">
@@ -418,8 +418,8 @@ export function SongScreen({
             aria-controls={keyCapoOpen ? keyCapoId : undefined}
             onClick={() => setKeyCapoOpen((v) => !v)}
           >
-            <span className="keycapo-icon" aria-hidden="true">
-              ♯♭
+            <span className="keycapo-caret" aria-hidden="true">
+              {keyCapoOpen ? '▼' : '▲'}
             </span>
             <bdi dir="ltr" className="keycapo-value">
               {keyText}

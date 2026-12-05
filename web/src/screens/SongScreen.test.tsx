@@ -162,10 +162,13 @@ describe('SongScreen', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     // Capo is shown – and labelled – even at 0.
     expect(toggle.querySelector('.capo-badge')).toHaveTextContent('קאפו 0')
+    // A small triangle on top marks it as something that opens (and flips when open).
+    expect(toggle.querySelector('.keycapo-caret')).toHaveTextContent('▲')
 
     fireEvent.click(toggle)
     const popover = screen.getByRole('dialog', { name: 'טון וקאפו' })
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle.querySelector('.keycapo-caret')).toHaveTextContent('▼')
     fireEvent.click(within(popover).getByRole('button', { name: 'העלה קאפו' }))
     fireEvent.click(within(popover).getByRole('button', { name: 'העלה קאפו' }))
     fireEvent.click(within(popover).getByRole('button', { name: 'הורד טון' }))

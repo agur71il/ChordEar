@@ -73,6 +73,19 @@ export function HomeScreen({
         />
         <button type="submit">{t('search')}</button>
       </form>
+      {onSendFeedback && (
+        <section className="general-feedback-entry">
+          <button type="button" className="feedback-button" onClick={() => setFeedbackOpen(true)}>
+            <span aria-hidden="true">💬 </span>
+            {t('generalFeedbackButton')}
+          </button>
+          {feedbackSent && (
+            <p className="note" role="status">
+              {t('feedbackThanks')}
+            </p>
+          )}
+        </section>
+      )}
       {favorites.length > 0 && (
         <section className="recent favorites" aria-labelledby="favorites-heading">
           <h2 id="favorites-heading">
@@ -143,19 +156,6 @@ export function HomeScreen({
         </section>
       )}
       <InstallPrompt />
-      {onSendFeedback && (
-        <section className="general-feedback-entry">
-          <button type="button" className="feedback-button" onClick={() => setFeedbackOpen(true)}>
-            <span aria-hidden="true">💬 </span>
-            {t('generalFeedbackButton')}
-          </button>
-          {feedbackSent && (
-            <p className="note" role="status">
-              {t('feedbackThanks')}
-            </p>
-          )}
-        </section>
-      )}
       {feedbackOpen && onSendFeedback && (
         <GeneralFeedbackDialog
           onClose={() => setFeedbackOpen(false)}
