@@ -15,9 +15,24 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # typecheck, lint, unit tests and build run concurrently (tools/check-parallel.mjs)
       - run: npm run check
 
   e2e:
+    # One job per device project, all in parallel.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: desktop-chrome
+            browser: chromium
+          - project: android-chrome
+            browser: chromium
+          - project: iphone-safari
+            browser: webkit
+          - project: iphone-se
+            browser: webkit
+    name: e2e (${{ matrix.project }})
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,13 +41,18 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
         working-directory: web
-      - run: npm run test:e2e
+      - run: npm run e2e -w @chordear/web -- --project=${{ matrix.project }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: |
             web/playwright-report
             web/test-results

@@ -5,8 +5,13 @@ import type { SongData } from '../api/types'
 import { CHORD_SOURCES } from '../chordSources'
 import { ChordDialog } from '../components/ChordDiagram'
 import { ChordLine } from '../components/ChordLine'
+import { KeyNotice } from '../components/KeyNotice'
+import { RatingDialog } from '../components/RatingDialog'
+import type { RatingInput, ResyncInfo, ScreenState } from '../feedback/context'
 import { useCurrentLine } from '../hooks/useCurrentLine'
+import { useFollowScroll } from '../hooks/useFollowScroll'
 import { useLongPress } from '../hooks/useLongPress'
+import { useSongKey, type KeyMatchEvent, type KeyOutcome } from '../hooks/useSongKey'
 import { useWakeLock } from '../hooks/useWakeLock'
 
 interface Props {
@@ -20,6 +25,20 @@ interface Props {
   notice?: string
   favorite?: boolean
   onToggleFavorite?: () => void
+  /** Sends a rating of this song together with the screen's state (position, transpose, …). */
+  onRate?: (input: RatingInput, screen: ScreenState) => void
+  /** This song was already rated on this device. */
+  rated?: boolean
+  /** Latest key detection for this song (new object per run); applied or suggested as a transpose. */
+  keyMatch?: KeyMatchEvent
+  /** What happened with a key detection (applied / suggested / undone …), for feedback diagnostics. */
+  onKeyOutcome?: (outcome: KeyOutcome) => void
+  /** "Detect key" in the key/capo popover: records a short clip and matches the key. */
+  onDetectKey?: () => void
+  /** A "Detect key" recording is in progress. */
+  detectingKey?: boolean
+  /** ⋮ menu: "Wrong lyrics/chords? Find another" (the helper search). */
+  onFindOther?: () => void
 }
 
 export const LONG_PRESS_MS = 600
@@ -47,16 +66,40 @@ export function SongScreen({
   notice,
   favorite = false,
   onToggleFavorite,
+  onRate,
+  rated = false,
+  keyMatch,
+  onKeyOutcome,
+  onDetectKey,
+  detectingKey = false,
+  onFindOther,
 }: Props) {
   const { t } = useTranslation()
-  const [transpose, setTranspose] = useState(0)
-  const [capo, setCapo] = useState(0)
+  const {
+    transpose,
+    capo,
+    setCapo,
+    changeTranspose,
+    notice: keyNotice,
+    undo: undoKey,
+    accept: acceptKey,
+    dismiss: dismissKey,
+  } = useSongKey(song, keyMatch, onKeyOutcome)
   const [fontSize, setFontSize] = useState(20)
   const [running, setRunning] = useState(clock.isRunning)
+  // The clock can also stop / start on its own (e.g. driven by a background player that pauses or buffers).
+  useEffect(() => {
+    const id = setInterval(() => setRunning(clock.isRunning), 250)
+    return () => clearInterval(id)
+  }, [clock])
   const [openChord, setOpenChord] = useState<string | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [keyCapoOpen, setKeyCapoOpen] = useState(false)
   const [toast, setToast] = useState(0)
+  const [rateOpen, setRateOpen] = useState(false)
+  const [thanks, setThanks] = useState(0)
+  const longPressResyncs = useRef<ResyncInfo[]>([])
+  const closeRate = useCallback(() => setRateOpen(false), [])
   const closeChord = useCallback(() => setOpenChord(null), [])
   const hasChords = song.lines.some((line) => line.segments.some((s) => s.chord))
   const { index, positionMs } = useCurrentLine(clock, song.lines)
@@ -69,11 +112,23 @@ export function SongScreen({
   const keyText = key ? displayChord(key, { transpose }) : String(transpose)
   useWakeLock()
 
-  // Re-centers when the key/capo popover opens too (its scroll padding keeps the line above it).
+  // The lyrics area visible between the sticky header and the footer (+ open key/capo popover).
+  const lyricsViewport = useCallback(() => {
+    const footer = footerRef.current
+    const header = footer?.closest('main')?.querySelector('.song-header')
+    const top = header ? header.getBoundingClientRect().bottom : 0
+    const popover = footer?.querySelector('.keycapo-popover')
+    let bottom = footer ? footer.getBoundingClientRect().top : window.innerHeight
+    if (popover) bottom = Math.min(bottom, popover.getBoundingClientRect().top)
+    return { top, bottom: bottom > top ? bottom : window.innerHeight }
+  }, [])
+  const { follow, resumeFollow, scrollToCurrent } = useFollowScroll(currentRef, lyricsViewport)
+
+  // While following, re-centers on every line change and when the key/capo popover opens too (its scroll
+  // padding keeps the line above it). After the user scrolls away it stays put until follow resumes.
   useEffect(() => {
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    currentRef.current?.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
-  }, [index, keyCapoOpen])
+    if (follow) scrollToCurrent()
+  }, [index, keyCapoOpen, follow, scrollToCurrent])
 
   // The space the sticky footer (+ open popover) covers depends on screen size and how the popover wraps,
   // so measure it and expose it as --bottom-cover for scroll padding and the lyrics' end margin.
@@ -132,17 +187,42 @@ export function SongScreen({
     return () => clearTimeout(id)
   }, [toast])
 
+  useEffect(() => {
+    if (!thanks) return
+    const id = setTimeout(() => setThanks(0), TOAST_MS)
+    return () => clearTimeout(id)
+  }, [thanks])
+
+  const submitRating = useCallback(
+    (input: RatingInput) => {
+      setRateOpen(false)
+      onRate?.(input, {
+        positionMs,
+        lineIndex: index,
+        paused: !clock.isRunning,
+        transpose,
+        capo,
+        fontSize,
+        longPressResyncs: longPressResyncs.current,
+      })
+      setThanks((n) => n + 1)
+    },
+    [onRate, positionMs, index, clock, transpose, capo, fontSize],
+  )
+
   const syncToLine = useCallback(
     (i: number) => {
       const line = song.lines[i]
       if (!line) return
+      longPressResyncs.current.push({ driftMs: clock.isRunning ? line.timeMs - clock.position() : null })
       clock.seek(line.timeMs)
       clock.resume()
       setRunning(true)
       navigator.vibrate?.(30)
       setToast((n) => n + 1)
+      resumeFollow()
     },
-    [clock, song.lines],
+    [clock, song.lines, resumeFollow],
   )
   const { bind, pressing } = useLongPress(syncToLine, { delayMs: LONG_PRESS_MS })
 
@@ -157,8 +237,8 @@ export function SongScreen({
   return (
     <main className="screen song">
       <header className="song-header">
-        <button type="button" className="back-button" onClick={onBack} aria-label={t('home')}>
-          <span aria-hidden="true">←</span>
+        <button type="button" className="back-button" onClick={onBack} aria-label={t('home')} title={t('home')}>
+          <span aria-hidden="true">🎤</span>
         </button>
         <div className="song-title" dir={dir}>
           <h1 title={song.title}>{song.title}</h1>
@@ -170,6 +250,17 @@ export function SongScreen({
             <span className={`badge sync ${running ? 'on' : 'off'}`}>{syncLabel}</span>
           </p>
         </div>
+        {onRate && (
+          <button
+            type="button"
+            className="rate-button"
+            aria-label={t('rateSong')}
+            aria-haspopup="dialog"
+            onClick={() => setRateOpen(true)}
+          >
+            <span aria-hidden="true">{rated ? '★' : '☆'}</span>
+          </button>
+        )}
         {onToggleFavorite && (
           <button
             type="button"
@@ -181,7 +272,7 @@ export function SongScreen({
             <span aria-hidden="true">{favorite ? '❤️' : '🤍'}</span>
           </button>
         )}
-        {onChangeSource && (
+        {(onChangeSource || onRate || onFindOther) && (
           <div className="menu-wrap" ref={menuRef}>
             <button
               type="button"
@@ -201,8 +292,8 @@ export function SongScreen({
                 aria-label={t('chordsSource')}
                 onKeyDown={(e) => e.key === 'Escape' && setMenuOpen(false)}
               >
-                <p className="menu-title">{t('chordsSource')}</p>
-                {CHORD_SOURCES.map((source) => (
+                {onChangeSource && <p className="menu-title">{t('chordsSource')}</p>}
+                {onChangeSource && CHORD_SOURCES.map((source) => (
                   <button
                     key={source.id}
                     type="button"
@@ -216,6 +307,34 @@ export function SongScreen({
                     {source.name}
                   </button>
                 ))}
+                {onRate && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-rate"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      setRateOpen(true)
+                    }}
+                  >
+                    <span aria-hidden="true">⭐ </span>
+                    {t('rate')}
+                  </button>
+                )}
+                {onFindOther && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-rate menu-find-other"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onFindOther()
+                    }}
+                  >
+                    <span aria-hidden="true">🔎 </span>
+                    {t('findOther')}
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -256,11 +375,27 @@ export function SongScreen({
       </ol>
 
       {openChord && <ChordDialog chord={openChord} onClose={closeChord} />}
+      {rateOpen && <RatingDialog onSubmit={submitRating} onClose={closeRate} alreadyRated={rated} />}
+      {thanks > 0 && (
+        <p key={`thanks${thanks}`} className="toast" role="status">
+          {t('feedbackThanks')}
+        </p>
+      )}
+
+      {!follow && toast === 0 && (
+        <button type="button" className="follow-pill" onClick={resumeFollow}>
+          <span aria-hidden="true">⤓</span> {t('backToCurrentLine')}
+        </button>
+      )}
 
       {toast > 0 && (
         <p key={toast} className="toast" role="status">
           {t('syncedToLine')}
         </p>
+      )}
+
+      {keyNotice && (
+        <KeyNotice notice={keyNotice} onUndo={undoKey} onApply={acceptKey} onDismiss={dismissKey} raised={!follow} />
       )}
 
       <footer className="song-footer" ref={footerRef}>
@@ -311,13 +446,13 @@ export function SongScreen({
               </button>
               <div className="control-row">
                 <span className="control-label">{t('key')}</span>
-                <button type="button" onClick={() => setTranspose((v) => v - 1)} aria-label={t('transposeDown')}>
+                <button type="button" onClick={() => changeTranspose(-1)} aria-label={t('transposeDown')}>
                   −
                 </button>
                 <output aria-label={t('key')}>
                   <bdi dir="ltr">{keyText}</bdi>
                 </output>
-                <button type="button" onClick={() => setTranspose((v) => v + 1)} aria-label={t('transposeUp')}>
+                <button type="button" onClick={() => changeTranspose(1)} aria-label={t('transposeUp')}>
                   +
                 </button>
               </div>
@@ -331,6 +466,17 @@ export function SongScreen({
                   +
                 </button>
               </div>
+              {(onDetectKey || (song.capo ?? 0) > 0) && (
+                <div className="control-row key-detect-row">
+                  {(song.capo ?? 0) > 0 && <span className="sheet-capo">{t('sheetCapo', { capo: song.capo })}</span>}
+                  {onDetectKey && (
+                    <button type="button" className="detect-key" onClick={onDetectKey} disabled={detectingKey}>
+                      <span aria-hidden="true">🎤 </span>
+                      {detectingKey ? t('detectingKey') : t('detectKey')}
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="control-row">
                 <span className="control-label">{t('textSize')}</span>
                 <button

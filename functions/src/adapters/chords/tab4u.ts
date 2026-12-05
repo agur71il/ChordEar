@@ -1,11 +1,13 @@
-import { containsHebrew, isChord, similarity, SourceError, type SongQuery, type Source } from '@chordear/core';
+import { containsHebrew, isChord, similarity, SourceError, type SongQuery } from '@chordear/core';
 import { parse, type HTMLElement } from 'node-html-parser';
 import { getText, type HttpOptions } from '../../http';
+import { capoFromText } from './capo';
+import { assertChordsUrl } from './chordsId';
 import { artistMatches } from './match';
-import type { ChordsResult } from './types';
+import type { ChordsResult, ChordsSource } from './types';
 
 const BASE_URL = 'https://www.tab4u.com/';
-const SOURCE_ID = 'tab4u';
+const SOURCE_ID = 'tab4u' as const;
 const MIN_TITLE_SIMILARITY = 0.5;
 
 export interface Tab4uHit {
@@ -145,24 +147,35 @@ export function parseSongPage(html: string, url: string): ChordsResult {
   const title = root.querySelector('.songNameInH1')?.text.trim() || undefined;
   const artist = root.querySelector('a.artistTitle')?.text.trim() || undefined;
   const header = [title && `{title: ${title}}`, artist && `{artist: ${artist}}`].filter(Boolean) as string[];
+  // Tab4U has no capo field; editors write it as a line in the song body ("Capo on the second fret", "קאפו 2").
+  const capo = capoFromText(lines.join('\n'));
   return {
     chordPro: [...header, ...lines].join('\n'),
     url,
     ...(title ? { title } : {}),
     ...(artist ? { artist } : {}),
+    ...(capo ? { capo } : {}),
   };
 }
 
-export function createTab4uSource(http: HttpOptions = {}): Source<ChordsResult> {
+export function createTab4uSource(http: HttpOptions = {}): ChordsSource {
   async function search(q: string): Promise<Tab4uHit[]> {
     const params = new URLSearchParams({ tab: 'songs', q });
     const html = await getText(`${BASE_URL}resultsSimple?${params}`, SOURCE_ID, http);
     return html ? parseSearchResults(html) : [];
   }
 
+  async function fetchByUrl(url: string): Promise<ChordsResult | null> {
+    assertChordsUrl(SOURCE_ID, url);
+    const html = await getText(url, SOURCE_ID, http);
+    return html ? parseSongPage(html, url) : null;
+  }
+
   return {
     id: SOURCE_ID,
     langs: ['he', 'en'],
+    searchCandidates: search,
+    fetchByUrl,
     async fetch(query) {
       const queries = [`${query.title} ${query.artist}`.trim(), query.title.trim()];
       let best: Tab4uHit | null = null;
@@ -171,8 +184,7 @@ export function createTab4uSource(http: HttpOptions = {}): Source<ChordsResult> 
         if (best) break;
       }
       if (!best) return null;
-      const html = await getText(best.url, SOURCE_ID, http);
-      return html ? parseSongPage(html, best.url) : null;
+      return fetchByUrl(best.url);
     },
   };
 }

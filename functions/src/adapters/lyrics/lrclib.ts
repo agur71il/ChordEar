@@ -15,6 +15,8 @@ export interface LyricsResult {
   lines: LyricLine[];
   instrumental: boolean;
   durationMs?: number;
+  /** LRCLIB track id, when known. */
+  id?: number;
 }
 
 export interface LrclibTrack {
@@ -36,15 +38,32 @@ function isTrack(value: unknown): value is LrclibTrack {
   return typeof v === 'object' && v !== null && typeof v.trackName === 'string' && typeof v.duration === 'number';
 }
 
+/** Valid LRCLIB track id (decimal digits). */
+export const LRCLIB_ID = /^\d{1,12}$/;
+
+/** `/api/search` with the given params (`q`, or `track_name` + `artist_name`); [] on 404. */
+export async function searchLrclib(params: Record<string, string>, http: HttpOptions = {}): Promise<LrclibTrack[]> {
+  const hits = await getJson<unknown>(`${BASE_URL}/search?${new URLSearchParams(params)}`, 'lrclib', http);
+  return Array.isArray(hits) ? hits.filter(isTrack) : [];
+}
+
+/** One track by its LRCLIB id (`/api/get/{id}`); null when unknown or the id is malformed. */
+export async function getLrclibTrack(id: string, http: HttpOptions = {}): Promise<LrclibTrack | null> {
+  if (!LRCLIB_ID.test(id)) return null;
+  const track = await getJson<unknown>(`${BASE_URL}/get/${id}`, 'lrclib', http);
+  return isTrack(track) ? track : null;
+}
+
 export function toLyricsResult(track: LrclibTrack): LyricsResult | null {
   const durationMs = Math.round(track.duration * 1000);
-  if (track.instrumental) return { synced: false, lines: [], instrumental: true, durationMs };
+  const id = typeof track.id === 'number' ? { id: track.id } : {};
+  if (track.instrumental) return { synced: false, lines: [], instrumental: true, durationMs, ...id };
   if (track.syncedLyrics) {
-    return { synced: true, lines: parseLrc(track.syncedLyrics).lines, instrumental: false, durationMs };
+    return { synced: true, lines: parseLrc(track.syncedLyrics).lines, instrumental: false, durationMs, ...id };
   }
   if (track.plainLyrics) {
     const texts = track.plainLyrics.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    return { synced: false, lines: estimateLineTimes(texts, durationMs), instrumental: false, durationMs };
+    return { synced: false, lines: estimateLineTimes(texts, durationMs), instrumental: false, durationMs, ...id };
   }
   return null;
 }

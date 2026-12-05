@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AboutSection } from '../components/AboutSection'
 import { InstallPrompt } from '../components/InstallPrompt'
-import type { FavoriteSong } from '../hooks/useFavorites'
+import { sameFavorite, type FavoriteSong, type SongRef } from '../hooks/useFavorites'
 import type { RecentSong } from '../hooks/useRecentSongs'
 import { micContextHint } from '../micHelp'
+import type { SavedSongs } from '../songsBackup'
 
 interface Props {
   onListen: () => void
@@ -14,6 +16,10 @@ interface Props {
   favorites?: FavoriteSong[]
   onOpenFavorite?: (song: FavoriteSong) => void
   onRemoveFavorite?: (song: FavoriteSong) => void
+  /** Adds / removes a recent song to / from the favorites. */
+  onToggleFavorite?: (song: SongRef) => void
+  /** Saves the merged lists after importing an exported songs file. */
+  onImportSongs?: (songs: SavedSongs) => void
 }
 
 export function HomeScreen({
@@ -25,6 +31,8 @@ export function HomeScreen({
   favorites = [],
   onOpenFavorite,
   onRemoveFavorite,
+  onToggleFavorite,
+  onImportSongs,
 }: Props) {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
@@ -32,7 +40,8 @@ export function HomeScreen({
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (query.trim()) onSearch(query.trim())
+    // An empty search opens the song search screen (song / singer fields, 🎙️).
+    onSearch(query.trim())
   }
 
   return (
@@ -95,24 +104,39 @@ export function HomeScreen({
         <section className="recent" aria-labelledby="recent-heading">
           <h2 id="recent-heading">{t('recentSongs')}</h2>
           <ul>
-            {recent.map((song) => (
-              <li key={`${song.title}\u0000${song.artist}`}>
-                <button type="button" className="song-item" onClick={() => onOpenRecent?.(song)}>
-                  <bdi dir="auto" className="recent-title">
-                    {song.title}
-                  </bdi>
-                  {song.artist && (
-                    <bdi dir="auto" className="recent-artist">
-                      {song.artist}
+            {recent.map((song) => {
+              const favorite = favorites.some((f) => sameFavorite(f, song))
+              return (
+                <li key={`${song.title}\u0000${song.artist}`} className="favorite-item">
+                  <button type="button" className="song-item" onClick={() => onOpenRecent?.(song)}>
+                    <bdi dir="auto" className="recent-title">
+                      {song.title}
                     </bdi>
+                    {song.artist && (
+                      <bdi dir="auto" className="recent-artist">
+                        {song.artist}
+                      </bdi>
+                    )}
+                  </button>
+                  {onToggleFavorite && (
+                    <button
+                      type="button"
+                      className="recent-favorite"
+                      onClick={() => onToggleFavorite(song)}
+                      aria-pressed={favorite}
+                      aria-label={t('favoriteSong', { title: song.title })}
+                    >
+                      <span aria-hidden="true">{favorite ? '❤️' : '♡'}</span>
+                    </button>
                   )}
-                </button>
-              </li>
-            ))}
+                </li>
+              )
+            })}
           </ul>
         </section>
       )}
       <InstallPrompt />
+      <AboutSection favorites={favorites} recent={recent} onImport={onImportSongs} />
     </main>
   )
 }

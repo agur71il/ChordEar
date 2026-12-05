@@ -1,25 +1,46 @@
 import { getApps, initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { onRequest } from 'firebase-functions/v2/https';
+import { createItunesAliasFinder } from './adapters/lyrics/itunesAliases';
 import { createDefaultRecognitionChain } from './adapters/recognition';
+import type { VideoInfo } from './adapters/video/youtube';
 import { FirestoreCache } from './cache';
+import { createCandidatesService } from './candidatesService';
+import type { FeedbackStore } from './feedback';
 import { createDefaultLimiters, createHandlers, isAllowedOrigin, routeName, type HandlerRequest, type Handlers } from './handlers';
+import { createSearchService } from './searchService';
 import { createDefaultSongDeps } from './songService';
+import { createVideoService } from './videoService';
 
 let handlers: Handlers | undefined;
 
 /** Built on first request so that loading the module (deploy analysis, tests) never touches firebase-admin. */
 function getHandlers(): Handlers {
   if (!handlers) {
-    const cache = new FirestoreCache(() => {
+    const db = () => {
       if (getApps().length === 0) initializeApp();
       return getFirestore();
-    });
+    };
+    const cache = new FirestoreCache(db);
+    // `feedback/{auto-id}`; read with `npm run feedback:report` (clients have no access, see firestore.rules).
+    const feedbackStore: FeedbackStore = {
+      add: async (record) => (await db().collection('feedback').add({ ...record, createdAt: FieldValue.serverTimestamp() })).id,
+    };
+    const songDeps = createDefaultSongDeps(cache);
     handlers = createHandlers({
       recognizer: createDefaultRecognitionChain(),
-      song: { ...createDefaultSongDeps(cache), onCacheError: (e) => logger.warn('song cache failed', String(e)) },
+      song: { ...songDeps, onCacheError: (e) => logger.warn('song cache failed', String(e)) },
+      search: createSearchService(),
+      candidates: createCandidatesService({ chordSources: songDeps.chordSources ?? [], findAliases: createItunesAliasFinder() }),
+      video: createVideoService({
+        cache: new FirestoreCache<VideoInfo>(db, { collection: 'videos' }),
+        ...(process.env.YOUTUBE_API_KEY ? { apiKey: process.env.YOUTUBE_API_KEY } : {}),
+        log: (message, data) => logger.warn(message, data),
+      }),
       ...createDefaultLimiters(),
+      feedbackStore,
+      ipSalt: process.env.FEEDBACK_IP_SALT || process.env.GCLOUD_PROJECT || 'chordear',
       log: (message, data) => logger.info(message, data),
     });
   }

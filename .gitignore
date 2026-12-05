@@ -40,3 +40,7 @@ lib
 # Vercel build output / link
 .vercel
 
+# Feedback report output (contains user comments)
+feedback.csv
+feedback*.json
+

@@ -1,0 +1,293 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { SearchQuery, SearchResult } from '../api/types'
+import { loadPlayAlong, savePlayAlong, searchQueryFor, type SongFields } from '../searchQuery'
+import { SpeechError, getSpeechRecognition, parseSpokenQuery, recognizeSongSpeech, type SpeechRecognitionCtor } from '../speech'
+
+interface Props {
+  search: (query: SearchQuery) => Promise<SearchResult[]>
+  initial?: Partial<SongFields>
+  /** Search right away with `initial` (e.g. the home screen's search box). */
+  autoRun?: boolean
+  /** Opens a result; `play`: also play the song in the background. */
+  onOpen: (result: SearchResult, play: boolean) => void
+  /** "Find lyrics / chords anyway": the helper search for these names. */
+  onHelper?: (fields: SongFields, play: boolean) => void
+  onBack: () => void
+  errorMessage: (error: unknown) => string
+  /** E.g. "couldn't load that song". */
+  message?: string
+  /** Id of the result being opened (the list is disabled meanwhile). */
+  opening?: string
+  /** Speech recognizer (injectable for tests); null hides the 🎙️ button. */
+  speech?: SpeechRecognitionCtor | null
+}
+
+function formatDuration(ms: number): string {
+  const s = Math.round(ms / 1000)
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+type State =
+  | { name: 'idle' }
+  | { name: 'loading' }
+  | { name: 'done'; results: SearchResult[]; fields: SongFields }
+  | { name: 'error'; message: string }
+
+/** New-song search: song and/or artist (typed or spoken), "play it too" toggle, and the results. */
+export function SearchScreen({
+  search,
+  initial,
+  autoRun = false,
+  onOpen,
+  onHelper,
+  onBack,
+  errorMessage,
+  message,
+  opening,
+  speech = getSpeechRecognition(),
+}: Props) {
+  const { t, i18n } = useTranslation()
+  const id = useId()
+  const [title, setTitle] = useState(initial?.title ?? '')
+  const [artist, setArtist] = useState(initial?.artist ?? '')
+  const [play, setPlay] = useState(loadPlayAlong)
+  const [autoRan] = useState(() => autoRun && !!(initial?.title?.trim() || initial?.artist?.trim()))
+  const [state, setState] = useState<State>(() => (autoRan ? { name: 'loading' } : { name: 'idle' }))
+  const [listening, setListening] = useState(false)
+  const [speechMessage, setSpeechMessage] = useState<string | null>(null)
+  const [missing, setMissing] = useState(false)
+  const titleRef = useRef<HTMLInputElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const requestRef = useRef(0)
+  const speechAbortRef = useRef<AbortController | null>(null)
+
+  const fetchResults = async (fields: SongFields): Promise<State> => {
+    try {
+      return { name: 'done', results: await search(searchQueryFor(fields)), fields }
+    } catch (error) {
+      return { name: 'error', message: errorMessage(error) }
+    }
+  }
+
+  const run = async (fields: SongFields) => {
+    if (!fields.title.trim() && !fields.artist.trim()) {
+      setMissing(true)
+      titleRef.current?.focus()
+      return
+    }
+    setMissing(false)
+    const request = ++requestRef.current
+    setState({ name: 'loading' })
+    const next = await fetchResults(fields)
+    if (request === requestRef.current) setState(next)
+  }
+
+  useEffect(() => {
+    if (!autoRan) {
+      titleRef.current?.focus()
+      return
+    }
+    // Searching already: keep the on-screen keyboard closed so the results are visible.
+    headingRef.current?.focus()
+    const request = ++requestRef.current
+    void fetchResults({ title: initial?.title ?? '', artist: initial?.artist ?? '' }).then((next) => {
+      if (request === requestRef.current) setState(next)
+    })
+    // Mount only: later searches are started by the user.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => () => speechAbortRef.current?.abort(), [])
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    void run({ title, artist })
+  }
+
+  const togglePlay = (on: boolean) => {
+    setPlay(on)
+    savePlayAlong(on)
+  }
+
+  const sayIt = async () => {
+    if (listening) {
+      speechAbortRef.current?.abort()
+      return
+    }
+    const abort = new AbortController()
+    speechAbortRef.current = abort
+    setSpeechMessage(null)
+    setListening(true)
+    try {
+      const text = await recognizeSongSpeech(i18n.language, speech, abort.signal)
+      if (abort.signal.aborted) return
+      if (!text) {
+        setSpeechMessage(t('speechNothing'))
+        return
+      }
+      const fields = parseSpokenQuery(text)
+      setTitle(fields.title)
+      setArtist(fields.artist)
+      void run(fields)
+    } catch (error) {
+      const kind = error instanceof SpeechError ? error.kind : 'error'
+      setSpeechMessage(kind === 'denied' ? t('speechDenied') : kind === 'network' ? t('networkError') : t('speechError'))
+    } finally {
+      if (speechAbortRef.current === abort) speechAbortRef.current = null
+      setListening(false)
+    }
+  }
+
+  return (
+    <main className="screen search-screen">
+      <header className="search-header">
+        <button type="button" className="back-button" onClick={onBack} aria-label={t('home')} title={t('home')}>
+          <span aria-hidden="true">🎤</span>
+        </button>
+        <h1 ref={headingRef} tabIndex={-1}>
+          {t('findSong')}
+        </h1>
+      </header>
+
+      <form className="search-form" role="search" aria-label={t('findSong')} onSubmit={submit} noValidate>
+        <label className="field" htmlFor={`${id}-title`}>
+          <span>{t('songField')}</span>
+        </label>
+        <input
+          id={`${id}-title`}
+          ref={titleRef}
+          type="search"
+          dir="auto"
+          enterKeyHint="search"
+          autoComplete="off"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={t('songPlaceholder')}
+          aria-invalid={missing || undefined}
+          aria-describedby={missing ? `${id}-missing` : undefined}
+        />
+        <label className="field" htmlFor={`${id}-artist`}>
+          <span>{t('artistField')}</span>
+        </label>
+        <input
+          id={`${id}-artist`}
+          type="search"
+          dir="auto"
+          enterKeyHint="search"
+          autoComplete="off"
+          value={artist}
+          onChange={(e) => setArtist(e.target.value)}
+          placeholder={t('artistPlaceholder')}
+        />
+        {missing && (
+          <p id={`${id}-missing`} className="message" role="alert">
+            {t('songOrArtistRequired')}
+          </p>
+        )}
+        <label className="play-along">
+          <input type="checkbox" role="switch" checked={play} onChange={(e) => togglePlay(e.target.checked)} />
+          <span>{t('playAlong')}</span>
+        </label>
+        <div className="search-actions">
+          {speech && (
+            <button
+              type="button"
+              className={`say-button${listening ? ' listening' : ''}`}
+              onClick={() => void sayIt()}
+              aria-pressed={listening}
+            >
+              <span aria-hidden="true">🎙️ </span>
+              {listening ? t('speechListening') : t('sayIt')}
+            </button>
+          )}
+          <button type="submit" className="primary">
+            {t('search')}
+          </button>
+        </div>
+        {speechMessage && (
+          <p className="message" role="alert">
+            {speechMessage}
+          </p>
+        )}
+      </form>
+
+      {message && (
+        <p className="message" role="alert">
+          {message}
+        </p>
+      )}
+
+      <section className="search-results" aria-labelledby={`${id}-results`} aria-busy={state.name === 'loading'}>
+        <h2 id={`${id}-results`} className="visually-hidden">
+          {t('searchResults')}
+        </h2>
+        <p className="search-status" role="status">
+          {state.name === 'loading' && t('searching')}
+          {state.name === 'done' && state.results.length > 0 && t('resultsCount', { count: state.results.length })}
+        </p>
+        {state.name === 'error' && (
+          <p className="message" role="alert">
+            {state.message}
+          </p>
+        )}
+        {state.name === 'done' && state.results.length === 0 && (
+          <div className="search-empty">
+            <p>{t('noResults')}</p>
+            {onHelper && (
+              <button type="button" className="link-button" onClick={() => onHelper(state.fields, play)}>
+                {t('findLyricsChordsAnyway')}
+              </button>
+            )}
+          </div>
+        )}
+        {state.name === 'done' && state.results.length > 0 && (
+          <ul className="result-list">
+            {state.results.map((result) => (
+              <li key={`${result.source}:${result.id}`}>
+                <button
+                  type="button"
+                  className="result-item"
+                  onClick={() => onOpen(result, play)}
+                  disabled={opening !== undefined}
+                  aria-busy={opening === result.id || undefined}
+                >
+                  {result.artworkUrl ? (
+                    <img className="artwork" src={result.artworkUrl} alt="" width={48} height={48} loading="lazy" />
+                  ) : (
+                    <span className="artwork placeholder" aria-hidden="true">
+                      🎵
+                    </span>
+                  )}
+                  <span className="result-text">
+                    <bdi dir="auto" className="result-title">
+                      {result.title}
+                    </bdi>
+                    <bdi dir="auto" className="result-artist">
+                      {result.artist}
+                      {result.album ? ` · ${result.album}` : ''}
+                    </bdi>
+                  </span>
+                  {opening === result.id ? (
+                    <span className="result-duration">{t('loading')}</span>
+                  ) : (
+                    result.durationMs !== undefined && (
+                      <bdi dir="ltr" className="result-duration">
+                        {formatDuration(result.durationMs)}
+                      </bdi>
+                    )
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {state.name === 'done' && state.results.length > 0 && onHelper && (
+          <button type="button" className="link-button" onClick={() => onHelper(state.fields, play)}>
+            {t('notInList')}
+          </button>
+        )}
+      </section>
+    </main>
+  )
+}

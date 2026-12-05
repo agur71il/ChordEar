@@ -1,0 +1,51 @@
+import { describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import App, { KEY_DETECT_MS } from './App'
+import type { Api, RecordFn } from './api/types'
+import { demoSong } from './api/demo'
+import { encodeWav16 } from './audio/wav'
+import { renderChords, SYNTH_RATE } from './test/synth'
+
+const chordsOfLine = (index: number) =>
+  Array.from(screen.getAllByRole('listitem')[index]!.querySelectorAll('.chord bdi')).map((b) => b.textContent)
+
+/** The demo song played 2 semitones higher than its sheet, from song position `fromMs`. */
+const transposedClip = (fromMs: number, seconds = 10) =>
+  encodeWav16(renderChords(demoSong.lines, { shift: 2, fromMs, seconds, durationMs: demoSong.durationMs }), SYNTH_RATE)
+
+describe('App key matching', () => {
+  it('adjusts the key from the recording that identified the song (after the song is shown), with Undo', async () => {
+    const api: Api = {
+      recognize: vi.fn(async () => ({ title: demoSong.title, artist: demoSong.artist, offsetMs: 6_000 })),
+      getSong: vi.fn(async () => demoSong),
+    }
+    const record: RecordFn = vi.fn(async () => ({ blob: transposedClip(6_000), startedAt: 0 }))
+    render(<App api={api} record={record} now={() => 0} />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'האזן' }))
+
+    // The song shows first; the key match runs afterwards in the background.
+    expect(await screen.findByRole('heading', { name: demoSong.title })).toBeInTheDocument()
+    expect(await screen.findByText(/הטון הותאם .*\+2/)).toBeInTheDocument()
+    expect(chordsOfLine(0)).toEqual(['Bm', 'G'])
+    await user.click(screen.getByRole('button', { name: 'בטל' }))
+    expect(chordsOfLine(0)).toEqual(['Am', 'F'])
+  })
+
+  it('"Detect key" records a clip for a searched song and applies the match', async () => {
+    const api: Api = { recognize: vi.fn(async () => null), getSong: vi.fn(async () => demoSong) }
+    // A searched song isn't mic-synced, so the clip is matched without timing (histogram over the whole song).
+    const record = vi.fn<RecordFn>(async () => ({ blob: transposedClip(0, 30), startedAt: 0 }))
+    render(<App api={api} record={record} now={() => 0} />)
+    const user = userEvent.setup()
+    await user.type(screen.getByRole('searchbox'), 'demo{Enter}')
+    expect(await screen.findByRole('heading', { name: demoSong.title })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^טון / }))
+    await user.click(screen.getByRole('button', { name: 'זהה טון' }))
+    expect(record).toHaveBeenCalledWith(KEY_DETECT_MS)
+    await waitFor(() => expect(chordsOfLine(0)).toEqual(['Bm', 'G']))
+    expect(screen.getByText(/הטון הותאם .*\+2/)).toBeInTheDocument()
+  })
+})

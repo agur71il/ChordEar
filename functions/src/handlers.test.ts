@@ -1,8 +1,11 @@
-﻿import { SourceRouter } from '@chordear/core';
+import { SourceError, SourceRouter } from '@chordear/core';
 import { describe, expect, it, vi } from 'vitest';
+import { encodeChordsId } from './adapters/chords/chordsId';
 import type { RecognitionChain } from './adapters/recognition/chain';
-import { createDefaultLimiters, createHandlers, isAllowedOrigin, MAX_AUDIO_BYTES, wavStats, type HandlerDeps, type HandlerRequest } from './handlers';
+import { createDefaultLimiters, createHandlers, isAllowedOrigin, MAX_AUDIO_BYTES, parseSongRequest, routeName, wavStats, type HandlerDeps, type HandlerRequest } from './handlers';
 import type { LyricsResult } from './adapters/lyrics/lrclib';
+import { MemoryCache, songCacheKey } from './cache';
+import { hashIp, type FeedbackRecord, type FeedbackStore } from './feedback';
 import { RateLimiter } from './rateLimit';
 
 const MATCH = { title: 'Yellow', artist: 'Coldplay', durationMs: 266_000, offsetMs: 42_000, provider: 'shazam', album: 'Parachutes' };
@@ -43,7 +46,10 @@ describe('POST /api/recognize', () => {
   it('returns the match in the web Recognition shape', async () => {
     const { handlers, recognize } = setup();
     const res = await handlers.recognize(audioReq(new Uint8Array([1, 2, 3])));
-    expect(res).toEqual({ status: 200, json: { match: { title: 'Yellow', artist: 'Coldplay', durationMs: 266_000, offsetMs: 42_000 } } });
+    expect(res).toEqual({
+      status: 200,
+      json: { match: { title: 'Yellow', artist: 'Coldplay', durationMs: 266_000, offsetMs: 42_000, provider: 'shazam' } },
+    });
     expect(recognize).toHaveBeenCalledWith(expect.any(Uint8Array), 'audio/webm');
   });
 
@@ -136,6 +142,11 @@ describe('POST /api/song', () => {
     [{ title: 'x', artist: 'x', durationMs: -1 }],
     [{ title: 'x', artist: 'x', durationMs: '100' }],
     [{ title: 'x', artist: 'x', chordsSource: 'evil' }],
+    [{ title: 'x', artist: 'x', chordsId: 'not-an-id' }],
+    [{ title: 'x', artist: 'x', chordsId: Buffer.from(JSON.stringify({ source: 'tab4u', url: 'https://evil.example/x' })).toString('base64url') }],
+    [{ title: 'x', artist: 'x', chordsId: Buffer.from(JSON.stringify({ source: 'nagnu', url: 'http://169.254.169.254/' })).toString('base64url') }],
+    [{ title: 'x', artist: 'x', lyricsId: 42 }],
+    [{ title: 'x', artist: 'x', lyricsId: '../search' }],
   ])('returns 400 for invalid body #%#', async (body) => {
     const { handlers } = setup();
     expect(await handlers.song(songReq(body))).toEqual({ status: 400, json: { error: 'invalid-request' } });
@@ -145,6 +156,192 @@ describe('POST /api/song', () => {
     const { handlers } = setup({ songLimiter: new RateLimiter({ capacity: 1, windowMs: 60_000, now: () => 0 }) });
     expect((await handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay' }))).status).toBe(200);
     expect((await handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay' }))).status).toBe(429);
+  });
+
+  it('passes valid chordsId and lyricsId picks to the song service', () => {
+    const chordsId = encodeChordsId({ source: 'tab4u', url: 'https://www.tab4u.com/tabs/songs/1.html' });
+    expect(parseSongRequest({ title: ' Yellow ', artist: 'Coldplay', chordsId, lyricsId: '123' })).toEqual({
+      title: 'Yellow',
+      artist: 'Coldplay',
+      chordsId,
+      lyricsId: '123',
+    });
+  });
+});
+
+describe('POST /api/search, /api/candidates, /api/video', () => {
+  const RESULT = { id: 'itunes:1', title: 'Yellow', artist: 'Coldplay', lang: 'en', source: 'itunes' } as const;
+  const VIDEO = { provider: 'youtube', id: 'yKNxeF4KMsY', title: 'Coldplay - Yellow' } as const;
+
+  function setupText(overrides: Partial<HandlerDeps> = {}) {
+    const search = vi.fn(async () => [RESULT]);
+    const candidates = vi.fn(async () => ({ lyrics: [], chords: [] }));
+    const video = vi.fn(async (): Promise<typeof VIDEO | null> => VIDEO);
+    return { ...setup({ search, candidates, video, ...overrides }), search, candidates, video };
+  }
+
+  it('returns { results } for a search', async () => {
+    const { handlers, search } = setupText();
+    expect(await handlers.search(songReq({ query: ' yellow ', lang: 'he' }))).toEqual({ status: 200, json: { results: [RESULT] } });
+    expect(search).toHaveBeenCalledWith({ query: 'yellow', lang: 'he' });
+    await handlers.search(songReq({ title: 'Yellow', artist: 'Coldplay' }));
+    expect(search).toHaveBeenLastCalledWith({ title: 'Yellow', artist: 'Coldplay' });
+  });
+
+  it('returns candidates and the video (or null)', async () => {
+    const { handlers, candidates, video } = setupText();
+    expect(await handlers.candidates(songReq({ title: 'Yellow', artist: 'Coldplay', durationMs: 266_000.4 }))).toEqual({
+      status: 200,
+      json: { lyrics: [], chords: [] },
+    });
+    expect(candidates).toHaveBeenCalledWith({ title: 'Yellow', artist: 'Coldplay', durationMs: 266_000 });
+    expect(await handlers.video(songReq({ title: 'Yellow', artist: 'Coldplay' }))).toEqual({ status: 200, json: { video: VIDEO } });
+    video.mockResolvedValueOnce(null);
+    expect(await handlers.video(songReq({ title: 'Yellow', artist: 'Coldplay' }))).toEqual({ status: 200, json: { video: null } });
+  });
+
+  it.each([
+    ['search', {}],
+    ['search', { query: '   ' }],
+    ['search', { artist: 'Coldplay' }],
+    ['search', { query: 'x'.repeat(201) }],
+    ['search', { query: 'x', lang: 'fr' }],
+    ['search', { query: 42 }],
+    ['candidates', { artist: 'Coldplay' }],
+    ['candidates', { title: 'x', artist: 'y', durationMs: 'long' }],
+    ['video', { title: '', artist: 'y' }],
+    ['video', 'text'],
+  ] as const)('%s returns 400 for invalid body #%#', async (route, body) => {
+    const { handlers, search, candidates, video } = setupText();
+    expect(await handlers[route](songReq(body))).toEqual({ status: 400, json: { error: 'invalid-request' } });
+    expect(search).not.toHaveBeenCalled();
+    expect(candidates).not.toHaveBeenCalled();
+    expect(video).not.toHaveBeenCalled();
+  });
+
+  it.each(['search', 'candidates', 'video'] as const)('%s rate limits per IP with 429 and rejects GET', async (route) => {
+    const limiter = new RateLimiter({ capacity: 1, windowMs: 60_000, now: () => 0 });
+    const { handlers } = setupText({ searchLimiter: limiter, candidatesLimiter: limiter, videoLimiter: limiter });
+    const body = { query: 'Yellow', title: 'Yellow', artist: 'Coldplay' };
+    expect((await handlers[route](songReq(body))).status).toBe(200);
+    const res = await handlers[route](songReq(body));
+    expect(res.status).toBe(429);
+    expect(res.headers?.['Retry-After']).toBeDefined();
+    expect((await handlers[route]({ ...songReq(body), method: 'GET' })).status).toBe(405);
+  });
+
+  it('uses the documented default limits', () => {
+    const { searchLimiter, candidatesLimiter, videoLimiter } = createDefaultLimiters();
+    for (const [limiter, capacity] of [[searchLimiter, 30], [candidatesLimiter, 20], [videoLimiter, 20]] as const) {
+      for (let i = 0; i < capacity; i++) expect(limiter!.take('ip')).toBe(0);
+      expect(limiter!.take('ip')).toBeGreaterThan(0);
+    }
+  });
+
+  it('maps source failures to 502 and missing services to 501', async () => {
+    const { handlers } = setupText({ video: async () => Promise.reject(new SourceError('rate-limited', 'youtube: consent page')) });
+    expect(await handlers.video(songReq({ title: 'Yellow', artist: 'Coldplay' }))).toEqual({ status: 502, json: { error: 'video-unavailable' } });
+    expect((await setup().handlers.search(songReq({ query: 'x' }))).status).toBe(501);
+  });
+
+  it('routes the new paths', () => {
+    expect(routeName('/api/search')).toBe('search');
+    expect(routeName('/candidates')).toBe('candidates');
+    expect(routeName('/api/video/')).toBe('video');
+  });
+});
+
+describe('POST /api/feedback', () => {
+  const valid = {
+    ratings: { detection: 5, lyrics: 3, chords: 1 },
+    comment: '  chords are off by a line  ',
+    song: { title: 'Yellow', artist: 'Coldplay', lang: 'en', synced: true, durationMs: 266_000, sources: { lyrics: 'lrclib', chords: 'tab4u' }, lineCount: 40, chordLineCount: 30 },
+    context: { origin: 'mic', recognition: { provider: 'shazam', snapshot: '4s', clip: { rms: 0.1 } }, app: { version: '1.0.0' }, settings: { chordSourcesTried: ['tab4u'] } },
+    deviceId: 'b3c1a2f0-1111-4222-8333-444455556666',
+    clientTs: '2026-12-05T12:00:00.000Z',
+  };
+
+  function setupFeedback(overrides: Partial<HandlerDeps> = {}) {
+    const records: FeedbackRecord[] = [];
+    const log = vi.fn();
+    const feedbackStore: FeedbackStore = { add: async (r) => (records.push(r), `id${records.length}`) };
+    const { handlers } = setup({ feedbackStore, log, ipSalt: 'salt', ...overrides });
+    return { handlers, records, log };
+  }
+
+  it('stores the rating with a hashed IP, logs it and returns 201 {id}', async () => {
+    const { handlers, records, log } = setupFeedback();
+    expect(await handlers.feedback(songReq(valid))).toEqual({ status: 201, json: { id: 'id1' } });
+    const [record] = records;
+    expect(record).toMatchObject({ ratings: { detection: 5, lyrics: 3, chords: 1 }, comment: 'chords are off by a line', song: valid.song, context: valid.context, deviceId: valid.deviceId });
+    expect(record!.ipHash).toBe(hashIp('1.2.3.4', 'salt'));
+    expect(JSON.stringify(record)).not.toContain('1.2.3.4');
+    expect(log).toHaveBeenCalledWith('feedback', expect.objectContaining({ id: 'id1', ratings: valid.ratings, sources: valid.song.sources, origin: 'mic', provider: 'shazam' }));
+  });
+
+  it('adds what the server cache holds for the song', async () => {
+    const cache = new MemoryCache();
+    await cache.set(songCacheKey({ title: 'Yellow', artist: 'Coldplay' }), { title: 'Yellow', artist: 'Coldplay', lang: 'en', synced: false, lines: [], sources: { chords: 'nagnu' } });
+    const { handlers, records } = setupFeedback({
+      song: { lyrics: new SourceRouter<LyricsResult>([]), chords: new SourceRouter([]), cache },
+    });
+    expect((await handlers.feedback(songReq(valid))).status).toBe(201);
+    expect(records[0]!.server).toEqual({ cached: true, sources: { chords: 'nagnu' }, synced: false, lineCount: 0 });
+  });
+
+  it('accepts a comment without ratings and a raw JSON body', async () => {
+    const { handlers, records } = setupFeedback();
+    const body = Buffer.from(JSON.stringify({ comment: 'wrong song', song: { title: 'x', artist: '' } }));
+    expect((await handlers.feedback({ ...songReq(null), body })).status).toBe(201);
+    expect(records[0]).toMatchObject({ ratings: {}, comment: 'wrong song', context: {} });
+  });
+
+  it.each([
+    ['not an object', 'text'],
+    ['no rating nor comment', { ...valid, ratings: {}, comment: '   ' }],
+    ['rating 0', { ...valid, ratings: { lyrics: 0 } }],
+    ['rating 6', { ...valid, ratings: { lyrics: 6 } }],
+    ['fractional rating', { ...valid, ratings: { lyrics: 2.5 } }],
+    ['string rating', { ...valid, ratings: { lyrics: '3' } }],
+    ['unknown category', { ...valid, ratings: { tempo: 3 } }],
+    ['long comment', { ...valid, comment: 'x'.repeat(1001) }],
+    ['missing song', { ...valid, song: undefined }],
+    ['empty title', { ...valid, song: { ...valid.song, title: ' ' } }],
+    ['long source', { ...valid, song: { ...valid.song, sources: { chords: 'x'.repeat(65) } } }],
+    ['unknown top-level key', { ...valid, extra: 1 }],
+    ['bad context key', { ...valid, context: { 'a.b': 1 } }],
+    ['deep context', { ...valid, context: { a: { b: { c: { d: { e: 1 } } } } } }],
+    ['long context string', { ...valid, context: { a: 'x'.repeat(501) } }],
+    ['bad device id', { ...valid, deviceId: 'a b' }],
+    ['bad clientTs', { ...valid, clientTs: 'yesterday' }],
+  ])('returns 400 for %s', async (_, body) => {
+    const { handlers, records } = setupFeedback();
+    expect(await handlers.feedback(songReq(body))).toEqual({ status: 400, json: { error: 'invalid-request' } });
+    expect(records).toHaveLength(0);
+  });
+
+  it('rejects bodies over 16 KB with 413', async () => {
+    const { handlers } = setupFeedback();
+    const big = { ...valid, context: { notes: Array.from({ length: 40 }, () => 'x'.repeat(450)) } };
+    expect((await handlers.feedback(songReq(big))).status).toBe(413);
+  });
+
+  it('rate limits 10 per minute per IP by default', async () => {
+    const { handlers } = setupFeedback({ feedbackLimiter: createDefaultLimiters().feedbackLimiter });
+    for (let i = 0; i < 10; i++) expect((await handlers.feedback(songReq(valid))).status).toBe(201);
+    expect((await handlers.feedback(songReq(valid))).status).toBe(429);
+    expect((await handlers.feedback(songReq(valid, '9.9.9.9'))).status).toBe(201);
+  });
+
+  it('rejects GET and returns 500 when the store fails', async () => {
+    const { handlers } = setupFeedback({ feedbackStore: { add: async () => Promise.reject(new Error('down')) } });
+    expect((await handlers.feedback({ ...songReq(valid), method: 'GET' })).status).toBe(405);
+    expect(await handlers.feedback(songReq(valid))).toEqual({ status: 500, json: { error: 'internal' } });
+  });
+
+  it('is routed from /api/feedback', () => {
+    expect(routeName('/api/feedback')).toBe('feedback');
+    expect(routeName('/feedback')).toBe('feedback');
   });
 });
 

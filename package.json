@@ -15,7 +15,9 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build"
+    "check": "node tools/check-parallel.mjs",
+    "check:serial": "npm run typecheck && npm run lint && npm test && npm run build",
+    "feedback:report": "node tools/feedback-report.mjs"
   },
   "devDependencies": {
     "vitest": "^4.0.0"

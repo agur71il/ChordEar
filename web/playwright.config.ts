@@ -13,6 +13,9 @@ export default defineConfig({
   timeout: 45_000,
   expect: { timeout: 5_000 },
   fullyParallel: true,
+  // Timing-sensitive (real 10 s recordings, sync assertions): don't oversubscribe the machine.
+  // PW_WORKERS overrides (e.g. PW_WORKERS=4).
+  workers: process.env.PW_WORKERS ? Number(process.env.PW_WORKERS) : process.env.CI ? 3 : '50%',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',

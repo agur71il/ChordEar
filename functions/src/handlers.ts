@@ -1,6 +1,15 @@
+import { SourceError } from '@chordear/core';
+import { decodeChordsId, MAX_CHORDS_ID_LENGTH } from './adapters/chords/chordsId';
+import { LRCLIB_ID } from './adapters/lyrics/lrclib';
 import type { RecognitionChain } from './adapters/recognition/chain';
+import type { VideoRequest } from './adapters/video/youtube';
+import { songCacheKey } from './cache';
+import type { CandidatesFn, CandidatesRequest } from './candidatesService';
+import { hashIp, logOnlyFeedbackStore, MAX_FEEDBACK_BYTES, parseFeedback, type FeedbackRecord, type FeedbackStore } from './feedback';
 import { RateLimiter } from './rateLimit';
+import type { SearchFn, SearchRequest } from './searchService';
 import { CHORDS_SOURCE_IDS, getSong, type SongRequest, type SongServiceDeps } from './songService';
+import type { VideoFn } from './videoService';
 
 export interface HandlerRequest {
   method: string;
@@ -28,14 +37,32 @@ const AUDIO_TYPE = /^(audio\/[\w.+-]+|video\/(webm|mp4)|application\/octet-strea
 export interface HandlerDeps {
   recognizer: RecognitionChain;
   song: SongServiceDeps;
+  /** Text search (iTunes + LRCLIB); omitted = 501. */
+  search?: SearchFn;
+  /** Lyrics/chords candidates for a manual pick; omitted = 501. */
+  candidates?: CandidatesFn;
+  /** YouTube lookup; omitted = 501. */
+  video?: VideoFn;
   recognizeLimiter?: RateLimiter;
   songLimiter?: RateLimiter;
+  feedbackLimiter?: RateLimiter;
+  searchLimiter?: RateLimiter;
+  candidatesLimiter?: RateLimiter;
+  videoLimiter?: RateLimiter;
+  /** Where ratings go; default: log only. */
+  feedbackStore?: FeedbackStore;
+  /** Salt for hashing client IPs in feedback records (never stored raw). */
+  ipSalt?: string;
   log?: (message: string, data?: unknown) => void;
 }
 
 export interface Handlers {
   recognize: Handler;
   song: Handler;
+  feedback: Handler;
+  search: Handler;
+  candidates: Handler;
+  video: Handler;
 }
 
 function header(req: HandlerRequest, name: string): string | undefined {
@@ -78,30 +105,102 @@ function parseJsonBody(body: HandlerRequest['body']): unknown {
 const isText = (v: unknown, allowEmpty: boolean): v is string =>
   typeof v === 'string' && v.length <= MAX_TEXT_LENGTH && (allowEmpty || v.trim().length > 0);
 
-/** Validates the /song body; returns null when invalid. */
-export function parseSongRequest(body: unknown): SongRequest | null {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
-  const { title, artist, durationMs, chordsSource } = body as Record<string, unknown>;
+const isDuration = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= MAX_DURATION_MS;
+
+const asObject = (body: unknown): Record<string, unknown> | null =>
+  typeof body === 'object' && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
+
+/** `{ title, artist, durationMs? }` shared by /song, /candidates and /video; null when invalid. */
+function parseSongNames(body: Record<string, unknown>): CandidatesRequest | null {
+  const { title, artist, durationMs } = body;
   if (!isText(title, false) || !isText(artist, true)) return null;
-  if (
-    durationMs !== undefined &&
-    (typeof durationMs !== 'number' || !Number.isFinite(durationMs) || durationMs <= 0 || durationMs > MAX_DURATION_MS)
-  ) {
-    return null;
-  }
-  if (chordsSource !== undefined && !(CHORDS_SOURCE_IDS as readonly unknown[]).includes(chordsSource)) return null;
+  if (durationMs !== undefined && !isDuration(durationMs)) return null;
   return {
     title: title.trim(),
     artist: artist.trim(),
     ...(durationMs !== undefined ? { durationMs: Math.round(durationMs) } : {}),
-    ...(chordsSource !== undefined ? { chordsSource: chordsSource as string } : {}),
   };
+}
+
+/** Validates the /song body; returns null when invalid (including a chordsId whose URL is not on its site). */
+export function parseSongRequest(body: unknown): SongRequest | null {
+  const object = asObject(body);
+  const names = object && parseSongNames(object);
+  if (!object || !names) return null;
+  const { chordsSource, chordsId, lyricsId } = object;
+  if (chordsSource !== undefined && !(CHORDS_SOURCE_IDS as readonly unknown[]).includes(chordsSource)) return null;
+  if (chordsId !== undefined && (typeof chordsId !== 'string' || chordsId.length > MAX_CHORDS_ID_LENGTH || !decodeChordsId(chordsId))) {
+    return null;
+  }
+  if (lyricsId !== undefined && (typeof lyricsId !== 'string' || !LRCLIB_ID.test(lyricsId))) return null;
+  return {
+    ...names,
+    ...(chordsSource !== undefined ? { chordsSource: chordsSource as string } : {}),
+    ...(chordsId !== undefined ? { chordsId: chordsId as string } : {}),
+    ...(lyricsId !== undefined ? { lyricsId: lyricsId as string } : {}),
+  };
+}
+
+/** `{ query?, title?, artist?, lang? }` with a non-empty query or title; null when invalid. */
+export function parseSearchRequest(body: unknown): SearchRequest | null {
+  const object = asObject(body);
+  if (!object) return null;
+  const { query, title, artist, lang } = object;
+  for (const v of [query, title, artist]) if (v !== undefined && !isText(v, true)) return null;
+  if (lang !== undefined && lang !== 'he' && lang !== 'en') return null;
+  const q = (query as string | undefined)?.trim() ?? '';
+  const t = (title as string | undefined)?.trim() ?? '';
+  const a = (artist as string | undefined)?.trim() ?? '';
+  if (!q && !t) return null;
+  return {
+    ...(q ? { query: q } : {}),
+    ...(t ? { title: t } : {}),
+    ...(a ? { artist: a } : {}),
+    ...(lang ? { lang: lang as 'he' | 'en' } : {}),
+  };
+}
+
+export function parseCandidatesRequest(body: unknown): CandidatesRequest | null {
+  const object = asObject(body);
+  return object && parseSongNames(object);
+}
+
+export function parseVideoRequest(body: unknown): VideoRequest | null {
+  return parseCandidatesRequest(body);
 }
 
 export function createHandlers(deps: HandlerDeps): Handlers {
   const log = deps.log ?? (() => {});
 
+  /** POST + rate limit + JSON validation around one service call. */
+  function jsonHandler<Q>(
+    name: string,
+    limiter: RateLimiter | undefined,
+    parse: (body: unknown) => Q | null,
+    run: ((query: Q) => Promise<unknown>) | undefined,
+  ): Handler {
+    return async (req) => {
+      if (req.method !== 'POST') return error(405, 'method-not-allowed', { Allow: 'POST' });
+      const tooMany = limited(limiter, req);
+      if (tooMany) return tooMany;
+      const query = parse(parseJsonBody(req.body));
+      if (!query) return error(400, 'invalid-request');
+      if (!run) return error(501, 'not-implemented');
+      try {
+        return { status: 200, json: await run(query) };
+      } catch (cause) {
+        log(`${name} failed`, String(cause));
+        return cause instanceof SourceError ? error(502, `${name}-unavailable`) : error(500, 'internal');
+      }
+    };
+  }
+
   return {
+    search: jsonHandler('search', deps.searchLimiter, parseSearchRequest, deps.search && (async (q) => ({ results: await deps.search!(q) }))),
+    candidates: jsonHandler('candidates', deps.candidatesLimiter, parseCandidatesRequest, deps.candidates),
+    video: jsonHandler('video', deps.videoLimiter, parseVideoRequest, deps.video && (async (q) => ({ video: await deps.video!(q) }))),
+
     async recognize(req) {
       if (req.method !== 'POST') return error(405, 'method-not-allowed', { Allow: 'POST' });
       const tooMany = limited(deps.recognizeLimiter, req);
@@ -134,6 +233,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
                   artist: match.artist,
                   ...(match.durationMs ? { durationMs: match.durationMs } : {}),
                   offsetMs: match.offsetMs,
+                  ...(match.provider ? { provider: match.provider } : {}),
                 }
               : null,
           },
@@ -159,17 +259,72 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         return error(500, 'internal');
       }
     },
+
+    async feedback(req) {
+      if (req.method !== 'POST') return error(405, 'method-not-allowed', { Allow: 'POST' });
+      const tooMany = limited(deps.feedbackLimiter, req);
+      if (tooMany) return tooMany;
+
+      if (Number(header(req, 'content-length')) > MAX_FEEDBACK_BYTES) return error(413, 'too-large');
+      const raw = req.body instanceof Uint8Array || typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? null);
+      const size = typeof raw === 'string' ? new TextEncoder().encode(raw).length : raw.length;
+      if (size > MAX_FEEDBACK_BYTES) return error(413, 'too-large');
+      const feedback = parseFeedback(parseJsonBody(req.body));
+      if (!feedback) return error(400, 'invalid-request');
+
+      const record: FeedbackRecord = { ...feedback, ipHash: hashIp(clientIp(req), deps.ipSalt ?? 'chordear') };
+      // What the server serves for this song if it is still cached (best effort; free-text searches may miss).
+      const cache = deps.song.cache;
+      if (cache) {
+        try {
+          const cached = await cache.get(songCacheKey({ title: feedback.song.title, artist: feedback.song.artist }));
+          record.server = cached
+            ? { cached: true, sources: cached.sources, synced: cached.synced, lineCount: cached.lines.length }
+            : { cached: false };
+        } catch {
+          // Diagnostics only.
+        }
+      }
+      try {
+        const id = await (deps.feedbackStore ?? logOnlyFeedbackStore).add(record);
+        const context = feedback.context as { origin?: unknown; recognition?: { provider?: unknown }; app?: { version?: unknown } };
+        log('feedback', {
+          id,
+          ratings: feedback.ratings,
+          song: `${feedback.song.artist} – ${feedback.song.title}`,
+          lang: feedback.song.lang,
+          synced: feedback.song.synced,
+          sources: feedback.song.sources,
+          ...(record.server ? { server: record.server } : {}),
+          origin: context.origin,
+          provider: context.recognition?.provider,
+          version: context.app?.version,
+          ...(feedback.comment ? { comment: feedback.comment.slice(0, 200) } : {}),
+        });
+        return { status: 201, json: { id } };
+      } catch (cause) {
+        log('feedback failed', String(cause));
+        return error(500, 'internal');
+      }
+    },
   };
 }
 
 /**
- * Default limits: 40 recognitions and 60 song lookups per minute per IP. The web app sends up to 3 clips
- * per listening window (progressive recognition), up to 2 windows per listen.
+ * Default limits per minute per IP: 40 recognitions and 60 song lookups (the web app sends up to 3 clips
+ * per listening window, up to 2 windows per listen), 10 feedbacks, 30 searches, 20 candidate and 20 video lookups.
  */
-export function createDefaultLimiters(): Pick<HandlerDeps, 'recognizeLimiter' | 'songLimiter'> {
+export function createDefaultLimiters(): Pick<
+  HandlerDeps,
+  'recognizeLimiter' | 'songLimiter' | 'feedbackLimiter' | 'searchLimiter' | 'candidatesLimiter' | 'videoLimiter'
+> {
   return {
     recognizeLimiter: new RateLimiter({ capacity: 40, windowMs: 60_000 }),
     songLimiter: new RateLimiter({ capacity: 60, windowMs: 60_000 }),
+    feedbackLimiter: new RateLimiter({ capacity: 10, windowMs: 60_000 }),
+    searchLimiter: new RateLimiter({ capacity: 30, windowMs: 60_000 }),
+    candidatesLimiter: new RateLimiter({ capacity: 20, windowMs: 60_000 }),
+    videoLimiter: new RateLimiter({ capacity: 20, windowMs: 60_000 }),
   };
 }
 
@@ -205,10 +360,12 @@ export function isAllowedOrigin(origin: string, projectId: string | undefined, e
   return origin === `https://${projectId}.web.app` || origin === `https://${projectId}.firebaseapp.com`;
 }
 
+const ROUTES: readonly (keyof Handlers)[] = ['recognize', 'song', 'feedback', 'search', 'candidates', 'video'];
+
 /** `/api/song` via a Hosting rewrite, `/song` when the function URL is called directly. */
 export function routeName(path: string): keyof Handlers | null {
   const name = path.split('?')[0]!.replace(/^\/api(?=\/)/, '').replace(/\/+$/, '');
-  if (name === '/recognize') return 'recognize';
-  if (name === '/song') return 'song';
-  return null;
+  return ROUTES.find((r) => name === `/${r}`) ?? null;
 }
+
+export const isRouteName = (value: unknown): value is keyof Handlers => (ROUTES as readonly unknown[]).includes(value);

@@ -9,11 +9,11 @@ export interface RecentSong {
 export const RECENT_KEY = 'chordear.recentSongs'
 export const MAX_RECENT = 10
 
-const sameSong = (a: RecentSong, b: RecentSong) =>
+export const sameSong = (a: RecentSong, b: RecentSong) =>
   a.title.trim().toLowerCase() === b.title.trim().toLowerCase() &&
   a.artist.trim().toLowerCase() === b.artist.trim().toLowerCase()
 
-function isRecentSong(value: unknown): value is RecentSong {
+export function isRecentSong(value: unknown): value is RecentSong {
   const v = value as RecentSong
   return (
     typeof v === 'object' &&
@@ -44,9 +44,9 @@ export function addRecentSong(list: RecentSong[], song: RecentSong): RecentSong[
 export function useRecentSongs() {
   const [recent, setRecent] = useState<RecentSong[]>(loadRecentSongs)
 
-  const add = useCallback((song: RecentSong) => {
+  const update = useCallback((change: (prev: RecentSong[]) => RecentSong[]) => {
     setRecent((prev) => {
-      const next = addRecentSong(prev, song)
+      const next = change(prev)
       try {
         localStorage.setItem(RECENT_KEY, JSON.stringify(next))
       } catch {
@@ -56,5 +56,8 @@ export function useRecentSongs() {
     })
   }, [])
 
-  return { recent, add }
+  const add = useCallback((song: RecentSong) => update((prev) => addRecentSong(prev, song)), [update])
+  const replace = useCallback((list: RecentSong[]) => update(() => list.slice(0, MAX_RECENT)), [update])
+
+  return { recent, add, replace }
 }

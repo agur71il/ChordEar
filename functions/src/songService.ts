@@ -9,15 +9,24 @@ import {
   type Lang,
   type SongAlias,
   type SongQuery as SourceQuery,
+  type SourceResult,
   type TimedChordLine,
 } from '@chordear/core';
+import { decodeChordsId } from './adapters/chords/chordsId';
 import { createEchordsSource } from './adapters/chords/echords';
 import { createNagnuSource } from './adapters/chords/nagnu';
 import { createTab4uSource } from './adapters/chords/tab4u';
-import type { ChordsResult } from './adapters/chords/types';
+import type { ChordsResult, ChordsSource } from './adapters/chords/types';
 import { createUltimateGuitarSource } from './adapters/chords/ultimateGuitar';
 import { createItunesAliasFinder, type AliasFinder } from './adapters/lyrics/itunesAliases';
-import { createLrclibSource, isFinalLyrics, sameNames, type LyricsResult } from './adapters/lyrics/lrclib';
+import {
+  createLrclibSource,
+  getLrclibTrack,
+  isFinalLyrics,
+  sameNames,
+  toLyricsResult,
+  type LyricsResult,
+} from './adapters/lyrics/lrclib';
 import { songCacheKey, type SongCache } from './cache';
 
 /** Must match `SongData` in web/src/api/types.ts. */
@@ -28,8 +37,12 @@ export interface SongData {
   synced: boolean;
   durationMs?: number;
   lines: TimedChordLine[];
-  /** Source ids (e.g. 'lrclib', 'tab4u'). */
-  sources: { lyrics?: string; chords?: string };
+  /** Source ids (e.g. 'lrclib', 'tab4u'), the chord sheet's URL and the LRCLIB track id when known. */
+  sources: { lyrics?: string; chords?: string; chordsUrl?: string; lyricsId?: string };
+  /** Capo the chord sheet was written for: its chord shapes sound this many semitones higher. */
+  capo?: number;
+  /** Key as written on the chord sheet, if the source states it. */
+  key?: string;
 }
 
 export interface SongRequest {
@@ -39,11 +52,19 @@ export interface SongRequest {
   durationMs?: number;
   /** Force one chords source (UI source switcher); other chord sources are not tried. */
   chordsSource?: string;
+  /** Exactly this chord sheet (an id from /api/candidates); falls back to the automatic lookup if it fails. */
+  chordsId?: string;
+  /** Exactly this LRCLIB track (decimal id); falls back to the automatic lookup if it fails. */
+  lyricsId?: string;
 }
 
 export interface SongServiceDeps {
   lyrics: SourceRouter<LyricsResult>;
   chords: SourceRouter<ChordsResult>;
+  /** Chord sites by id, for loading a picked sheet (`chordsId`). */
+  chordSources?: readonly ChordsSource[];
+  /** Loads one LRCLIB track by id (`lyricsId`). */
+  lyricsById?: (id: string) => Promise<LyricsResult | null>;
   cache?: SongCache;
   /** Called when the cache fails; the request continues without it. */
   onCacheError?: (error: unknown) => void;
@@ -63,17 +84,46 @@ export const DEFAULT_LINE_MS = 4000;
  * Priority order; SourceRouter moves sources covering the song's language to the front.
  * Per experiments/DECISIONS.md: English → Ultimate Guitar, Tab4U, E-Chords; Hebrew → Tab4U, Nagnu.
  */
-export function createDefaultChordSources() {
+export function createDefaultChordSources(): ChordsSource[] {
   return [createUltimateGuitarSource(), createTab4uSource(), createNagnuSource(), createEchordsSource()];
 }
 
 export function createDefaultSongDeps(cache?: SongCache): SongServiceDeps {
+  const chordSources = createDefaultChordSources();
   return {
     lyrics: new SourceRouter([createLrclibSource()]),
-    chords: new SourceRouter(createDefaultChordSources()),
+    chords: new SourceRouter(chordSources),
+    chordSources,
+    lyricsById: async (id) => {
+      const track = await getLrclibTrack(id);
+      return track ? toLyricsResult(track) : null;
+    },
     findAliases: createItunesAliasFinder(),
     ...(cache ? { cache } : {}),
   };
+}
+
+/** The picked sheet, or null (unknown/invalid id, source failure, not found) to fall back to the automatic lookup. */
+async function pickedChords(chordsId: string, deps: SongServiceDeps): Promise<SourceResult<ChordsResult> | null> {
+  const ref = decodeChordsId(chordsId);
+  const source = ref && deps.chordSources?.find((s) => s.id === ref.source);
+  if (!ref || !source) return null;
+  try {
+    const value = await source.fetchByUrl(ref.url);
+    return value ? { sourceId: source.id, value } : null;
+  } catch {
+    return null;
+  }
+}
+
+async function pickedLyrics(lyricsId: string, deps: SongServiceDeps): Promise<SourceResult<LyricsResult> | null> {
+  if (!deps.lyricsById) return null;
+  try {
+    const value = await deps.lyricsById(lyricsId);
+    return value && value.lines.length > 0 ? { sourceId: 'lrclib', value } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Chord sheet without lyrics timing: spread its lyric lines evenly over the song (auto-scroll fallback). */
@@ -102,9 +152,13 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
     lang,
     ...(query.durationMs ? { durationMs: query.durationMs } : {}),
   };
+  const [pinnedLyrics, pinnedChords] = await Promise.all([
+    query.lyricsId ? pickedLyrics(query.lyricsId, deps) : null,
+    query.chordsId ? pickedChords(query.chordsId, deps) : null,
+  ]);
   const [lyricsHit, chordsHit] = await Promise.all([
-    deps.lyrics.first(sourceQuery),
-    deps.chords.first(sourceQuery, query.chordsSource),
+    pinnedLyrics ? { result: pinnedLyrics } : deps.lyrics.first(sourceQuery),
+    pinnedChords ? { result: pinnedChords } : deps.chords.first(sourceQuery, query.chordsSource),
   ]);
 
   const resolved = chordsHit.result?.value;
@@ -112,7 +166,7 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
   const tried: SongAlias[] = [sourceQuery];
   const retryLyrics = async (candidates: SongAlias[]) => {
     const fresh = candidates.filter((a) => a.title.trim() && !tried.some((t) => sameNames(t, a)));
-    if (isFinalLyrics(lyricsResult?.value ?? null) || fresh.length === 0) return;
+    if (pinnedLyrics || isFinalLyrics(lyricsResult?.value ?? null) || fresh.length === 0) return;
     tried.push(...fresh);
     const [first, ...rest] = fresh;
     const retry = (
@@ -131,7 +185,7 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
   }
   // Hebrew song still without synced lyrics: LRCLIB often only has it under its Latin store names.
   const hebrewSong = lang === 'he' || containsHebrew(`${resolved?.title ?? ''} ${resolved?.artist ?? ''}`);
-  if (hebrewSong && deps.findAliases && !isFinalLyrics(lyricsResult?.value ?? null)) {
+  if (hebrewSong && deps.findAliases && !pinnedLyrics && !isFinalLyrics(lyricsResult?.value ?? null)) {
     const aliasQuery =
       !query.artist && resolved?.title && resolved.artist ? { ...sourceQuery, title: resolved.title, artist: resolved.artist } : sourceQuery;
     let aliases: SongAlias[] = [];
@@ -170,7 +224,11 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
     sources: {
       ...(lyrics ? { lyrics: lyrics.sourceId } : {}),
       ...(chords ? { chords: chords.sourceId } : {}),
+      ...(chords?.value.url ? { chordsUrl: chords.value.url } : {}),
+      ...(lyrics && lyrics.sourceId === 'lrclib' && lyrics.value.id !== undefined ? { lyricsId: String(lyrics.value.id) } : {}),
     },
+    ...(chords?.value.capo ? { capo: chords.value.capo } : {}),
+    ...(chords?.value.key ? { key: chords.value.key } : {}),
   };
 
   if (deps.cache) {

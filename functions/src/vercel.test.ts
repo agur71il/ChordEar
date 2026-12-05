@@ -19,10 +19,16 @@ describe('vercelRoute', () => {
   it.each([
     ['/api?route=recognize', 'recognize'],
     ['/api?route=song', 'song'],
+    ['/api?route=feedback', 'feedback'],
+    ['/api/feedback', 'feedback'],
     ['/api?route=health', 'health'],
     ['/api/song', 'song'],
     ['/recognize', 'recognize'],
     ['/api/song/?x=1', 'song'],
+    ['/api?route=search', 'search'],
+    ['/api?route=candidates', 'candidates'],
+    ['/api?route=video', 'video'],
+    ['/api/video', 'video'],
     ['/api', null],
     ['/api?route=evil', null],
   ])('%s -> %s', (url, expected) => {

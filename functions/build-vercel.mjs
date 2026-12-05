@@ -48,7 +48,7 @@ writeFileSync(
   JSON.stringify({
     version: 3,
     routes: [
-      { src: '^/(?:api/)?(recognize|song)/?$', dest: '/api?route=$1' },
+      { src: '^/(?:api/)?(recognize|song|feedback|search|candidates|video)/?$', dest: '/api?route=$1' },
       { src: '^/$', status: 200, dest: '/api?route=health' },
     ],
   }),

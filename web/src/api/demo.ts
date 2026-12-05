@@ -1,5 +1,5 @@
 import { alignChordsToLyrics, parseChordPro, parseLrc } from '@chordear/core'
-import type { Api, SongData } from './types'
+import type { Api, Candidates, SongData } from './types'
 
 // Original placeholder text – not a real song.
 const DEMO_LRC = `[00:02.00]שורה ראשונה של השיר
@@ -30,12 +30,60 @@ export const demoSong: SongData = {
   sources: { lyrics: 'demo', chords: 'demo' },
 }
 
+/** Alternatives offered by the demo helper search. */
+export const demoCandidates: Candidates = {
+  chords: [
+    {
+      id: 'demo-tab4u',
+      source: 'tab4u',
+      title: demoSong.title,
+      artist: demoSong.artist,
+      url: 'https://www.tab4u.com/',
+      rating: 4.5,
+      votes: 12,
+    },
+    { id: 'demo-nagnu', source: 'nagnu', title: demoSong.title, artist: demoSong.artist, url: 'https://nagnu.co.il/' },
+  ],
+  lyrics: [
+    { id: 'demo-lrclib-1', source: 'lrclib', title: demoSong.title, artist: demoSong.artist, durationMs: 30_000, synced: true },
+    { id: 'demo-lrclib-2', source: 'lrclib', title: demoSong.title, artist: demoSong.artist, synced: false },
+  ],
+}
+
 /** Offline stand-in until the backend functions are deployed. */
 export const demoApi: Api = {
   async recognize() {
     return { title: demoSong.title, artist: demoSong.artist, durationMs: demoSong.durationMs, offsetMs: 0 }
   },
-  async getSong() {
-    return demoSong
+  async getSong(query) {
+    if (!query.chordsId && !query.lyricsId) return demoSong
+    const chords = demoCandidates.chords.find((c) => c.id === query.chordsId)
+    return {
+      ...demoSong,
+      sources: {
+        ...demoSong.sources,
+        ...(chords ? { chords: chords.source, chordsUrl: chords.url } : {}),
+        ...(query.lyricsId ? { lyrics: 'lrclib', lyricsId: query.lyricsId } : {}),
+      },
+    }
+  },
+  async search() {
+    return [
+      {
+        id: 'demo-1',
+        title: demoSong.title,
+        artist: demoSong.artist,
+        album: 'דמו',
+        durationMs: demoSong.durationMs,
+        lang: 'he',
+        source: 'itunes',
+      },
+    ]
+  },
+  async candidates() {
+    return demoCandidates
+  },
+  async video() {
+    return { provider: 'youtube', id: 'demo-video', title: demoSong.title, channel: demoSong.artist, durationMs: demoSong.durationMs }
   },
 }

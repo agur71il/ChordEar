@@ -1,0 +1,52 @@
+[
+ {
+  "id": 33756008,
+  "trackName": "Coldplay - Yellow",
+  "artistName": "Coldplay",
+  "albumName": "Coldplay - Yellow",
+  "duration": 273,
+  "instrumental": false,
+  "plainLyrics": "Look at the stars\nLook how they shine for you\n",
+  "syncedLyrics": "[00:34.89] Look at the stars\n[00:37.55] Look how they shine for you\n[00:43.16] And everything you do"
+ },
+ {
+  "id": 19324084,
+  "trackName": "Coldplay - Yellow",
+  "artistName": "Coldplay",
+  "albumName": "Coldplay",
+  "duration": 267.859562,
+  "instrumental": false,
+  "plainLyrics": "Look at the stars\nLook how they shine for you\n",
+  "syncedLyrics": "[00:34.89] Look at the stars\n[00:37.55] Look how they shine for you\n[00:43.16] And everything you do"
+ },
+ {
+  "id": 24492931,
+  "trackName": "Yellow",
+  "artistName": "Coldplay",
+  "albumName": "Yellow (Coldplay)",
+  "duration": 270.889796,
+  "instrumental": false,
+  "plainLyrics": "Look at the stars\nLook how they shine for you\n",
+  "syncedLyrics": "[00:35.66] Look at the stars\n[00:38.46] Look how they shine for you\n[00:40.36] "
+ },
+ {
+  "id": 6565023,
+  "trackName": "Coldplay - Yellow (Official Video)",
+  "artistName": "Coldplay",
+  "albumName": "Coldplay",
+  "duration": 272,
+  "instrumental": false,
+  "plainLyrics": "Look at the stars\nLook how they shine for you\n",
+  "syncedLyrics": "[00:35.23] Look at the stars\n[00:38.23] Look how they shine for you\n[00:43.78] And everything you do"
+ },
+ {
+  "id": 22879460,
+  "trackName": "Coldplay - Yellow (Live in Madrid 2011)",
+  "artistName": "Coldplay",
+  "albumName": "Coldplay Videos",
+  "duration": 272,
+  "instrumental": false,
+  "plainLyrics": "Look at the stars\nLook how they shine for you\n",
+  "syncedLyrics": "[00:33.46] Look at the stars\n[00:36.17] Look how they shine for you\n[00:41.81] And everything you do"
+ }
+]

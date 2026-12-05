@@ -6,6 +6,8 @@ export interface Recognition {
   durationMs?: number
   /** Song position at the start of the recorded clip. */
   offsetMs: number
+  /** Recognizer that matched (e.g. 'shazam', 'audd'), when the backend reports it. */
+  provider?: string
 }
 
 export interface SongData {
@@ -15,7 +17,11 @@ export interface SongData {
   synced: boolean
   durationMs?: number
   lines: TimedChordLine[]
-  sources: { lyrics?: string; chords?: string }
+  sources: { lyrics?: string; chords?: string; chordsUrl?: string; lyricsId?: string }
+  /** Capo the chord sheet was written for: its chord shapes sound this many semitones higher. */
+  capo?: number
+  /** Key as written on the chord sheet, if the source states it. */
+  key?: string
 }
 
 export interface SongQuery {
@@ -24,11 +30,78 @@ export interface SongQuery {
   durationMs?: number
   /** Preferred chord site id (e.g. 'tab4u', 'ultimate-guitar'). */
   chordsSource?: string
+  /** Exact chord sheet picked in the helper search (`ChordsCandidate.id`). */
+  chordsId?: string
+  /** Exact lyrics picked in the helper search (`LyricsCandidate.id`). */
+  lyricsId?: string
+}
+
+/** `/api/search`: free text (`query`) and/or song `title` / `artist`. */
+export interface SearchQuery {
+  query?: string
+  title?: string
+  artist?: string
+  lang?: Lang
+}
+
+export interface SearchResult {
+  id: string
+  title: string
+  artist: string
+  album?: string
+  durationMs?: number
+  artworkUrl?: string
+  lang: 'he' | 'en'
+  source: 'itunes' | 'lrclib'
+}
+
+export interface CandidatesQuery {
+  title: string
+  artist: string
+  durationMs?: number
+}
+
+export interface LyricsCandidate {
+  id: string
+  source: 'lrclib'
+  title: string
+  artist: string
+  durationMs?: number
+  synced: boolean
+}
+
+export interface ChordsCandidate {
+  id: string
+  source: 'tab4u' | 'nagnu' | 'ultimate-guitar' | 'e-chords'
+  title: string
+  artist: string
+  url: string
+  rating?: number
+  votes?: number
+}
+
+export interface Candidates {
+  lyrics: LyricsCandidate[]
+  chords: ChordsCandidate[]
+}
+
+export interface Video {
+  provider: 'youtube'
+  id: string
+  title: string
+  channel?: string
+  durationMs?: number
 }
 
 export interface Api {
   recognize(audio: Blob): Promise<Recognition | null>
   getSong(query: SongQuery): Promise<SongData | null>
+  /** Song search for the new-song search screen (optional: older backends / test fakes lack it). */
+  search?(query: SearchQuery): Promise<SearchResult[]>
+  /** Alternative lyrics / chord sheets for the helper ("fix the song") search. */
+  candidates?(query: CandidatesQuery): Promise<Candidates>
+  /** A video of the song for background playback. */
+  video?(query: CandidatesQuery): Promise<Video | null>
 }
 
 export interface Recording {

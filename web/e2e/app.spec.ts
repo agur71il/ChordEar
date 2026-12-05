@@ -7,6 +7,7 @@ import {
   he,
   lyrics,
   openApp,
+  openFirstResult,
   requireMic,
   searchDemoSong,
   test,
@@ -100,6 +101,7 @@ test('language switch flips direction and labels to English', async ({ page }) =
   // Song lyrics stay RTL (Hebrew song) while the UI is English.
   await page.getByRole('searchbox', { name: 'Or search a song / artist…' }).fill(DEMO_TITLE)
   await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await openFirstResult(page)
   await expect(page.getByRole('button', { name: /^Key Am, capo 0$/ })).toBeVisible()
   await expect(lyrics(page)).toHaveAttribute('dir', 'rtl')
 })
@@ -165,8 +167,10 @@ test.describe('sync by long press', () => {
     expect(await currentLineIndex(page)).toBe(-1)
     await expect(page.getByRole('button', { name: he.play })).toBeVisible()
 
+    // Watch for the (short-lived) toast before pressing, so a slow machine can't miss it.
+    const toast = page.getByText(he.syncedToLine).waitFor({ state: 'visible', timeout: 10_000 })
     await press(page, 4, 900)
-    await expect(page.getByText(he.syncedToLine)).toBeVisible()
+    await toast
     await expect.poll(() => currentLineIndex(page)).toBe(4)
     await expect(page.getByRole('button', { name: 'השהה' })).toBeVisible()
   })

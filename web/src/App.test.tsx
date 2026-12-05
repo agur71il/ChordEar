@@ -7,6 +7,7 @@ import type { Api, RecordFn, Recording } from './api/types'
 import { demoSong } from './api/demo'
 import { MicError } from './hooks/recorder'
 import { encodeWav16 } from './audio/wav'
+import type { PostFeedback } from './feedback/queue'
 
 const englishSong = {
   ...demoSong,
@@ -275,7 +276,7 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'בית' }))
 
     const recent = screen.getByRole('region', { name: 'שירים אחרונים' })
-    const item = within(recent).getByRole('button', { name: /Example Song/ })
+    const item = within(recent).getByRole('button', { name: /^Example Song/ })
     expect(item.querySelector('bdi')).toHaveAttribute('dir', 'auto')
     await user.click(item)
     expect(await screen.findByRole('heading', { name: 'Example Song' })).toBeInTheDocument()
@@ -383,5 +384,40 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: 'האזן' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(api.recognize).not.toHaveBeenCalled()
+  })
+
+  it('sends a rating with the song, recognition and playback context', async () => {
+    const postFeedback = vi.fn<PostFeedback>(async () => 'ok')
+    const api: Api = {
+      recognize: vi.fn(async () => ({ title: demoSong.title, artist: demoSong.artist, offsetMs: 6_500, provider: 'shazam' })),
+      getSong: vi.fn(async () => demoSong),
+    }
+    const record = vi.fn<RecordFn>(async () => ({ blob: wavOf(0.5), startedAt: 0 }))
+    render(<App api={api} record={record} now={() => 0} debug={false} postFeedback={postFeedback} />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'האזן' }))
+    await user.click(await screen.findByRole('button', { name: 'דרג את השיר' }))
+    const dialog = screen.getByRole('dialog', { name: 'דרג את השיר' })
+    await user.click(within(within(dialog).getByRole('radiogroup', { name: 'זיהוי השיר' })).getByRole('radio', { name: '4 מתוך 5' }))
+    await user.click(within(dialog).getByRole('button', { name: 'שלח' }))
+
+    expect(screen.getByRole('status')).toHaveTextContent('תודה על המשוב!')
+    expect(postFeedback).toHaveBeenCalledTimes(1)
+    const payload = postFeedback.mock.calls[0]![0]
+    expect(payload).toMatchObject({
+      ratings: { detection: 4 },
+      song: { title: demoSong.title, lang: 'he', synced: true, sources: { lyrics: 'demo', chords: 'demo' }, lineCount: 7 },
+      context: {
+        origin: 'mic',
+        recognition: { provider: 'shazam', offsetMs: 6_500, snapshot: '10s', attempt: 1, recognizeCalls: 1 },
+        playback: { positionMs: 6_500, lineIndex: 1, paused: false, longPressResyncs: 0, micResyncs: 0 },
+        settings: { transpose: 0, capo: 0, fontSize: 20, chordsSource: 'demo', chordSourcesTried: [] },
+        app: { uiLang: 'he', online: true },
+      },
+    })
+    expect(payload.context.recognition!.clip!.rms).toBeGreaterThan(0.3)
+    expect(payload.deviceId).toMatch(/^[\w-]+$/)
+    // Remembered per song: the header star is filled now.
+    expect(screen.getByRole('button', { name: 'דרג את השיר' })).toHaveTextContent('★')
   })
 })

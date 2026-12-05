@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { DEMO_TITLE, currentLineIndex, expect, he, lyrics, openApp, requireMic, searchDemoSong, test } from './fixtures'
+import { DEMO_TITLE, currentLineIndex, expect, he, lyrics, openApp, openFirstResult, requireMic, searchDemoSong, test } from './fixtures'
 
 // Runs on the phone projects only (see playwright.config.ts).
 
@@ -88,6 +88,7 @@ test.describe('layout', () => {
     await expectNoHorizontalScroll(page, 'home (en)')
     await page.getByRole('searchbox', { name: en.search }).fill(DEMO_TITLE)
     await page.getByRole('button', { name: en.searchButton, exact: true }).click()
+    await openFirstResult(page)
     await expect(page.getByRole('button', { name: en.keyCapo })).toBeVisible()
     await expectNoHorizontalScroll(page, 'song (en)')
     await page.getByRole('button', { name: en.keyCapo }).tap()
@@ -184,4 +185,56 @@ test.describe('chord popup', () => {
       await expect(dialog).toBeHidden()
     })
   }
+})
+
+test('scrolling the lyrics while playing stops following until "back to current line"', async ({ page, browserName }) => {
+  await openApp(page)
+  await searchDemoSong(page)
+  await rotate(page)
+  // Big text: the lyrics are much taller than the screen.
+  await page.getByRole('button', { name: he.keyCapo }).tap()
+  for (let i = 0; i < 10; i++) await page.getByRole('button', { name: he.fontLarger }).tap()
+  await page.getByRole('button', { name: he.close }).tap()
+  const scrollY = () => page.evaluate(() => Math.round(window.scrollY))
+  const backButton = page.getByRole('button', { name: he.backToCurrentLine })
+
+  await page.getByRole('button', { name: he.play }).tap()
+  // Following: the page scrolls down with the song.
+  await expect.poll(() => currentLineIndex(page), { timeout: 15_000 }).toBeGreaterThanOrEqual(2)
+  await expect.poll(scrollY).toBeGreaterThan(0)
+  await expect(backButton).toBeHidden()
+
+  // The user scrolls back to the top.
+  if (browserName === 'chromium') {
+    // Real touch drags down the lyrics (mouse.wheel doesn't scroll emulated phones).
+    const cdp = await page.context().newCDPSession(page)
+    for (let drag = 0; drag < 3; drag++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 100 }] })
+      for (let y = 115; y <= 370; y += 15) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y }] })
+      }
+      // Hold still before lifting: no fling, which would swallow the next tap.
+      await page.waitForTimeout(150)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+  } else {
+    // WebKit has no wheel/touch-drag input on emulated phones: signal the gesture, then scroll.
+    await page.evaluate(() => {
+      window.dispatchEvent(new WheelEvent('wheel', { deltaY: -5_000 }))
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    })
+  }
+  await expect.poll(scrollY).toBe(0)
+  await expect(backButton).toBeVisible()
+
+  // The song keeps playing and highlighting, but the page stays where the user put it.
+  const line = await currentLineIndex(page)
+  await expect.poll(() => currentLineIndex(page), { timeout: 6_000 }).toBeGreaterThan(line)
+  await page.waitForTimeout(1_000)
+  expect(await scrollY()).toBe(0)
+
+  await backButton.tap()
+  await expect(backButton).toBeHidden()
+  await expect.poll(() => currentLineVisible(page), { timeout: 3_000 }).toBe(true)
+  expect(await scrollY()).toBeGreaterThan(0)
 })

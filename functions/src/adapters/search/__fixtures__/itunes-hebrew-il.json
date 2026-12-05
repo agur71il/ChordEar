@@ -1,0 +1,77 @@
+{
+ "resultCount": 6,
+ "results": [
+  {
+   "wrapperType": "track",
+   "kind": "song",
+   "trackId": 1450373023,
+   "artistName": "Ofra Haza",
+   "collectionName": "מנגינת הלב",
+   "trackName": "ירושלים של זהב",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/55/19/05/55190532-9eb6-a792-a4c8-1f588cdece81/7293372040276.jpg/100x100bb.jpg",
+   "trackTimeMillis": 346893,
+   "country": "ISR",
+   "primaryGenreName": "Israeli"
+  },
+  {
+   "wrapperType": "track",
+   "kind": "song",
+   "trackId": 1465719766,
+   "artistName": "Shuly Nathan",
+   "collectionName": "ירושלים של זהב",
+   "trackName": "ירושלים של זהב",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music123/v4/a2/3f/9d/a23f9d88-ab07-7219-2204-cd7315a8edb3/7293372499425.jpg/100x100bb.jpg",
+   "trackTimeMillis": 289947,
+   "country": "ISR",
+   "primaryGenreName": "Israeli"
+  },
+  {
+   "wrapperType": "track",
+   "kind": "song",
+   "trackId": 1491761615,
+   "artistName": "Naomi Shemer",
+   "collectionName": "נעמי שמר שרה נעמי שמר",
+   "trackName": "ירושלים של זהב",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music113/v4/2b/b7/7c/2bb77cb6-ef79-9ce4-372d-b9674464d65e/cover.jpg/100x100bb.jpg",
+   "trackTimeMillis": 221640,
+   "country": "ISR",
+   "primaryGenreName": "Israeli"
+  },
+  {
+   "wrapperType": "track",
+   "kind": "song",
+   "trackId": 1524767827,
+   "artistName": "Itay Levy",
+   "collectionName": "ירושלים של זהב - Single",
+   "trackName": "ירושלים של זהב",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/7e/0c/b3/7e0cb35e-87ef-7cb2-ce79-e25d0241d594/cover.jpg/100x100bb.jpg",
+   "trackTimeMillis": 285824,
+   "country": "ISR",
+   "primaryGenreName": "Israeli"
+  },
+  {
+   "wrapperType": "track",
+   "kind": "song",
+   "trackId": 1572559636,
+   "artistName": "Arik Einstein",
+   "collectionName": "ישן וגם חדש",
+   "trackName": "ירושלים של זהב",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/0c/91/37/0c913781-7816-8668-ed4f-14d17d85ef46/7290116166155.png/100x100bb.jpg",
+   "trackTimeMillis": 228920,
+   "country": "ISR",
+   "primaryGenreName": "Pop"
+  },
+  {
+   "wrapperType": "track",
+   "kind": "song",
+   "trackId": 1043240173,
+   "artistName": "The Revivo Project",
+   "collectionName": "הופעה בבריכת הסולטן",
+   "trackName": "ירושלים של זהב (Live)",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music123/v4/e6/88/f1/e688f12a-9ce1-a940-173e-12ecf0a8a469/cover.jpg/100x100bb.jpg",
+   "trackTimeMillis": 115091,
+   "country": "ISR",
+   "primaryGenreName": "Worldwide"
+  }
+ ]
+}

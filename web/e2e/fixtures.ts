@@ -15,6 +15,9 @@ export const he = {
   favorite: 'שמור במועדפים',
   favorites: 'מועדפים',
   syncedToLine: 'סונכרן לשורה זו',
+  backToCurrentLine: 'חזרה לשורה הנוכחית',
+  fontLarger: 'טקסט גדול יותר',
+  close: 'סגור',
   play: 'נגן',
   micDenied: 'הגישה למיקרופון נדחתה',
   switchLanguage: 'English',
@@ -58,5 +61,12 @@ export const currentLineIndex = (page: Page) =>
 export async function searchDemoSong(page: Page) {
   await page.getByRole('searchbox', { name: he.search }).fill(DEMO_TITLE)
   await page.getByRole('searchbox', { name: he.search }).press('Enter')
+  // The home search box opens the song search with the results; the demo returns the demo song.
+  await openFirstResult(page)
+}
+
+/** On the song search screen: taps the first result and waits for the song. */
+export async function openFirstResult(page: Page) {
+  await page.locator('.result-list .result-item').first().click()
   await expect(page.getByRole('heading', { name: DEMO_TITLE })).toBeVisible()
 }

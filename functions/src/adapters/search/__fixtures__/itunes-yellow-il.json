@@ -1,0 +1,65 @@
+{
+ "resultCount": 5,
+ "results": [
+  {
+   "wrapperType": "track",
+   "kind": "song",
+   "trackId": 1122782283,
+   "artistName": "Coldplay",
+   "collectionName": "Parachutes",
+   "trackName": "Yellow",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/f5/93/8c/f5938c49-964c-31d1-4b33-78b634f71fb7/190295978075.jpg/100x100bb.jpg",
+   "trackTimeMillis": 269208,
+   "country": "ISR",
+   "primaryGenreName": "Alternative"
+  },
+  {
+   "wrapperType": "track",
+   "kind": "song",
+   "trackId": 693573510,
+   "artistName": "Coldplay",
+   "collectionName": "Live 2012",
+   "trackName": "Yellow (Live)",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/8d/27/16/8d2716ea-4e3a-466f-5aa7-cf750e762bb6/5099941647356_1500x1500_300dpi.jpg/100x100bb.jpg",
+   "trackTimeMillis": 411973,
+   "country": "ISR",
+   "primaryGenreName": "Alternative"
+  },
+  {
+   "wrapperType": "track",
+   "kind": "song",
+   "trackId": 1438770434,
+   "artistName": "Coldplay",
+   "collectionName": "Live In Buenos Aires",
+   "trackName": "Yellow (Live In Buenos Aires)",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/1b/28/6b/1b286b92-a0ef-d94f-ba3a-e9b9072530f5/190295530983.jpg/100x100bb.jpg",
+   "trackTimeMillis": 350467,
+   "country": "ISR",
+   "primaryGenreName": "Alternative"
+  },
+  {
+   "wrapperType": "track",
+   "kind": "song",
+   "trackId": 695901201,
+   "artistName": "Coldplay",
+   "collectionName": "Live 2003",
+   "trackName": "Yellow (Live In Sydney)",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/9a/cf/a3/9acfa331-2f92-0edf-2ca9-2765c33d3598/724359534558.jpg/100x100bb.jpg",
+   "trackTimeMillis": 336667,
+   "country": "ISR",
+   "primaryGenreName": "Alternative"
+  },
+  {
+   "wrapperType": "track",
+   "kind": "song",
+   "trackId": 695721392,
+   "artistName": "Coldplay",
+   "collectionName": "Yellow - Single",
+   "trackName": "Yellow",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/76/4b/b3/764bb354-721e-f9cc-9eac-961d6c7ac97d/dj.cqayyyex.jpg/100x100bb.jpg",
+   "trackTimeMillis": 266773,
+   "country": "ISR",
+   "primaryGenreName": "Alternative"
+  }
+ ]
+}

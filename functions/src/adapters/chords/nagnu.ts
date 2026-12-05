@@ -1,10 +1,12 @@
-import { similarity, SourceError, type SongQuery, type Source } from '@chordear/core';
+import { similarity, SourceError, type SongQuery } from '@chordear/core';
 import { getText, type HttpOptions } from '../../http';
+import { capoFromText } from './capo';
+import { assertChordsUrl } from './chordsId';
 import { artistMatches } from './match';
-import type { ChordsResult } from './types';
+import type { ChordsResult, ChordsSource } from './types';
 
 const BASE_URL = 'https://www.nagnu.co.il';
-const SOURCE_ID = 'nagnu';
+const SOURCE_ID = 'nagnu' as const;
 const MIN_TITLE_SIMILARITY = 0.5;
 const ARTISTS_SEGMENT = 'אומנים';
 const CHORDS_SEGMENT = 'אקורדים';
@@ -248,11 +250,14 @@ export function parseSongPage(html: string, url: string): ChordsResult {
   if (!lines.some((l) => l.includes('['))) throw new SourceError('format-changed', `${SOURCE_ID}: no chords in song`);
   const { title, artist } = readMeta(html);
   const header = [title && `{title: ${title}}`, artist && `{artist: ${artist}}`].filter(Boolean) as string[];
+  // No capo field in Nagnu's data; a comment/section line may say "קאפו 2".
+  const capo = capoFromText(lines.join('\n'));
   return {
     chordPro: [...header, ...lines].join('\n'),
     url,
     ...(title ? { title } : {}),
     ...(artist ? { artist } : {}),
+    ...(capo ? { capo } : {}),
   };
 }
 
@@ -261,21 +266,32 @@ function searchUrl(term: string): string {
   return `${BASE_URL}/${encodeURIComponent(SEARCH_SEGMENT)}/${encodeURIComponent(slug)}`;
 }
 
-export function createNagnuSource(http: HttpOptions = {}): Source<ChordsResult> {
+export function createNagnuSource(http: HttpOptions = {}): ChordsSource {
+  async function search(term: string): Promise<NagnuHit[]> {
+    const html = await getText(searchUrl(term), SOURCE_ID, http);
+    return html ? parseSearchResults(html) : [];
+  }
+
+  async function fetchByUrl(url: string): Promise<ChordsResult | null> {
+    assertChordsUrl(SOURCE_ID, url);
+    const html = await getText(url, SOURCE_ID, http);
+    return html ? parseSongPage(html, url) : null;
+  }
+
   return {
     id: SOURCE_ID,
     langs: ['he'],
+    searchCandidates: search,
+    fetchByUrl,
     async fetch(query) {
       const terms = new Set([`${query.title} ${query.artist}`.trim(), query.title.trim()]);
       let best: NagnuHit | null = null;
       for (const term of terms) {
-        const html = await getText(searchUrl(term), SOURCE_ID, http);
-        best = html ? pickBestHit(parseSearchResults(html), query) : null;
+        best = pickBestHit(await search(term), query);
         if (best) break;
       }
       if (!best) return null;
-      const html = await getText(best.url, SOURCE_ID, http);
-      return html ? parseSongPage(html, best.url) : null;
+      return fetchByUrl(best.url);
     },
   };
 }

@@ -7,6 +7,8 @@ export const USER_AGENT = 'ChordEar/0.1 (personal non-commercial project)';
 export interface HttpOptions {
   fetchFn?: FetchFn;
   timeoutMs?: number;
+  /** Extra request headers (override the defaults). */
+  headers?: Record<string, string>;
 }
 
 /** GET returning parsed JSON, `null` on 404, or throwing a SourceError. */
@@ -22,12 +24,12 @@ export async function getJson<T>(url: string, sourceId: string, options: HttpOpt
 
 /** GET returning the body text, `null` on 404, or throwing a SourceError. */
 export async function getText(url: string, sourceId: string, options: HttpOptions = {}): Promise<string | null> {
-  const { fetchFn = fetch, timeoutMs = 8000 } = options;
+  const { fetchFn = fetch, timeoutMs = 8000, headers } = options;
   return withTimeout(timeoutMs, sourceId, async (signal) => {
     let response: Response;
     try {
       response = await fetchFn(url, {
-        headers: { 'User-Agent': USER_AGENT, Accept: 'application/json, text/html;q=0.9' },
+        headers: { 'User-Agent': USER_AGENT, Accept: 'application/json, text/html;q=0.9', ...headers },
         signal,
       });
     } catch (cause) {

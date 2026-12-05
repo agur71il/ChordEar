@@ -269,6 +269,111 @@ describe('SongScreen', () => {
     })
   })
 
+  describe('follow mode', () => {
+    const scrollIntoView = vi.fn()
+    beforeEach(() => {
+      scrollIntoView.mockClear()
+      Element.prototype.scrollIntoView = scrollIntoView
+    })
+    afterEach(() => Reflect.deleteProperty(Element.prototype, 'scrollIntoView'))
+
+    const pill = () => screen.queryByRole('button', { name: 'חזרה לשורה הנוכחית' })
+    const advance = (ms: number) =>
+      act(() => {
+        t += ms
+        vi.advanceTimersByTime(ms)
+      })
+    const userScroll = (gesture: () => void = () => fireEvent.wheel(window)) => {
+      gesture()
+      fireEvent.scroll(window)
+      advance(300)
+    }
+    /** Places the current line at `y` (viewport px) for the "is it in the middle" check. */
+    const placeCurrentLine = (y: number) => {
+      const li = screen.getAllByRole('listitem').find((el) => el.getAttribute('aria-current') === 'true')!
+      vi.spyOn(li, 'getBoundingClientRect').mockReturnValue({ top: y, bottom: y + 40 } as DOMRect)
+    }
+
+    it('stops re-centering after a user scroll; the highlight keeps moving', () => {
+      renderSong(2_500)
+      expect(scrollIntoView).toHaveBeenCalled()
+      expect(pill()).not.toBeInTheDocument()
+      placeCurrentLine(-200)
+      userScroll()
+      expect(pill()).toBeInTheDocument()
+
+      scrollIntoView.mockClear()
+      advance(4_000)
+      expect(screen.getAllByRole('listitem')[1]).toHaveAttribute('aria-current', 'true')
+      expect(scrollIntoView).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['touch drag', () => fireEvent.touchMove(window)],
+      ['PageDown', () => fireEvent.keyDown(document.body, { key: 'PageDown' })],
+    ])('treats a %s scroll as the user’s', (_, gesture) => {
+      renderSong(2_500)
+      userScroll(gesture)
+      expect(pill()).toBeInTheDocument()
+    })
+
+    it('ignores programmatic scrolls and stale gestures', () => {
+      renderSong(2_500)
+      fireEvent.scroll(window)
+      fireEvent.click(screen.getByRole('button', { name: 'השהה' }))
+      fireEvent.scroll(window)
+      fireEvent.keyDown(document.body, { key: 'a' })
+      fireEvent.scroll(window)
+      fireEvent.wheel(window)
+      advance(1_000)
+      fireEvent.scroll(window)
+      expect(pill()).not.toBeInTheDocument()
+    })
+
+    it('the pill re-centers the current line and follows again', () => {
+      renderSong(2_500)
+      placeCurrentLine(-200)
+      userScroll()
+      scrollIntoView.mockClear()
+      fireEvent.click(pill()!)
+      expect(pill()).not.toBeInTheDocument()
+      expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
+      // The smooth scroll that follows (even right after the wheel) doesn't turn follow off again.
+      fireEvent.scroll(window)
+      advance(300)
+      expect(pill()).not.toBeInTheDocument()
+      scrollIntoView.mockClear()
+      advance(4_000)
+      expect(scrollIntoView).toHaveBeenCalled()
+    })
+
+    it('a long press on a line syncs and follows again', () => {
+      renderSong(2_500)
+      userScroll()
+      expect(pill()).toBeInTheDocument()
+      const line = screen.getAllByRole('listitem')[3]!
+      fireEvent.pointerDown(line, { pointerId: 1, button: 0, isPrimary: true, clientX: 5, clientY: 5 })
+      advance(600)
+      fireEvent.pointerUp(line, { pointerId: 1 })
+      advance(2_100) // toast gone
+      expect(line).toHaveAttribute('aria-current', 'true')
+      expect(pill()).not.toBeInTheDocument()
+    })
+
+    it('resumes when the user scrolls the current line back into the middle', () => {
+      renderSong(2_500)
+      placeCurrentLine(400) // jsdom: header/footer have no size, so the middle is 192–576px of 768px
+      userScroll()
+      expect(pill()).toBeInTheDocument() // a small scroll that keeps the line in the middle doesn't resume
+      placeCurrentLine(-300)
+      userScroll()
+      expect(pill()).toBeInTheDocument()
+      placeCurrentLine(350)
+      userScroll()
+      expect(pill()).not.toBeInTheDocument()
+    })
+  })
+
   it('toggles the favorite heart', () => {
     const onToggleFavorite = vi.fn()
     const { rerender } = render(
@@ -295,5 +400,33 @@ describe('SongScreen', () => {
     render(<SongScreen song={demoSong} clock={new SyncClock(now)} onBack={onBack} />)
     fireEvent.click(screen.getByRole('button', { name: 'בית' }))
     expect(onBack).toHaveBeenCalled()
+  })
+})
+
+describe('SongScreen rating', () => {
+  it('opens the rating sheet from the ⋮ menu and reports the screen state', () => {
+    t = 0
+    const clock = new SyncClock(now)
+    clock.anchor(1_000)
+    const onRate = vi.fn()
+    render(<SongScreen song={demoSong} clock={clock} onBack={() => {}} onRate={onRate} />)
+    // Shift+Enter on line 3 (starts at 10s) while at 1s: a long-press re-sync 9s ahead.
+    fireEvent.keyDown(screen.getAllByRole('listitem')[2]!, { key: 'Enter', shiftKey: true })
+    fireEvent.click(screen.getByRole('button', { name: /^טון / }))
+    fireEvent.click(screen.getByRole('button', { name: 'העלה טון' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'אפשרויות נוספות' }))
+    expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: /דרג/ }))
+    const dialog = screen.getByRole('dialog', { name: 'דרג את השיר' })
+    fireEvent.click(within(within(dialog).getByRole('radiogroup', { name: 'אקורדים' })).getByRole('radio', { name: '2 מתוך 5' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'שלח' }))
+
+    expect(onRate).toHaveBeenCalledWith(
+      { ratings: { chords: 2 }, comment: '' },
+      expect.objectContaining({ paused: false, transpose: 1, capo: 0, fontSize: 20, longPressResyncs: [{ driftMs: 9_000 }] }),
+    )
+    expect(screen.queryByRole('dialog', { name: 'דרג את השיר' })).not.toBeInTheDocument()
+    expect(screen.getByText('תודה על המשוב!')).toBeInTheDocument()
   })
 })

@@ -1,10 +1,11 @@
-import { SourceError, type SongQuery, type Source } from '@chordear/core';
+import { SourceError, type SongQuery } from '@chordear/core';
 import { HTMLElement, NodeType, parse, type Node } from 'node-html-parser';
 import { getJson, getText, type HttpOptions } from '../../http';
+import { assertChordsUrl } from './chordsId';
 import { markedChordsToChordPro, pickBestCandidate } from './markedChords';
-import type { ChordsResult } from './types';
+import type { ChordsResult, ChordsSource } from './types';
 
-const SOURCE_ID = 'e-chords';
+const SOURCE_ID = 'e-chords' as const;
 const BASE_URL = 'https://www.e-chords.com';
 
 export interface EchordsSong {
@@ -93,21 +94,32 @@ export function parseSongPage(html: string): { chordPro: string; key?: string; c
  * E-Chords. Note: the site sits behind a Cloudflare managed challenge that blocks server-side
  * requests (HTTP 403 → SourceError 'rate-limited'), so in practice this source rarely answers.
  */
-export function createEchordsSource(http: HttpOptions = {}): Source<ChordsResult> {
+export function createEchordsSource(http: HttpOptions = {}): ChordsSource {
+  async function searchSongs(q: string): Promise<EchordsSong[]> {
+    const body = await getJson<unknown>(`${BASE_URL}/api/search?${new URLSearchParams({ q })}`, SOURCE_ID, http);
+    return body === null ? [] : readSearchHits(body);
+  }
+
+  async function fetchByUrl(url: string): Promise<Omit<ChordsResult, 'title' | 'artist'> | null> {
+    assertChordsUrl(SOURCE_ID, url);
+    const html = await getText(url, SOURCE_ID, http);
+    return html === null ? null : { ...parseSongPage(html), url };
+  }
+
   return {
     id: SOURCE_ID,
     langs: ['en'],
+    async searchCandidates(query) {
+      return (await searchSongs(query))
+        .filter(hasGuitarChords)
+        .map((s) => ({ title: baseTitle(s.TITULO), artist: s.ARTISTA, url: songUrl(s) }));
+    },
+    fetchByUrl,
     async fetch(query) {
-      const params = new URLSearchParams({ q: `${query.artist} ${query.title}` });
-      const body = await getJson<unknown>(`${BASE_URL}/api/search?${params}`, SOURCE_ID, http);
-      if (body === null) return null;
-      const best = pickBestSong(readSearchHits(body), query);
+      const best = pickBestSong(await searchSongs(`${query.artist} ${query.title}`), query);
       if (!best) return null;
-
-      const url = songUrl(best);
-      const html = await getText(url, SOURCE_ID, http);
-      if (html === null) return null;
-      return { ...parseSongPage(html), url, title: baseTitle(best.TITULO), artist: best.ARTISTA };
+      const result = await fetchByUrl(songUrl(best));
+      return result && { ...result, title: baseTitle(best.TITULO), artist: best.ARTISTA };
     },
   };
 }

@@ -1,4 +1,14 @@
-import type { Api, Recognition, SongData, SongQuery } from './types'
+import type {
+  Api,
+  Candidates,
+  CandidatesQuery,
+  Recognition,
+  SearchQuery,
+  SearchResult,
+  SongData,
+  SongQuery,
+  Video,
+} from './types'
 
 export type ApiErrorKind = 'rate-limited' | 'server' | 'network'
 
@@ -47,6 +57,9 @@ export function createHttpApi(baseUrl = '', fetchFn: FetchFn = fetch, timeoutMs 
     }
   }
 
+  const postJson = (path: string, body: unknown) =>
+    post(path, { body: JSON.stringify(body), contentType: 'application/json' })
+
   function check(res: Response) {
     if (res.status === 429) throw new ApiError('rate-limited', 429)
     if (!res.ok) throw new ApiError('server', res.status)
@@ -68,6 +81,33 @@ export function createHttpApi(baseUrl = '', fetchFn: FetchFn = fetch, timeoutMs 
       if (res.status === 404) return null
       check(res)
       return readJson<SongData>(res)
+    },
+
+    async search(query: SearchQuery): Promise<SearchResult[]> {
+      const res = await postJson('/api/search', query)
+      if (res.status === 404) return []
+      check(res)
+      const data = await readJson<{ results?: SearchResult[] }>(res)
+      return Array.isArray(data.results) ? data.results : []
+    },
+
+    async candidates(query: CandidatesQuery): Promise<Candidates> {
+      const res = await postJson('/api/candidates', query)
+      if (res.status === 404) return { lyrics: [], chords: [] }
+      check(res)
+      const data = await readJson<Partial<Candidates>>(res)
+      return {
+        lyrics: Array.isArray(data.lyrics) ? data.lyrics : [],
+        chords: Array.isArray(data.chords) ? data.chords : [],
+      }
+    },
+
+    async video(query: CandidatesQuery): Promise<Video | null> {
+      const res = await postJson('/api/video', query)
+      if (res.status === 404) return null
+      check(res)
+      const data = await readJson<{ video?: Video | null }>(res)
+      return data.video ?? null
     },
   }
 }

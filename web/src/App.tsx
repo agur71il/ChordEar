@@ -1,43 +1,136 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SyncClock } from '@chordear/core'
-import type { Api, Recognition, RecordFn, Recording, SongData, SongQuery } from './api/types'
+import { SyncClock, type ChromaFrame } from '@chordear/core'
+import type { Api, Recognition, RecordFn, Recording, SearchResult, SongData, SongQuery, Video } from './api/types'
 import { ApiError } from './api/http'
+import { accumulate, chromaFromRecording, detectKey } from './audio/keyDetect'
 import { isSilent, wavLevel } from './audio/level'
 import { CHORD_SOURCES } from './chordSources'
 import { DebugPanel } from './components/DebugPanel'
+import { HelperSheet, type HelperQuery, type HelperReason } from './components/HelperSheet'
 import { addDebugEntry, isDebugEnabled } from './debug'
+import {
+  appInfo,
+  buildFeedback,
+  deviceId,
+  newSession,
+  type RatingInput,
+  type RecognitionInfo,
+  type ScreenState,
+  type SongOrigin,
+  type SongSession,
+} from './feedback/context'
+import {
+  createFeedbackPoster,
+  isSongRated,
+  markSongRated,
+  startFeedbackRetry,
+  submitFeedback,
+  type PostFeedback,
+} from './feedback/queue'
 import { MicError } from './hooks/recorder'
-import { useFavorites } from './hooks/useFavorites'
+import { useFavorites, type FavoriteSong } from './hooks/useFavorites'
 import { useRecentSongs, type RecentSong } from './hooks/useRecentSongs'
+import type { KeyMatchEvent, KeyOutcome } from './hooks/useSongKey'
 import { micErrorMessage } from './micHelp'
+import { MiniPlayer } from './player/MiniPlayer'
+import { PlayerClockBridge } from './player/youtube'
 import { HomeScreen } from './screens/HomeScreen'
 import { ListeningScreen } from './screens/ListeningScreen'
+import { SearchScreen } from './screens/SearchScreen'
 import { SongScreen } from './screens/SongScreen'
+import type { SongFields } from './searchQuery'
 
 export const RECORD_MS = 10_000
 export const LISTEN_ATTEMPTS = 2
 /** When to try recognizing the audio captured so far, before the full clip is recorded. */
 const SNAPSHOT_AT_MS = [4_000, 7_000]
+/** Length of the "Detect key" recording. */
+export const KEY_DETECT_MS = 8_000
+
+/** Runs work when the browser is idle (after the song screen has rendered). */
+const whenIdle = (fn: () => void) =>
+  typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 1_000 }) : setTimeout(fn, 0)
 
 type View =
   | { name: 'home'; message?: string }
   | { name: 'listening'; phase: 'recording' | 'identifying'; attempt?: number }
-  | { name: 'song'; song: SongData; clock: SyncClock; notice?: string }
+  | {
+      name: 'search'
+      initial?: Partial<SongFields>
+      autoRun?: boolean
+      /** Id of the result being opened. */
+      opening?: string
+      message?: string
+    }
+  | {
+      name: 'song'
+      song: SongData
+      clock: SyncClock
+      notice?: string
+      session: SongSession
+      rated: boolean
+      keyMatch?: KeyMatchEvent
+      detectingKey?: boolean
+      /** Played in the background; the clock is then a PlayerClockBridge. */
+      video?: Video
+    }
+
+/** Where the helper ("fix the song") search applies the picked version. */
+type HelperTarget =
+  | { kind: 'song'; session: SongSession }
+  | { kind: 'recognized'; clock: SyncClock; session: SongSession; recording: Recording; offsetMs: number }
+  | { kind: 'new'; play: boolean }
+
+interface HelperState {
+  query: HelperQuery
+  reason?: HelperReason
+  current?: SongData
+  target: HelperTarget
+}
+
+const missingPart = (song: SongData): HelperReason | undefined =>
+  !song.sources.lyrics ? 'noLyrics' : !song.sources.chords ? 'noChords' : undefined
+
+const helperQuery = ({ title, artist, durationMs }: { title: string; artist: string; durationMs?: number }) =>
+  durationMs === undefined ? { title, artist } : { title, artist, durationMs }
 
 interface Props {
   api: Api
   record: RecordFn
   now?: () => number
   debug?: boolean
+  /** Sends a rating to the backend (default: POST /api/feedback). */
+  postFeedback?: PostFeedback
 }
 
-export default function App({ api, record, now = () => performance.now(), debug = isDebugEnabled() }: Props) {
+const defaultPostFeedback = createFeedbackPoster(import.meta.env.VITE_API_BASE ?? '')
+
+export default function App({
+  api,
+  record,
+  now = () => performance.now(),
+  debug = isDebugEnabled(),
+  postFeedback = defaultPostFeedback,
+}: Props) {
   const { t, i18n } = useTranslation()
   const [view, setView] = useState<View>({ name: 'home' })
   const abortRef = useRef<AbortController | null>(null)
-  const { recent, add: addRecent } = useRecentSongs()
-  const { favorites, toggle: toggleFavorite, remove: removeFavorite, isFavorite } = useFavorites()
+  const { recent, add: addRecent, replace: replaceRecent } = useRecentSongs()
+  const {
+    favorites,
+    toggle: toggleFavorite,
+    remove: removeFavorite,
+    isFavorite,
+    replace: replaceFavorites,
+  } = useFavorites()
+  const importSongs = useCallback(
+    (songs: { favorites: FavoriteSong[]; recent: RecentSong[] }) => {
+      replaceFavorites(songs.favorites)
+      replaceRecent(songs.recent)
+    },
+    [replaceFavorites, replaceRecent],
+  )
 
   const errorMessage = useCallback(
     (error: unknown) => {
@@ -49,12 +142,112 @@ export default function App({ api, record, now = () => performance.now(), debug 
     [t],
   )
 
+  const [helper, setHelper] = useState<HelperState | null>(null)
   const showSong = useCallback(
-    (song: SongData, clock: SyncClock) => {
+    (song: SongData, clock: SyncClock, session: SongSession, extra: { video?: Video; notice?: string } = {}, autoHelper = true) => {
       addRecent(song)
-      setView({ name: 'song', song, clock })
+      setView({ name: 'song', song, clock, session, rated: isSongRated(song), ...extra })
+      // Only chords or only lyrics: offer the helper search right away.
+      const reason = missingPart(song)
+      if (autoHelper && reason && api.candidates && (session.origin === 'mic' || session.origin === 'search')) {
+        setHelper({ query: helperQuery(song), reason, current: song, target: { kind: 'song', session } })
+      }
     },
-    [addRecent],
+    [addRecent, api],
+  )
+
+  // Ratings that couldn't be sent (offline / server down) are retried on start and when back online.
+  useEffect(() => startFeedbackRetry(postFeedback), [postFeedback])
+
+  const rate = useCallback(
+    (song: SongData, session: SongSession, rating: RatingInput, screen: ScreenState) => {
+      const payload = buildFeedback({ rating, song, session, screen, app: appInfo(i18n.language), deviceId: deviceId() })
+      markSongRated(song)
+      setView((v) => (v.name === 'song' && v.session === session ? { ...v, rated: true } : v))
+      void submitFeedback(payload, postFeedback)
+    },
+    [i18n, postFeedback],
+  )
+
+  // Key matching runs in the background after the song is shown, on the clip(s) the mic recorded; frames of all
+  // recordings of the song are kept so every re-sync refines the result.
+  const keyFramesRef = useRef(new WeakMap<SongSession, ChromaFrame[]>())
+  const runKeyMatch = useCallback(
+    (
+      session: SongSession,
+      song: SongData,
+      source: KeyMatchEvent['source'],
+      clip?: { recording: Recording; songStartMs: number; timed: boolean },
+    ) => {
+      // Only for the same song (sheet) still on screen: a shift is relative to the sheet's chords.
+      const publish = (keyMatch: KeyMatchEvent | undefined) =>
+        setView((v) =>
+          v.name === 'song' && v.session === session
+            ? {
+                ...v,
+                ...(keyMatch && v.song === song ? { keyMatch } : {}),
+                ...(source === 'manual' ? { detectingKey: false } : {}),
+              }
+            : v,
+        )
+      whenIdle(async () => {
+        try {
+          const started = performance.now()
+          let frames = keyFramesRef.current.get(session) ?? []
+          keyFramesRef.current.set(session, frames)
+          const clipFrames = clip ? await chromaFromRecording(clip.recording.blob, clip.songStartMs) : []
+          // A clip without a trustworthy song position (e.g. paused, never synced) is matched on its own, untimed.
+          const timed = clip ? clip.timed : true
+          if (clip?.timed) accumulate(frames, clipFrames)
+          else if (clip) frames = clipFrames
+          const result = detectKey(frames, song, timed)
+          const ms = Math.round(performance.now() - started)
+          session.keyMatch = {
+            shift: result.bestShift,
+            confidence: result.confidence,
+            method: result.method,
+            frames: result.frames,
+            ms,
+            runs: (session.keyMatch?.runs ?? 0) + 1,
+            source,
+            ...(session.keyMatch?.outcome ? { outcome: session.keyMatch.outcome } : {}),
+          }
+          if (debug) {
+            console.info(
+              `key match (${source}): shift ${result.bestShift}, confidence ${result.confidence.toFixed(2)}, ` +
+                `${result.method}, ${result.frames} frames, ${ms} ms`,
+            )
+          }
+          const event: KeyMatchEvent = { shift: result.bestShift, confidence: result.confidence, method: result.method, source }
+          publish(result.method === 'none' && source !== 'manual' ? undefined : event)
+        } catch {
+          publish(source === 'manual' ? { shift: 0, confidence: 0, method: 'none', source } : undefined)
+        }
+      })
+    },
+    [debug],
+  )
+
+  const keyOutcome = useCallback((session: SongSession, outcome: KeyOutcome) => {
+    if (session.keyMatch) session.keyMatch.outcome = outcome
+  }, [])
+
+  const detectKeyNow = useCallback(
+    async (song: SongData, clock: SyncClock, session: SongSession) => {
+      const update = (next: Partial<Extract<View, { name: 'song' }>>) =>
+        setView((v) => (v.name === 'song' && v.session === session ? { ...v, ...next } : v))
+      update({ detectingKey: true })
+      try {
+        const recording = await record(KEY_DETECT_MS)
+        // Song position when the recording started; only meaningful while the clock runs on a mic-synced song.
+        const songStartMs = clock.position() - (now() - recording.startedAt)
+        const anchored = session.origin === 'mic' || session.micResyncs.some((r) => r.matched)
+        runKeyMatch(session, song, 'manual', { recording, songStartMs, timed: anchored && clock.isRunning })
+      } catch (error) {
+        update({ detectingKey: false, notice: errorMessage(error) })
+      }
+    },
+    [record, now, runKeyMatch, errorMessage],
   )
 
   const listen = useCallback(async () => {
@@ -62,6 +255,8 @@ export default function App({ api, record, now = () => performance.now(), debug 
     const abort = new AbortController()
     abortRef.current = abort
     let heardSomething = false
+    const listenStartedAt = now()
+    let recognizeCalls = 0
     try {
       // Like the Shazam app: if the first window doesn't match, keep listening once more before giving up.
       for (let attempt = 1; attempt <= LISTEN_ATTEMPTS; attempt++) {
@@ -71,13 +266,14 @@ export default function App({ api, record, now = () => performance.now(), debug 
         const recordingAbort = new AbortController()
         const stopRecording = () => recordingAbort.abort()
         abort.signal.addEventListener('abort', stopRecording)
-        let found = null as { match: Recognition; recording: Recording } | null
+        let found = null as { match: Recognition; recording: Recording; info: RecognitionInfo } | null
         let pending = null as Promise<void> | null
         const identify = async (recording: Recording, label: string) => {
           const level = await wavLevel(recording.blob).catch(() => null)
           if (!isSilent(level)) heardSomething = true
           let match: Recognition | null
           try {
+            recognizeCalls++
             match = await api.recognize(recording.blob)
           } catch (error) {
             if (debug) addDebugEntry(recording.blob, level, `${label}: error: ${String(error)}`)
@@ -91,7 +287,16 @@ export default function App({ api, record, now = () => performance.now(), debug 
             )
           }
           if (abort.signal.aborted || found || !match) return
-          found = { match, recording }
+          const info: RecognitionInfo = {
+            offsetMs: match.offsetMs,
+            snapshot: label,
+            attempt,
+            timeToMatchMs: now() - listenStartedAt,
+            recognizeCalls,
+            ...(match.provider ? { provider: match.provider } : {}),
+            ...(level ? { clip: level } : {}),
+          }
+          found = { match, recording, info }
           recordingAbort.abort()
         }
         let snapshotIndex = 0
@@ -123,39 +328,62 @@ export default function App({ api, record, now = () => performance.now(), debug 
           abort.signal.removeEventListener('abort', stopRecording)
         }
         if (!found) continue
-        const { match, recording } = found
+        const { match, recording, info } = found
 
         setView({ name: 'listening', phase: 'identifying', attempt })
         const song = await api.getSong(match)
         if (abort.signal.aborted) return
-        if (!song) return setView({ name: 'home', message: t('noSongData', { title: match.title, artist: match.artist }) })
+        if (!song) {
+          if (!api.candidates) {
+            return setView({ name: 'home', message: t('noSongData', { title: match.title, artist: match.artist }) })
+          }
+          // Keep the recognition's sync for whatever version the user picks in the helper search.
+          const clock = new SyncClock(now)
+          clock.anchorFromRecognition(match.offsetMs, recording.startedAt)
+          const session = newSession('mic', { ...info, recognizeCalls })
+          setView({ name: 'home', message: t('noSongData', { title: match.title, artist: match.artist }) })
+          return setHelper({
+            query: helperQuery(match),
+            reason: 'notFound',
+            target: { kind: 'recognized', clock, session, recording, offsetMs: match.offsetMs },
+          })
+        }
 
         const clock = new SyncClock(now)
         clock.anchorFromRecognition(match.offsetMs, recording.startedAt)
-        return showSong(song, clock)
+        // Calls made after the match (an in-flight snapshot) count too.
+        const session = newSession('mic', { ...info, recognizeCalls })
+        showSong(song, clock, session)
+        // The clip that matched starts at match.offsetMs in the song: check the sheet's key against it.
+        return runKeyMatch(session, song, 'auto', { recording, songStartMs: match.offsetMs, timed: true })
       }
       setView({ name: 'home', message: heardSomething ? t('notFound') : t('micSilent') })
     } catch (error) {
       if (abort.signal.aborted) return
       setView({ name: 'home', message: errorMessage(error) })
     }
-  }, [api, record, now, t, showSong, errorMessage, debug])
+  }, [api, record, now, t, showSong, errorMessage, debug, runKeyMatch])
 
   const resync = useCallback(
-    async (song: SongData, clock: SyncClock) => {
+    async (song: SongData, clock: SyncClock, session: SongSession) => {
       try {
         const recording = await record(5_000)
         const match = await api.recognize(recording.blob)
-        if (match && match.title === song.title) clock.anchorFromRecognition(match.offsetMs, recording.startedAt)
+        if (match && match.title === song.title) {
+          session.micResyncs.push({ driftMs: clock.anchorFromRecognition(match.offsetMs, recording.startedAt), matched: true })
+          runKeyMatch(session, song, 'resync', { recording, songStartMs: match.offsetMs, timed: true })
+        } else {
+          session.micResyncs.push({ driftMs: null, matched: false })
+        }
       } catch {
         // Keep the current position if re-sync fails.
       }
     },
-    [api, record],
+    [api, record, runKeyMatch],
   )
 
   const openQuery = useCallback(
-    async (query: SongQuery) => {
+    async (query: SongQuery, origin: SongOrigin) => {
       abortRef.current?.abort()
       const abort = new AbortController()
       abortRef.current = abort
@@ -166,7 +394,7 @@ export default function App({ api, record, now = () => performance.now(), debug 
         if (!song) return setView({ name: 'home', message: t('notFound') })
         const clock = new SyncClock(now)
         clock.seek(0)
-        showSong(song, clock)
+        showSong(song, clock, newSession(origin))
       } catch (error) {
         if (abort.signal.aborted) return
         setView({ name: 'home', message: errorMessage(error) })
@@ -175,17 +403,127 @@ export default function App({ api, record, now = () => performance.now(), debug 
     [api, now, t, showSong, errorMessage],
   )
 
-  const search = useCallback((query: string) => void openQuery({ title: query, artist: '' }), [openQuery])
-
-  const openRecent = useCallback(
-    ({ title, artist, durationMs }: RecentSong) =>
-      void openQuery(durationMs === undefined ? { title, artist } : { title, artist, durationMs }),
-    [openQuery],
+  /** Opens a song found by the search (or the helper search), optionally playing it in the background. */
+  const startSong = useCallback(
+    async (song: SongData, play: boolean, signal: AbortSignal, videoLookup?: Promise<Video | null>) => {
+      const video = play && api.video ? await (videoLookup ?? api.video(helperQuery(song)).catch(() => null)) : null
+      if (signal.aborted) return
+      const clock = play ? new PlayerClockBridge(now) : new SyncClock(now)
+      clock.seek(0)
+      showSong(song, clock, newSession('search'), play ? (video ? { video } : { notice: t('noVideo') }) : {})
+    },
+    [api, now, t, showSong],
   )
 
+  // The home search box opens the new-song search (prefilled); without a search API it opens the song directly.
+  const search = useCallback(
+    (query: string) => {
+      if (!api.search) return query ? void openQuery({ title: query, artist: '' }, 'search') : undefined
+      abortRef.current?.abort()
+      setView({ name: 'search', initial: { title: query, artist: '' }, autoRun: query.trim() !== '' })
+    },
+    [api, openQuery],
+  )
+
+  const openResult = useCallback(
+    async (result: SearchResult, play: boolean) => {
+      abortRef.current?.abort()
+      const abort = new AbortController()
+      abortRef.current = abort
+      const update = (next: Partial<Extract<View, { name: 'search' }>>) =>
+        setView((v) => (v.name === 'search' ? { ...v, ...next } : v))
+      update({ opening: result.id, message: undefined })
+      const query = helperQuery(result)
+      try {
+        // The video lookup runs alongside the song lookup.
+        const videoLookup = play && api.video ? api.video(query).catch(() => null) : undefined
+        const song = await api.getSong(query)
+        if (abort.signal.aborted) return
+        if (!song) {
+          update({ opening: undefined })
+          return setHelper({ query, reason: 'notFound', target: { kind: 'new', play } })
+        }
+        await startSong(song, play, abort.signal, videoLookup)
+      } catch (error) {
+        if (abort.signal.aborted) return
+        update({ opening: undefined, message: errorMessage(error) })
+      }
+    },
+    [api, startSong, errorMessage],
+  )
+
+  const closeHelper = useCallback(() => setHelper(null), [])
+
+  const applyHelper = useCallback(
+    (state: HelperState, song: SongData) => {
+      setHelper(null)
+      const { target } = state
+      if (target.kind === 'song') {
+        const parts = [
+          song.sources.chords
+            ? t('helperSourceChords', { name: CHORD_SOURCES.find((s) => s.id === song.sources.chords)?.name ?? song.sources.chords })
+            : null,
+          song.sources.lyrics ? t('helperSourceLyrics', { name: song.sources.lyrics }) : null,
+        ].filter(Boolean)
+        addRecent(song)
+        // Same clock: the sync (recognition / player / long-press) carries over to the new version.
+        setView((v) =>
+          v.name === 'song' && v.session === target.session
+            ? { ...v, song, notice: parts.length ? t('helperApplied', { sources: parts.join(', ') }) : undefined }
+            : v,
+        )
+        if (keyFramesRef.current.get(target.session)?.length) runKeyMatch(target.session, song, 'auto')
+      } else if (target.kind === 'recognized') {
+        showSong(song, target.clock, target.session, {}, false)
+        runKeyMatch(target.session, song, 'auto', {
+          recording: target.recording,
+          songStartMs: target.offsetMs,
+          timed: true,
+        })
+      } else {
+        abortRef.current?.abort()
+        const abort = new AbortController()
+        abortRef.current = abort
+        void startSong(song, target.play, abort.signal)
+      }
+    },
+    [t, addRecent, runKeyMatch, showSong, startSong],
+  )
+
+  const helperNewSearch = useCallback((fields: SongFields) => {
+    setHelper(null)
+    abortRef.current?.abort()
+    setView({ name: 'search', initial: fields, autoRun: true })
+  }, [])
+
+  const findOther = useCallback(
+    (song: SongData, session: SongSession) =>
+      setHelper({ query: helperQuery(song), current: song, target: { kind: 'song', session } }),
+    [],
+  )
+
+  const playerUnavailable = useCallback(
+    (session: SongSession, reason: 'blocked' | 'error') =>
+      setView((v) =>
+        v.name === 'song' && v.session === session
+          ? { ...v, video: undefined, notice: t(reason === 'blocked' ? 'videoBlocked' : 'videoError') }
+          : v,
+      ),
+    [t],
+  )
+
+  const openSaved = useCallback(
+    ({ title, artist, durationMs }: RecentSong, origin: SongOrigin) =>
+      void openQuery(durationMs === undefined ? { title, artist } : { title, artist, durationMs }, origin),
+    [openQuery],
+  )
+  const openRecent = useCallback((song: RecentSong) => openSaved(song, 'recent'), [openSaved])
+  const openFavorite = useCallback((song: RecentSong) => openSaved(song, 'favorite'), [openSaved])
+
   const changeSource = useCallback(
-    async (song: SongData, clock: SyncClock, chordsSource: string) => {
+    async (song: SongData, clock: SyncClock, session: SongSession, chordsSource: string) => {
       const name = CHORD_SOURCES.find((s) => s.id === chordsSource)?.name ?? chordsSource
+      session.chordSourcesTried.push(chordsSource)
       // Only touch the view if the user is still on this song.
       const update = (next: (v: Extract<View, { name: 'song' }>) => View) =>
         setView((v) => (v.name === 'song' && v.clock === clock ? next(v) : v))
@@ -194,18 +532,22 @@ export default function App({ api, record, now = () => performance.now(), debug 
         const query: SongQuery = { title: song.title, artist: song.artist, chordsSource }
         if (song.durationMs !== undefined) query.durationMs = song.durationMs
         const next = await api.getSong(query)
-        if (next) update(() => ({ name: 'song', song: next, clock }))
-        else update((v) => ({ ...v, notice: t('sourceUnavailable', { name }) }))
+        if (next) {
+          update((v) => ({ ...v, song: next, notice: undefined }))
+          // Check the new sheet's key against what the mic already heard.
+          if (keyFramesRef.current.get(session)?.length) runKeyMatch(session, next, 'auto')
+        } else update((v) => ({ ...v, notice: t('sourceUnavailable', { name }) }))
       } catch (error) {
         update((v) => ({ ...v, notice: errorMessage(error) }))
       }
     },
-    [api, t, errorMessage],
+    [api, t, errorMessage, runKeyMatch],
   )
 
   /** Back to the home screen from anywhere (cancels listening/loading). */
   const goHome = useCallback(() => {
     abortRef.current?.abort()
+    setHelper(null)
     setView({ name: 'home' })
   }, [])
 
@@ -245,8 +587,10 @@ export default function App({ api, record, now = () => performance.now(), debug 
             recent={recent}
             onOpenRecent={openRecent}
             favorites={favorites}
-            onOpenFavorite={openRecent}
+            onOpenFavorite={openFavorite}
             onRemoveFavorite={removeFavorite}
+            onToggleFavorite={toggleFavorite}
+            onImportSongs={importSongs}
           />
         )
       case 'listening':
@@ -259,6 +603,25 @@ export default function App({ api, record, now = () => performance.now(), debug 
             onCancel={goHome}
           />
         )
+      case 'search':
+        return (
+          <SearchScreen
+            key={`${view.initial?.title ?? ''}\u0000${view.initial?.artist ?? ''}`}
+            search={(query) => (api.search ? api.search(query) : Promise.resolve([]))}
+            initial={view.initial}
+            autoRun={view.autoRun}
+            opening={view.opening}
+            message={view.message}
+            onOpen={(result, play) => void openResult(result, play)}
+            onHelper={
+              api.candidates
+                ? (fields, play) => setHelper({ query: fields, target: { kind: 'new', play } })
+                : undefined
+            }
+            onBack={goHome}
+            errorMessage={errorMessage}
+          />
+        )
       case 'song':
         return (
           <SongScreen
@@ -266,14 +629,21 @@ export default function App({ api, record, now = () => performance.now(), debug 
             clock={view.clock}
             notice={view.notice}
             onBack={goHome}
-            onResync={() => void resync(view.song, view.clock)}
-            onChangeSource={(id) => void changeSource(view.song, view.clock, id)}
+            onResync={() => void resync(view.song, view.clock, view.session)}
+            onChangeSource={(id) => void changeSource(view.song, view.clock, view.session, id)}
             favorite={isFavorite(view.song)}
             onToggleFavorite={() => toggleFavorite(view.song)}
+            onRate={(rating, screen) => rate(view.song, view.session, rating, screen)}
+            rated={view.rated}
+            keyMatch={view.keyMatch}
+            onKeyOutcome={(outcome) => keyOutcome(view.session, outcome)}
+            onDetectKey={() => void detectKeyNow(view.song, view.clock, view.session)}
+            detectingKey={view.detectingKey ?? false}
+            onFindOther={api.candidates ? () => findOther(view.song, view.session) : undefined}
           />
         )
     }
-  }, [view, listen, search, goHome, resync, recent, openRecent, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite])
+  }, [view, api, listen, search, goHome, resync, recent, openRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther])
 
   return (
     <div className="app">
@@ -289,6 +659,26 @@ export default function App({ api, record, now = () => performance.now(), debug 
         </button>
       </nav>
       {body}
+      {view.name === 'song' && view.video && view.clock instanceof PlayerClockBridge && (
+        <MiniPlayer
+          key={view.video.id}
+          video={view.video}
+          clock={view.clock}
+          onUnavailable={(reason) => playerUnavailable(view.session, reason)}
+        />
+      )}
+      {helper && (
+        <HelperSheet
+          api={api}
+          initial={helper.query}
+          current={helper.current}
+          reason={helper.reason}
+          onApply={(song) => applyHelper(helper, song)}
+          onClose={closeHelper}
+          onNewSearch={helperNewSearch}
+          errorMessage={errorMessage}
+        />
+      )}
       {debug && view.name === 'home' && <DebugPanel />}
     </div>
   )

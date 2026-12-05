@@ -1,8 +1,13 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createItunesAliasFinder } from './adapters/lyrics/itunesAliases';
 import { createDefaultRecognitionChain } from './adapters/recognition';
+import type { VideoInfo } from './adapters/video/youtube';
 import { MemoryCache } from './cache';
-import { createDefaultLimiters, createHandlers, isAllowedOrigin, MAX_AUDIO_BYTES, routeName, type Handlers } from './handlers';
+import { createCandidatesService } from './candidatesService';
+import { createDefaultLimiters, createHandlers, isAllowedOrigin, isRouteName, MAX_AUDIO_BYTES, routeName, type Handlers } from './handlers';
+import { createSearchService } from './searchService';
 import { createDefaultSongDeps } from './songService';
+import { createVideoService } from './videoService';
 
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID ?? 'chordear';
 const EXTRA_ORIGINS = (process.env.ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -10,13 +15,25 @@ const EXTRA_ORIGINS = (process.env.ALLOWED_ORIGINS ?? '').split(',').map((s) => 
 let handlers: Handlers | undefined;
 
 function getHandlers(): Handlers {
-  handlers ??= createHandlers({
-    recognizer: createDefaultRecognitionChain(),
-    // Lives as long as the warm instance; enough to avoid re-scraping the same song repeatedly.
-    song: { ...createDefaultSongDeps(new MemoryCache()), onCacheError: (e) => console.warn('song cache failed', e) },
-    ...createDefaultLimiters(),
-    log: (message, data) => console.log(message, JSON.stringify(data ?? {})),
-  });
+  if (!handlers) {
+    const songDeps = createDefaultSongDeps(new MemoryCache());
+    handlers = createHandlers({
+      recognizer: createDefaultRecognitionChain(),
+      // Lives as long as the warm instance; enough to avoid re-scraping the same song repeatedly.
+      song: { ...songDeps, onCacheError: (e) => console.warn('song cache failed', e) },
+      search: createSearchService(),
+      candidates: createCandidatesService({ chordSources: songDeps.chordSources ?? [], findAliases: createItunesAliasFinder() }),
+      video: createVideoService({
+        cache: new MemoryCache<VideoInfo>(),
+        ...(process.env.YOUTUBE_API_KEY ? { apiKey: process.env.YOUTUBE_API_KEY } : {}),
+        log: (message, data) => console.warn(message, data ?? ''),
+      }),
+      ...createDefaultLimiters(),
+      // No database on Vercel: feedback is only logged (the default store).
+      ipSalt: process.env.FEEDBACK_IP_SALT || PROJECT_ID,
+      log: (message, data) => console.log(message, JSON.stringify(data ?? {})),
+    });
+  }
   return handlers;
 }
 
@@ -43,7 +60,7 @@ function send(res: ServerResponse, status: number, json: unknown, headers: Recor
 /** Route from the `route` query param (set by the Vercel rewrite) or from the original path. */
 export function vercelRoute(url: string): keyof Handlers | 'health' | null {
   const query = new URLSearchParams(url.split('?')[1] ?? '').get('route');
-  if (query === 'recognize' || query === 'song' || query === 'health') return query;
+  if (query === 'health' || isRouteName(query)) return query;
   return routeName(url);
 }
 

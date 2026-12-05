@@ -57,6 +57,32 @@ describe('createHttpApi', () => {
     await expect(api.getSong({ title: 'x', artist: '' })).rejects.toBeInstanceOf(ApiError)
   })
 
+  it('posts search, candidates and video queries and unwraps their results', async () => {
+    const result = { id: '1', title: 'T', artist: 'A', lang: 'en', source: 'itunes' }
+    const video = { provider: 'youtube', id: 'abc', title: 'T' }
+    const fetchFn = mockFetch(async (url) =>
+      url.endsWith('/search')
+        ? json({ results: [result] })
+        : url.endsWith('/candidates')
+          ? json({ chords: [{ id: 'c1' }] })
+          : json({ video }),
+    )
+    const api = createHttpApi('', fetchFn)
+
+    await expect(api.search!({ title: 'T', artist: 'A', lang: 'en' })).resolves.toEqual([result])
+    await expect(api.candidates!({ title: 'T', artist: 'A' })).resolves.toEqual({ lyrics: [], chords: [{ id: 'c1' }] })
+    await expect(api.video!({ title: 'T', artist: 'A', durationMs: 1 })).resolves.toEqual(video)
+    expect(fetchFn.mock.calls.map(([url]) => url)).toEqual(['/api/search', '/api/candidates', '/api/video'])
+    expect(JSON.parse(fetchFn.mock.calls[2]![1]!.body as string)).toEqual({ title: 'T', artist: 'A', durationMs: 1 })
+  })
+
+  it('maps search / video errors like the other endpoints', async () => {
+    const api = createHttpApi('', mockFetch(async () => json({ error: 'x' }, 429)))
+    await expect(api.search!({ query: 'x' })).rejects.toMatchObject({ kind: 'rate-limited' })
+    const notFound = createHttpApi('', mockFetch(async () => json({ error: 'x' }, 404)))
+    await expect(notFound.video!({ title: 'x', artist: '' })).resolves.toBeNull()
+  })
+
   it('maps malformed JSON to a server error', async () => {
     const api = createHttpApi('', mockFetch(async () => new Response('<html>', { status: 200 })))
     await expect(api.getSong({ title: 'x', artist: '' })).rejects.toMatchObject({ kind: 'server' })

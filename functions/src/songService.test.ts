@@ -1,7 +1,8 @@
 import type { Source, SongQuery as SourceQuery } from '@chordear/core';
 import { orderSources, SourceRouter } from '@chordear/core';
 import { describe, expect, it, vi } from 'vitest';
-import type { ChordsResult } from './adapters/chords/types';
+import { encodeChordsId } from './adapters/chords/chordsId';
+import type { ChordsResult, ChordsSource } from './adapters/chords/types';
 import type { LyricsResult } from './adapters/lyrics/lrclib';
 import { MemoryCache, songCacheKey } from './cache';
 import { createDefaultChordSources, getSong, type SongServiceDeps } from './songService';
@@ -60,6 +61,13 @@ describe('getSong', () => {
     });
     expect(song!.lines[0]).toMatchObject({ timeMs: 1000, matched: true, segments: [{ chord: 'B', text: 'Look at the ' }, { chord: 'F#', text: 'stars' }] });
     expect(song!.lines[1]).toMatchObject({ timeMs: 5000, matched: false, segments: [{ text: 'Something unrelated' }] });
+    expect(song).not.toHaveProperty('capo');
+    expect(song).not.toHaveProperty('key');
+  });
+
+  it("passes the chord sheet's capo and key on to the client", async () => {
+    const song = await getSong(query, deps(LYRICS, { ...CHORDS, capo: 2, key: 'B' }).deps);
+    expect(song).toMatchObject({ capo: 2, key: 'B' });
   });
 
   it('returns plain lyric segments when no chords are found', async () => {
@@ -102,7 +110,7 @@ describe('getSong', () => {
     });
     await vi.waitFor(() => expect(chordsFetch).toHaveBeenCalled());
     releaseLyrics(LYRICS);
-    expect((await pending)!.sources).toEqual({ lyrics: 'lrclib', chords: 'tab4u' });
+    expect((await pending)!.sources).toEqual({ lyrics: 'lrclib', chords: 'tab4u', chordsUrl: 'https://x/1' });
   });
 
   it('forces a single chords source', async () => {
@@ -208,5 +216,54 @@ describe('getSong', () => {
       await getSong(query, { ...deps(null, CHORDS).deps, findAliases });
       expect(findAliases).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('getSong with picked candidates', () => {
+  const UG_URL = 'https://tabs.ultimate-guitar.com/tab/coldplay/yellow-chords-114080';
+  const chordsId = encodeChordsId({ source: 'ultimate-guitar', url: UG_URL });
+
+  function pickedDeps(picked: ChordsResult | null | Error) {
+    const base = deps({ ...LYRICS, id: 1 }, CHORDS);
+    const fetchByUrl = vi.fn(async () => {
+      if (picked instanceof Error) throw picked;
+      return picked;
+    });
+    const ugSource = { ...base.ug, searchCandidates: vi.fn(async () => []), fetchByUrl } as unknown as ChordsSource;
+    return { ...base, fetchByUrl, deps: { ...base.deps, chordSources: [ugSource] } };
+  }
+
+  it('uses exactly the picked sheet and still looks up lyrics automatically', async () => {
+    const { deps: d, fetchByUrl, tab4u, lrclib } = pickedDeps({ ...CHORDS, url: UG_URL });
+    const song = await getSong({ ...query, chordsId }, d);
+    expect(fetchByUrl).toHaveBeenCalledWith(UG_URL);
+    expect(tab4u.fetch).not.toHaveBeenCalled();
+    expect(lrclib.fetch).toHaveBeenCalled();
+    expect(song!.sources).toEqual({ lyrics: 'lrclib', chords: 'ultimate-guitar', chordsUrl: UG_URL, lyricsId: '1' });
+  });
+
+  it('falls back to the automatic chords lookup when the picked sheet fails', async () => {
+    const { deps: d, tab4u } = pickedDeps(new Error('down'));
+    const song = await getSong({ ...query, chordsId }, d);
+    expect(tab4u.fetch).toHaveBeenCalled();
+    expect(song!.sources.chords).toBe('tab4u');
+  });
+
+  it('uses exactly the picked LRCLIB track and skips the lyrics search', async () => {
+    const { deps: d, lrclib } = pickedDeps(null);
+    const lyricsById = vi.fn(async () => ({ ...LYRICS, synced: false, id: 42 }));
+    const song = await getSong({ ...query, lyricsId: '42' }, { ...d, lyricsById, findAliases: vi.fn(async () => []) });
+    expect(lyricsById).toHaveBeenCalledWith('42');
+    expect(lrclib.fetch).not.toHaveBeenCalled();
+    expect(song).toMatchObject({ synced: false, sources: { lyrics: 'lrclib', lyricsId: '42', chords: 'tab4u' } });
+  });
+
+  it('caches picks under their own keys', async () => {
+    const cache = new MemoryCache();
+    const { deps: d } = pickedDeps({ ...CHORDS, url: UG_URL });
+    await getSong({ ...query, chordsId }, { ...d, cache });
+    expect([...cache.entries.keys()]).toEqual([songCacheKey({ ...query, chordsId })]);
+    expect(songCacheKey({ ...query, chordsId })).not.toBe(songCacheKey(query));
+    expect(songCacheKey({ ...query, lyricsId: '42' })).toBe('coldplay|yellow|l=42');
   });
 });

@@ -39,9 +39,28 @@ jobs:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CHORDEAR }}
 
       # 1. Firebase backend
+      - name: Write backend env (optional keys from repo secrets)
+        if: env.BACKEND_ENABLED == 'true'
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          AUDD_API_TOKEN: ${{ secrets.AUDD_API_TOKEN }}
+        run: |
+          : > functions/.env.chordear
+          if [ -n "$YOUTUBE_API_KEY" ]; then echo "YOUTUBE_API_KEY=$YOUTUBE_API_KEY" >> functions/.env.chordear; fi
+          if [ -n "$AUDD_API_TOKEN" ]; then echo "AUDD_API_TOKEN=$AUDD_API_TOKEN" >> functions/.env.chordear; fi
+          echo "Backend env keys: $(cut -d= -f1 functions/.env.chordear | tr '\n' ' ')"
+
       - name: Deploy hosting + Firebase backend
         if: env.BACKEND_ENABLED == 'true'
-        run: npx --yes firebase-tools@14 deploy --project chordear --non-interactive --force
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          set -euo pipefail
+          # Optional server-side keys go into the function's env file (git-ignored, deployed with the function).
+          if [ -n "${YOUTUBE_API_KEY:-}" ]; then
+            printf 'YOUTUBE_API_KEY=%s\n' "$YOUTUBE_API_KEY" > functions/.env.chordear
+          fi
+          npx --yes firebase-tools@14 deploy --project chordear --non-interactive --force
 
       # 2. Vercel backend
       - name: Deploy backend to Vercel

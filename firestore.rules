@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // The web app talks only to the `api` Cloud Function, which uses the Admin SDK (bypasses these rules).
-// No client may read or write Firestore directly, including the `songs` cache.
+// No client may read or write Firestore directly, including the `songs` cache and `feedback` ratings.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /{document=**} {
