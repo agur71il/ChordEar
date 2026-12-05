@@ -423,16 +423,11 @@ export function SongScreen({
             </span>
             <bdi dir="ltr" className="keycapo-value">
               {keyText}
-              {capo > 0 && (
-                <span className="capo-label">
-                  {' · '}
-                  <bdi dir="auto" className="capo-word">
-                    {t('capo')}{' '}
-                  </bdi>
-                  {capo}
-                </span>
-              )}
             </bdi>
+            {/* Always shown – also at 0 – and labelled, so it can't be mistaken for anything else. */}
+            <span className="capo-badge">
+              <span className="capo-word">{t('capo')}</span> <span className="capo-number">{capo}</span>
+            </span>
           </button>
           {keyCapoOpen && (
             <div id={keyCapoId} className="keycapo-popover" role="dialog" aria-label={t('keyCapo')}>

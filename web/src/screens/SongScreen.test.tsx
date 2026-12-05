@@ -160,6 +160,8 @@ describe('SongScreen', () => {
     expect(screen.queryByRole('button', { name: 'העלה טון' })).not.toBeInTheDocument()
     const toggle = screen.getByRole('button', { name: 'טון Am, קאפו 0' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    // Capo is shown – and labelled – even at 0.
+    expect(toggle.querySelector('.capo-badge')).toHaveTextContent('קאפו 0')
 
     fireEvent.click(toggle)
     const popover = screen.getByRole('dialog', { name: 'טון וקאפו' })
@@ -168,10 +170,9 @@ describe('SongScreen', () => {
     fireEvent.click(within(popover).getByRole('button', { name: 'העלה קאפו' }))
     fireEvent.click(within(popover).getByRole('button', { name: 'הורד טון' }))
     const label = screen.getByRole('button', { name: 'טון Abm, קאפו 2' })
-    expect(label).toHaveTextContent('Abm · קאפו 2')
-    // Key first, then capo, in RTL too: both sit inside one LTR-isolated value.
     expect(label.querySelector('.keycapo-value')).toHaveAttribute('dir', 'ltr')
-    expect(label.querySelector('.keycapo-value')?.textContent?.startsWith('Abm')).toBe(true)
+    expect(label.querySelector('.keycapo-value')).toHaveTextContent('Abm')
+    expect(label.querySelector('.capo-badge')).toHaveTextContent('קאפו 2')
 
     // Stays open while the song plays.
     act(() => {

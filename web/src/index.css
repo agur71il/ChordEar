@@ -467,10 +467,22 @@ textarea {
   color: var(--chord);
 }
 
-.keycapo-button .capo-label,
-.keycapo-button .capo-word {
-  font-family: inherit;
+/* Capo as a small labelled pill ("קאפו 0" / "Capo 2"), shown even at 0. */
+.keycapo-button .capo-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25em;
+  padding: 0.05em 0.45em;
+  border: 1px solid var(--muted);
+  border-radius: 999px;
+  font-size: 0.8em;
   color: var(--text);
+  white-space: nowrap;
+}
+
+.keycapo-button .capo-number {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--chord);
 }
 
 .keycapo-icon {
@@ -553,8 +565,8 @@ html:has(.keycapo-popover) {
 }
 
 @media (max-width: 429px) {
-  /* "Am · 2": the full "Key Am, capo 2" is the button's accessible name. */
-  .keycapo-button .capo-word {
+  /* Room for the labelled capo pill: drop the decorative ♯♭ icon instead. */
+  .keycapo-icon {
     display: none;
   }
 }

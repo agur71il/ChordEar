@@ -96,7 +96,7 @@ test.describe('layout', () => {
     await expectNoHorizontalScroll(page, 'song + key/capo popover (en)')
     await page.getByRole('button', { name: 'Capo up' }).tap()
     await page.getByRole('button', { name: 'Capo up' }).tap()
-    // The footer stays a single row even with "Am · Capo 2" in the button.
+    // The footer stays a single row even with "Am  [Capo 2]" in the button.
     const tops = await page
       .locator('.song-footer > button, .song-footer > div > button')
       .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
