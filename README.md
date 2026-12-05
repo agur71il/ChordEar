@@ -84,7 +84,7 @@ project-specific `functions/.env.<project-id>`.
   `video/webm|mp4` or `application/octet-stream`, max 2 MB) →
   `{ match: { title, artist, durationMs?, offsetMs } | null }`.
   Errors: 400 empty body, 413 too large, 415 wrong type or `unsupported-audio` (undecodable
-  format), 429 rate limited (20/min/IP), 502 all recognizers failed.
+  format), 429 rate limited (40/min/IP), 502 all recognizers failed.
 - `POST /api/song` – JSON `{ title, artist, durationMs?, chordsSource? }` → `SongData`
   (see `web/src/api/types.ts`), 404 `{ error: 'not-found' }`, 400 invalid input,
   429 rate limited (60/min/IP). `chordsSource` is one of `tab4u`, `nagnu`,

@@ -3,7 +3,12 @@ import { DEMO_TITLE, currentLineIndex, expect, he, lyrics, openApp, requireMic, 
 
 // Runs on the phone projects only (see playwright.config.ts).
 
-const en = { search: 'Or search a song / artist…', searchButton: 'Search', transposeUp: 'Transpose up' }
+const en = {
+  search: 'Or search a song / artist…',
+  searchButton: 'Search',
+  transposeUp: 'Transpose up',
+  keyCapo: /^Key .*, capo/,
+}
 
 const MIN_TAP = 40
 
@@ -83,8 +88,18 @@ test.describe('layout', () => {
     await expectNoHorizontalScroll(page, 'home (en)')
     await page.getByRole('searchbox', { name: en.search }).fill(DEMO_TITLE)
     await page.getByRole('button', { name: en.searchButton, exact: true }).click()
-    await expect(page.getByRole('button', { name: en.transposeUp })).toBeVisible()
+    await expect(page.getByRole('button', { name: en.keyCapo })).toBeVisible()
     await expectNoHorizontalScroll(page, 'song (en)')
+    await page.getByRole('button', { name: en.keyCapo }).tap()
+    await expect(page.getByRole('button', { name: en.transposeUp })).toBeVisible()
+    await expectNoHorizontalScroll(page, 'song + key/capo popover (en)')
+    await page.getByRole('button', { name: 'Capo up' }).tap()
+    await page.getByRole('button', { name: 'Capo up' }).tap()
+    // The footer stays a single row even with "Am · Capo 2" in the button.
+    const tops = await page
+      .locator('.song-footer > button, .song-footer > div > button')
+      .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+    expect(new Set(tops).size, `footer button tops: ${tops}`).toBe(1)
   })
 
   test('visible buttons are at least 40×40 on the home screen', async ({ page }) => {
@@ -96,6 +111,8 @@ test.describe('layout', () => {
     await openApp(page)
     await searchDemoSong(page)
     await expectTapTargets(page, 'song')
+    await page.getByRole('button', { name: he.keyCapo }).tap()
+    await expectTapTargets(page, 'song + key/capo popover')
   })
 
   test('search input font-size is at least 16px (avoids iOS focus zoom)', async ({ page }) => {
@@ -117,7 +134,29 @@ test('song screen in landscape keeps the current line visible', async ({ page })
   // Lines start at 2s, 6s, 10s…; by line 3 an unscrolled landscape page would have lost it.
   await expect.poll(() => currentLineIndex(page), { timeout: 15_000 }).toBeGreaterThanOrEqual(2)
   await expect.poll(() => currentLineVisible(page), { timeout: 3_000 }).toBe(true)
+  // The home button stays reachable (the topbar is hidden in landscape).
+  await expectInViewport(page, await page.getByRole('button', { name: he.home, exact: true }).boundingBox())
 })
+
+for (const orientation of ['portrait', 'landscape'] as const) {
+  test(`key/capo popover does not cover the current line (${orientation})`, async ({ page }) => {
+    await openApp(page)
+    await searchDemoSong(page)
+    if (orientation === 'landscape') await rotate(page)
+    await page.getByRole('button', { name: he.keyCapo }).tap()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.getByRole('button', { name: he.play }).tap()
+    await expect.poll(() => currentLineIndex(page), { timeout: 15_000 }).toBeGreaterThanOrEqual(2)
+    await expect.poll(() => currentLineVisible(page), { timeout: 3_000 }).toBe(true)
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expectInViewport(page, await page.getByRole('dialog').boundingBox())
+    await expectNoHorizontalScroll(page, `popover (${orientation})`)
+    // The last line can still be scrolled above the popover (jump there with the keyboard shortcut).
+    await lyrics(page).locator('li').last().press('Shift+Enter')
+    await expect.poll(() => currentLineIndex(page)).toBe(6)
+    await expect.poll(() => currentLineVisible(page), { timeout: 3_000 }).toBe(true)
+  })
+}
 
 test('tap mic → listening → song', async ({ page }) => {
   await openApp(page)

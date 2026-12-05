@@ -49,6 +49,8 @@ html:has(.song) {
   overscroll-behavior-y: contain;
   /* scrollIntoView() centers the current line in the area above the sticky footer. */
   scroll-padding-block-end: calc(7.5rem + var(--safe-bottom));
+  /* …and below the sticky song header. */
+  scroll-padding-block-start: calc(5rem + var(--safe-top));
 }
 
 button {
@@ -94,6 +96,14 @@ textarea {
 .logo {
   font-size: 1.2rem;
   margin: 0;
+}
+
+.logo-button {
+  font-weight: inherit;
+  background: none;
+  border: none;
+  padding-inline: 0.25rem;
+  margin-inline-start: -0.25rem;
 }
 
 .screen {
@@ -237,25 +247,72 @@ textarea {
 /* Song */
 .song-header {
   display: flex;
-  gap: 0.75rem;
-  align-items: flex-start;
+  gap: 0.5rem;
+  align-items: center;
+  /* Always reachable while the lyrics scroll: ← home, ❤️, ⋮. */
+  position: sticky;
+  top: var(--safe-top);
+  z-index: 5;
+  background: var(--bg);
+  padding-block: 0.25rem 0.5rem;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.back-button {
+  flex: none;
+  font-size: 1.4rem;
+  line-height: 1;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Back points to the start side. */
+[dir='rtl'] .back-button span {
+  display: inline-block;
+  transform: scaleX(-1);
+}
+
+.favorite-button {
+  flex: none;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.favorite-button[aria-pressed='true'] {
+  border-color: #e0445c;
 }
 
 .song-title {
   min-width: 0;
 }
 
+/* One line each, so the sticky header stays short on narrow phones. */
 .song-title h1 {
   margin: 0;
   font-size: 1.4rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .song-title p {
   margin: 0.2rem 0 0;
   color: var(--muted);
   display: flex;
+  align-items: center;
   gap: 0.5rem;
-  flex-wrap: wrap;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.song-title .artist {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.song-title .badge {
+  flex: none;
 }
 
 .badge {
@@ -270,26 +327,6 @@ textarea {
   border-color: var(--accent);
 }
 
-.controls {
-  display: flex;
-  gap: 0.5rem 1rem;
-  flex-wrap: wrap;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid #2a2a2a;
-}
-
-.controls span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.controls output {
-  min-width: 2.5rem;
-  text-align: center;
-  font-family: 'JetBrains Mono', monospace;
-  color: var(--chord);
-}
 
 .lyrics {
   list-style: none;
@@ -300,14 +337,69 @@ textarea {
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* Long press syncs to a line: no iOS callout / text selection on the lyrics. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .lyrics li {
   padding: 0.35rem 0;
   scroll-margin-block: 1rem;
+  border-radius: 6px;
+  /* Long-press progress: the fill grows across the line while it is held. */
+  background: linear-gradient(rgb(46 196 182 / 22%), rgb(46 196 182 / 22%)) no-repeat left / 0% 100%;
   transition:
     opacity 0.2s,
     transform 0.2s;
+}
+
+.lyrics[dir='rtl'] li {
+  background-position: right;
+}
+
+.lyrics li:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.lyrics li.holding {
+  opacity: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  animation: hold-fill var(--hold-ms, 600ms) linear forwards;
+}
+
+@keyframes hold-fill {
+  to {
+    background-size: 100% 100%;
+  }
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(5.5rem + var(--safe-bottom));
+  transform: translateX(-50%);
+  z-index: 15;
+  margin: 0;
+  max-width: calc(100vw - 2rem);
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #062b28;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 45%);
+  animation: toast-in 0.2s ease-out;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 0.5rem);
+  }
 }
 
 .lyrics li.past {
@@ -350,6 +442,7 @@ textarea {
 .song-footer {
   position: sticky;
   bottom: 0;
+  z-index: 6;
   display: flex;
   gap: 0.5rem;
   align-items: center;
@@ -360,11 +453,108 @@ textarea {
   border-top: 1px solid #2a2a2a;
 }
 
+.keycapo-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.keycapo-button .keycapo-value {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--chord);
+}
+
+.keycapo-button .capo-label,
+.keycapo-button .capo-word {
+  font-family: inherit;
+  color: var(--text);
+}
+
+.keycapo-icon {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--muted);
+  letter-spacing: -0.1em;
+}
+
+.keycapo-button[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+
+/* Floats above the footer (its containing block) without hiding the centered current line. */
+.keycapo-popover {
+  position: absolute;
+  bottom: calc(100% + 0.5rem);
+  inset-inline-end: 0;
+  width: min(100%, 19rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  padding-inline-end: calc(0.5rem + var(--tap));
+  background: var(--surface);
+  border: 1px solid #333;
+  border-radius: 12px;
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 50%);
+}
+
+.popover-close {
+  position: absolute;
+  top: 0.25rem;
+  inset-inline-end: 0.25rem;
+  border: none;
+  background: none;
+}
+
+.control-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.control-label {
+  flex: 1;
+  color: var(--muted);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.control-row output {
+  min-width: 2.75rem;
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--chord);
+}
+
+/* While the popover is open, center the current line in the space above it… */
+html:has(.keycapo-popover) {
+  scroll-padding-block-end: calc(20rem + var(--safe-bottom));
+}
+
+/* …and leave room to scroll the last lines above it. */
+.song:has(.keycapo-popover) .lyrics {
+  margin-block-end: 12rem;
+}
+
 .song-footer .time {
   font-family: 'JetBrains Mono', monospace;
   color: var(--muted);
   margin-inline-end: auto;
   white-space: nowrap;
+}
+
+@media (max-width: 479px) {
+  /* Keep the footer on one row: play · time · key/capo · re-sync. */
+  .song-footer .resync .label {
+    display: none;
+  }
+}
+
+@media (max-width: 429px) {
+  /* "Am · 2": the full "Key Am, capo 2" is the button's accessible name. */
+  .keycapo-button .capo-word {
+    display: none;
+  }
 }
 
 @media (max-width: 379px) {
@@ -380,20 +570,13 @@ textarea {
     font-size: 0.85rem;
   }
 
-  .song-footer .resync .label {
+  .song-title h1 {
+    font-size: 1.2rem;
+  }
+
+  /* The source is also shown (checked) in the ⋮ menu; keep room for the sync status. */
+  .song-title .badge.source {
     display: none;
-  }
-
-  .controls {
-    gap: 0.5rem;
-  }
-
-  .controls span {
-    gap: 0.15rem;
-  }
-
-  .controls output {
-    min-width: 2.25rem;
   }
 }
 
@@ -418,13 +601,25 @@ textarea {
   gap: 0.4rem;
 }
 
-.recent button {
+.recent .song-item {
+  flex: 1;
+  min-width: 0;
   width: 100%;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 0.75rem;
   text-align: start;
+}
+
+.favorite-item {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.remove-favorite {
+  flex: none;
+  color: var(--muted);
 }
 
 .recent bdi {
@@ -570,16 +765,50 @@ textarea {
     font-size: 1.1rem;
   }
 
-  .controls {
-    padding: 0.25rem 0;
-  }
 
   .song-footer {
     padding-top: 0.25rem;
   }
 
+  .song-header {
+    padding-block: 0.15rem 0.25rem;
+  }
+
+  /* One compact row so the popover stays below the centered current line. */
+  .keycapo-popover {
+    width: auto;
+    max-width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    padding-block: 0.25rem;
+  }
+
+  .control-row output {
+    min-width: 2rem;
+  }
+
+  /* A−/A+ explain themselves; saves the width for one row. */
+  .control-row:last-of-type .control-label {
+    display: none;
+  }
+
+  .popover-close {
+    top: 50%;
+    transform: translateY(-50%);
+  }
+
   html:has(.song) {
     scroll-padding-block-end: calc(4rem + var(--safe-bottom));
+    scroll-padding-block-start: calc(3.5rem + var(--safe-top));
+  }
+
+  html:has(.keycapo-popover) {
+    scroll-padding-block-end: calc(8rem + var(--safe-bottom));
+  }
+
+  .song:has(.keycapo-popover) .lyrics {
+    margin-block-end: 5rem;
   }
 
   .mic-button,
@@ -612,5 +841,15 @@ textarea {
   .lyrics li.current {
     transform: none;
     width: auto;
+  }
+
+  /* No growing fill: show the held line at once. */
+  .lyrics li.holding {
+    animation: none;
+    background-size: 100% 100%;
+  }
+
+  .toast {
+    animation: none;
   }
 }

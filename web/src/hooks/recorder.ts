@@ -1,4 +1,4 @@
-import type { RecordFn } from '../api/types'
+import type { RecordFn, RecordOptions } from '../api/types'
 import { downsampleToMono, encodeWav16 } from '../audio/wav'
 
 export class MicError extends Error {
@@ -130,12 +130,13 @@ export function resetAudioContextForTests() {
 
 /**
  * Records `durationMs` of raw microphone PCM and returns it as a 16 kHz mono 16-bit WAV, identical on every
- * browser. Rejects with MicError or AbortError.
+ * browser. Rejects with MicError or AbortError. With `options.onSnapshot`, also delivers WAVs of the audio
+ * captured so far at `options.snapshotAtMs` (default 4 s and 7 s) for early recognition.
  *
  * Call it synchronously from a user gesture (click handler) the first time: iOS Safari only lets an AudioContext
  * start inside one, so the context is created and resumed before the first `await`.
  */
-export const recordMicrophone: RecordFn = (durationMs, signal) => {
+export const recordMicrophone: RecordFn = (durationMs, signal, options) => {
   const Ctor = audioContextCtor()
   if (!Ctor || !navigator.mediaDevices?.getUserMedia || globalThis.isSecureContext === false) {
     return Promise.reject(new MicError('unsupported'))
@@ -150,10 +151,12 @@ export const recordMicrophone: RecordFn = (durationMs, signal) => {
   }
   void context.resume().catch(() => {})
 
-  return record(context, durationMs, signal)
+  return record(context, durationMs, signal, options)
 }
 
-async function record(context: AudioContext, durationMs: number, signal?: AbortSignal) {
+export const DEFAULT_SNAPSHOT_AT_MS = [4_000, 7_000]
+
+async function record(context: AudioContext, durationMs: number, signal?: AbortSignal, options: RecordOptions = {}) {
   let stream: MediaStream | undefined
   let capture: Capture | undefined
   let finished = false
@@ -187,6 +190,27 @@ async function record(context: AudioContext, durationMs: number, signal?: AbortS
     const chunks: Float32Array[][] = []
     let frames = 0
     let startedAt = 0
+    const { onSnapshot } = options
+    const snapshotFrames = onSnapshot
+      ? (options.snapshotAtMs ?? DEFAULT_SNAPSHOT_AT_MS)
+          .filter((ms) => ms > 0 && ms < durationMs)
+          .sort((a, b) => a - b)
+          .map((ms) => Math.ceil((ms / 1000) * rate))
+      : []
+    let nextSnapshot = 0
+    const takeSnapshot = () => {
+      let due = false
+      while (nextSnapshot < snapshotFrames.length && frames >= snapshotFrames[nextSnapshot]!) {
+        nextSnapshot++
+        due = true
+      }
+      if (!due || !onSnapshot || finished || signal?.aborted) return
+      try {
+        onSnapshot({ blob: encode(chunks, frames, rate), startedAt })
+      } catch {
+        // A failing listener must not break the recording.
+      }
+    }
 
     await new Promise<void>((resolve, reject) => {
       const done = (error?: unknown) => {
@@ -210,6 +234,7 @@ async function record(context: AudioContext, durationMs: number, signal?: AbortS
         chunks.push(chunk)
         frames += length
         if (frames >= targetFrames) done()
+        else takeSnapshot()
       }).then(
         (c) => {
           if (finished) c.stop()
@@ -219,17 +244,22 @@ async function record(context: AudioContext, durationMs: number, signal?: AbortS
       )
     })
 
-    const channelCount = chunks[0]?.length ?? 1
-    const channels = Array.from({ length: channelCount }, (_, c) =>
-      concat(
-        chunks.map((chunk) => chunk[c] ?? chunk[0]!),
-        Math.min(frames, targetFrames),
-      ),
-    )
-    return { blob: encodeWav16(downsampleToMono(channels, rate, RECORD_SAMPLE_RATE), RECORD_SAMPLE_RATE), startedAt }
+    return { blob: encode(chunks, Math.min(frames, targetFrames), rate), startedAt }
   } finally {
     cleanup()
   }
+}
+
+/** The first `length` frames of the captured chunks as a 16 kHz mono 16-bit WAV. */
+function encode(chunks: Float32Array[][], length: number, rate: number): Blob {
+  const channelCount = chunks[0]?.length ?? 1
+  const channels = Array.from({ length: channelCount }, (_, c) =>
+    concat(
+      chunks.map((chunk) => chunk[c] ?? chunk[0]!),
+      length,
+    ),
+  )
+  return encodeWav16(downsampleToMono(channels, rate, RECORD_SAMPLE_RATE), RECORD_SAMPLE_RATE)
 }
 
 function concat(parts: Float32Array[], length: number): Float32Array {

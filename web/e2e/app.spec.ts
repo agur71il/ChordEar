@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import {
   DEMO_TITLE,
   chordsOfLine,
@@ -20,14 +21,15 @@ test.describe('identify by microphone', () => {
     await page.getByRole('button', { name: he.listen }).click()
     await expect(page.getByText(he.listening)).toBeVisible()
 
-    // The recording lasts 10s before the (demo) recognition runs.
-    await expect(page.getByRole('heading', { name: DEMO_TITLE })).toBeVisible({ timeout: 15_000 })
+    // Progressive recognition: the demo API matches the first ~4s snapshot, well before the 10s recording ends.
+    await expect(page.getByRole('heading', { name: DEMO_TITLE })).toBeVisible({ timeout: 9_000 })
     await expect(lyrics(page)).toHaveAttribute('dir', 'rtl')
     expect(await chordsOfLine(page, 0)).toEqual(['Am', 'F'])
 
-    // Synced to the recording start, so we are already ~10s in (third line).
+    // Synced to the recording start, so we are already ~4s in (first line, 2–6s).
     const start = await currentLineIndex(page)
-    expect(start).toBeGreaterThanOrEqual(2)
+    expect(start).toBeGreaterThanOrEqual(0)
+    expect(start).toBeLessThanOrEqual(1)
     await expect.poll(() => currentLineIndex(page), { timeout: 8_000 }).toBeGreaterThan(start)
   })
 })
@@ -71,6 +73,7 @@ test.describe('song screen', () => {
 
   test('transpose +2 turns Am into Bm', async ({ page }) => {
     await searchDemoSong(page)
+    await page.getByRole('button', { name: he.keyCapo }).click()
     const key = page.getByRole('status', { name: he.key })
     await expect(key).toHaveText('Am')
 
@@ -97,6 +100,90 @@ test('language switch flips direction and labels to English', async ({ page }) =
   // Song lyrics stay RTL (Hebrew song) while the UI is English.
   await page.getByRole('searchbox', { name: 'Or search a song / artist…' }).fill(DEMO_TITLE)
   await page.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Transpose up' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Key Am, capo 0$/ })).toBeVisible()
   await expect(lyrics(page)).toHaveAttribute('dir', 'rtl')
+})
+
+test.describe('navigation', () => {
+  test.beforeEach(async ({ page }) => {
+    await openApp(page)
+  })
+
+  test('the home button and the logo return home', async ({ page }) => {
+    await searchDemoSong(page)
+    await page.getByRole('button', { name: he.home, exact: true }).click()
+    await expect(page.getByRole('button', { name: he.listen })).toBeVisible()
+    await expect(page).toHaveURL(/\?demo$/)
+
+    await searchDemoSong(page)
+    await page.getByRole('button', { name: 'ChordEar – מסך הבית' }).click()
+    await expect(page.getByRole('button', { name: he.listen })).toBeVisible()
+  })
+
+  test('the browser Back button returns home and keeps ?demo', async ({ page }) => {
+    await searchDemoSong(page)
+    await page.goBack()
+    await expect(page.getByRole('button', { name: he.listen })).toBeVisible()
+    await expect(page).toHaveURL(/\?demo$/)
+    // Still in demo mode: searching works offline.
+    await searchDemoSong(page)
+  })
+})
+
+test('favorites are saved and listed on the home screen', async ({ page }) => {
+  await openApp(page)
+  await searchDemoSong(page)
+  const heart = page.getByRole('button', { name: he.favorite })
+  await heart.click()
+  await expect(heart).toHaveAttribute('aria-pressed', 'true')
+
+  await page.reload()
+  await expect(page.getByRole('button', { name: he.listen })).toBeVisible()
+  const favorites = page.getByRole('region', { name: he.favorites })
+  await favorites.getByRole('button', { name: new RegExp(`^${DEMO_TITLE}`) }).click()
+  await expect(page.getByRole('heading', { name: DEMO_TITLE })).toBeVisible()
+  await expect(page.getByRole('button', { name: he.favorite })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test.describe('sync by long press', () => {
+  test.beforeEach(async ({ page }) => {
+    await openApp(page)
+    await searchDemoSong(page)
+  })
+
+  async function press(page: Page, index: number, ms: number) {
+    const box = (await lyrics(page).locator('li').nth(index).locator('.lyric').first().boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.waitForTimeout(ms)
+    await page.mouse.up()
+  }
+
+  test('holding a line jumps there and plays; a short tap does not', async ({ page }) => {
+    await press(page, 4, 100)
+    await page.waitForTimeout(300)
+    expect(await currentLineIndex(page)).toBe(-1)
+    await expect(page.getByRole('button', { name: he.play })).toBeVisible()
+
+    await press(page, 4, 900)
+    await expect(page.getByText(he.syncedToLine)).toBeVisible()
+    await expect.poll(() => currentLineIndex(page)).toBe(4)
+    await expect(page.getByRole('button', { name: 'השהה' })).toBeVisible()
+  })
+})
+
+test('key/capo popover stays open while the song plays', async ({ page }) => {
+  await openApp(page)
+  await searchDemoSong(page)
+  await page.getByRole('button', { name: he.play }).click()
+  await page.getByRole('button', { name: he.keyCapo }).click()
+  const popover = page.getByRole('dialog', { name: 'טון וקאפו' })
+  await expect(popover).toBeVisible()
+  await popover.getByRole('button', { name: 'העלה קאפו' }).click()
+  await expect(page.getByRole('button', { name: /^טון Am, קאפו 1$/ })).toBeVisible()
+
+  await expect.poll(() => currentLineIndex(page), { timeout: 8_000 }).toBeGreaterThanOrEqual(1)
+  await expect(popover).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(popover).toBeHidden()
 })

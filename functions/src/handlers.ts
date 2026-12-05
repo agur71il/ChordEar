@@ -162,10 +162,13 @@ export function createHandlers(deps: HandlerDeps): Handlers {
   };
 }
 
-/** Default limits: 20 recognitions and 60 song lookups per minute per IP. */
+/**
+ * Default limits: 40 recognitions and 60 song lookups per minute per IP. The web app sends up to 3 clips
+ * per listening window (progressive recognition), up to 2 windows per listen.
+ */
 export function createDefaultLimiters(): Pick<HandlerDeps, 'recognizeLimiter' | 'songLimiter'> {
   return {
-    recognizeLimiter: new RateLimiter({ capacity: 20, windowMs: 60_000 }),
+    recognizeLimiter: new RateLimiter({ capacity: 40, windowMs: 60_000 }),
     songLimiter: new RateLimiter({ capacity: 60, windowMs: 60_000 }),
   };
 }

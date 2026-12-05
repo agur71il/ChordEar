@@ -1,7 +1,7 @@
 ﻿import { SourceRouter } from '@chordear/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { RecognitionChain } from './adapters/recognition/chain';
-import { createHandlers, isAllowedOrigin, MAX_AUDIO_BYTES, wavStats, type HandlerDeps, type HandlerRequest } from './handlers';
+import { createDefaultLimiters, createHandlers, isAllowedOrigin, MAX_AUDIO_BYTES, wavStats, type HandlerDeps, type HandlerRequest } from './handlers';
 import type { LyricsResult } from './adapters/lyrics/lrclib';
 import { RateLimiter } from './rateLimit';
 
@@ -97,6 +97,12 @@ describe('POST /api/recognize', () => {
     const limited = await handlers.recognize(audioReq(audio));
     expect(limited).toEqual({ status: 429, json: { error: 'rate-limited' }, headers: { 'Retry-After': '30' } });
     expect((await handlers.recognize(audioReq(audio, 'audio/webm', { ip: '5.6.7.8' }))).status).toBe(200);
+  });
+
+  it('allows 40 recognitions per minute per IP by default (progressive recognition)', async () => {
+    const { recognizeLimiter } = createDefaultLimiters();
+    for (let i = 0; i < 40; i++) expect(recognizeLimiter!.take('1.2.3.4')).toBe(0);
+    expect(recognizeLimiter!.take('1.2.3.4')).toBeGreaterThan(0);
   });
 });
 

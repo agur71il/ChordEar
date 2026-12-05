@@ -74,22 +74,32 @@ Install: Chrome's `beforeinstallprompt` → "Install app" button; iOS → dismis
 Mic help: HTTPS-required hint on insecure origins; iOS denied → Settings → Safari → Microphone.
 
 ### Screens
-1. **Home** – big 🎤 button, search box, recent songs, bottom nav (Home / Favorites / History).
+1. **Home** – big 🎤 button, search box, ❤️ favorites (with remove ✕), recent songs.
 2. **Listening** – pulsing mic, waveform, countdown; "not found" → retry / manual search.
-3. **Song** – header (title, artist, source, sync status), key/capo controls, lyrics with chords above,
-   current line highlighted at the top third, past lines dimmed; bottom bar: progress, re-sync, font size, auto-scroll.
-   Tap a chord → fingering diagram popup.
+3. **Song** – sticky header (← Home, title, artist, source, sync status, ❤️ favorite toggle, ⋮), lyrics with chords above,
+   current line highlighted at the top third, past lines dimmed; sticky footer: play/pause, time,
+   "🎚 Am · Capo 2" key/capo button, re-sync. Tap a chord → fingering diagram popup.
+   - **Key/capo popover** – floats above the footer (transpose, capo, text size A−/A+); non-modal, so it stays
+     open while the song plays and scrolls; closes on a tap outside the footer, Escape or ✕. While open the
+     current line is centered in the space above it (one compact row in landscape).
+   - **Long-press a line (~600 ms) → sync** the song to that line's time (resumes if paused): fill animation
+     while holding, short vibration (Android), "Synced to this line" toast. A tap never seeks; moving >10px or
+     scrolling cancels. Keyboard: lines are focusable, Shift+Enter syncs. No text selection / iOS callout on lyrics.
 4. **⋮ Menu** – switch chord source, edit chords, chords-only / lyrics-only, open in Chordify / GuitarTuna.
 5. **Chord editor** – ChordPro text + chord palette.
 6. **Settings** – UI language, theme, font size, chord color, instrument, keep screen on, re-sync interval, Google sign-in.
 
+Navigation: the 🎸 ChordEar logo and the song screen's ← (labelled "Home") return home from any screen (also in
+landscape, where the topbar is hidden on the song screen). Leaving home pushes one history entry (same URL, so
+`?demo` / `?debug` survive), so the browser / Android Back button returns home.
+Favorites: `localStorage['chordear.favorites']` = `[{title, artist, durationMs?, lang?, addedAt}]`, newest first,
+deduped by normalized title + artist; opened like recent songs.
+
 ### Song screen mock (Hebrew)
 ```
 ┌─────────────────────────────┐
-│ ←  שיר לדוגמה        ❤️  ⋮  │
+│ →  שיר לדוגמה        ❤️  ⋮  │
 │    אמן א' · Tab4U  🔄 מסונכרן│
-├─────────────────────────────┤
-│ טון: [-] Am [+]  קאפו: [-] 2 [+] │
 ├─────────────────────────────┤
 │            Am         F     │
 │    שורה ראשונה של השיר      │
@@ -97,9 +107,13 @@ Mic help: HTTPS-required hint on insecure origins; iOS denied → Settings → S
 │ ▶  שורה שנייה כאן מודגשת   │
 │           Am        Em      │
 │    השורה הבאה בתור          │
+│  ┌─────────────────────┐    │
+│  │ טון  [-] Am [+]   ✕ │    │
+│  │ קאפו [-] 2  [+]     │    │
+│  │ טקסט [A-] 20 [A+]   │    │
+│  └─────────────────────┘    │
 ├─────────────────────────────┤
-│ ⏸  ━━━━━━━●━━━━━━  1:23/3:45 │
-│ 🎤 סנכרן מחדש   A- A+   📜 גלילה │
+│ ⏸  1:23/3:45  [🎚 Am · קאפו 2] 🎤 │
 └─────────────────────────────┘
 ```
 

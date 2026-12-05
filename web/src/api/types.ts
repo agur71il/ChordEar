@@ -37,4 +37,14 @@ export interface Recording {
   startedAt: number
 }
 
-export type RecordFn = (durationMs: number, signal?: AbortSignal) => Promise<Recording>
+export interface RecordOptions {
+  /**
+   * Called while recording with everything captured so far (same `startedAt`), once each
+   * `snapshotAtMs` is reached, so recognition can start before the full clip is done.
+   */
+  onSnapshot?: (recording: Recording) => void
+  /** Elapsed recording times (ms) at which to take snapshots; only those shorter than `durationMs` fire. */
+  snapshotAtMs?: number[]
+}
+
+export type RecordFn = (durationMs: number, signal?: AbortSignal, options?: RecordOptions) => Promise<Recording>

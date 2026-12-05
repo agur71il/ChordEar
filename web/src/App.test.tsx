@@ -83,13 +83,17 @@ describe('App', () => {
     let n = 0
     vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:test-${n++}`)
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-    const record = vi.fn<RecordFn>(async () => ({ blob: wavOf(0.1), startedAt: 0 }))
+    const record = vi.fn<RecordFn>(async (_ms, _signal, options) => {
+      options?.onSnapshot?.({ blob: wavOf(0.1), startedAt: 0 })
+      return { blob: wavOf(0.1), startedAt: 0 }
+    })
     const { user } = setup({ recognize: vi.fn(async () => null) }, record, true)
     await user.click(screen.getByRole('button', { name: 'האזן' }))
     await screen.findByRole('alert')
     const panel = screen.getByRole('region', { name: 'Debug' })
-    expect(within(panel).getAllByText('no match')).toHaveLength(2)
-    expect(panel.querySelectorAll('audio')).toHaveLength(2)
+    expect(within(panel).getAllByText('4s: no match')).toHaveLength(2)
+    expect(within(panel).getAllByText('10s: no match')).toHaveLength(2)
+    expect(panel.querySelectorAll('audio')).toHaveLength(4)
   })
 
   it('shows a message when the microphone is denied', async () => {
@@ -126,6 +130,116 @@ describe('App', () => {
     expect(api.recognize).not.toHaveBeenCalled()
   })
 
+  describe('progressive recognition', () => {
+    const MATCH = { title: demoSong.title, artist: demoSong.artist, offsetMs: 5_500 }
+    // Started 1s before `now` (0): a 5.5s offset puts the song at 6.5s -> second line.
+    const STARTED_AT = -1_000
+
+    function controllableRecord() {
+      const ctl = { snapshot: (() => {}) as (blob: Blob) => void, finish: () => {}, aborted: false, full: new Blob(['full']) }
+      const record = vi.fn<RecordFn>(
+        (_ms, signal, options) =>
+          new Promise<Recording>((resolve, reject) => {
+            ctl.snapshot = (blob) => options?.onSnapshot?.({ blob, startedAt: STARTED_AT })
+            let done = false
+            ctl.finish = () => {
+              done = true
+              resolve({ blob: ctl.full, startedAt: STARTED_AT })
+            }
+            signal?.addEventListener('abort', () => {
+              if (done) return
+              ctl.aborted = true
+              reject(new DOMException('Aborted', 'AbortError'))
+            })
+          }),
+      )
+      return { record, ctl }
+    }
+
+    const currentLyric = () =>
+      Array.from(document.querySelector('li[aria-current="true"]')!.querySelectorAll('.lyric'), (el) => el.textContent).join('')
+
+    it('opens the song on a snapshot match without waiting for the full recording', async () => {
+      const { record, ctl } = controllableRecord()
+      let songLoaded: (song: typeof demoSong) => void = () => {}
+      const getSong = vi.fn(() => new Promise<typeof demoSong>((resolve) => (songLoaded = resolve)))
+      const { api, user } = setup({ recognize: vi.fn(async () => MATCH), getSong }, record)
+      await user.click(screen.getByRole('button', { name: 'האזן' }))
+      const snapshot = new Blob(['4s'])
+      ctl.snapshot(snapshot)
+
+      expect(await screen.findByText('מזהה…')).toBeInTheDocument()
+      expect(ctl.aborted).toBe(true)
+      songLoaded(demoSong)
+      expect(await screen.findByRole('heading', { name: demoSong.title })).toBeInTheDocument()
+      expect(api.recognize).toHaveBeenCalledTimes(1)
+      expect(api.recognize).toHaveBeenCalledWith(snapshot)
+      expect(record).toHaveBeenCalledTimes(1)
+      expect(record).toHaveBeenCalledWith(10_000, expect.any(AbortSignal), expect.objectContaining({ snapshotAtMs: [4_000, 7_000] }))
+      expect(currentLyric()).toBe('שורה שנייה כאן מודגשת')
+    })
+
+    it('falls back to the full clip when no snapshot matches', async () => {
+      const { ctl, record } = controllableRecord()
+      const recognize = vi.fn<Api['recognize']>().mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValue(MATCH)
+      const { user } = setup({ recognize }, record)
+      await user.click(screen.getByRole('button', { name: 'האזן' }))
+      ctl.snapshot(new Blob(['4s']))
+      await vi.waitFor(() => expect(recognize).toHaveBeenCalledTimes(1))
+      await new Promise((r) => setTimeout(r))
+      ctl.snapshot(new Blob(['7s']))
+      await vi.waitFor(() => expect(recognize).toHaveBeenCalledTimes(2))
+      await new Promise((r) => setTimeout(r))
+      expect(screen.getByText(/מאזין/)).toBeInTheDocument()
+      ctl.finish()
+
+      expect(await screen.findByRole('heading', { name: demoSong.title })).toBeInTheDocument()
+      expect(recognize).toHaveBeenCalledTimes(3)
+      expect(recognize).toHaveBeenLastCalledWith(ctl.full)
+      expect(ctl.aborted).toBe(false)
+      expect(currentLyric()).toBe('שורה שנייה כאן מודגשת')
+    })
+
+    it('keeps one request in flight: skips snapshots meanwhile and sends the full clip after it', async () => {
+      const { ctl, record } = controllableRecord()
+      const replies: ((match: typeof MATCH | null) => void)[] = []
+      const recognize = vi.fn<Api['recognize']>(() => new Promise((resolve) => replies.push(resolve)))
+      const { user } = setup({ recognize }, record)
+      await user.click(screen.getByRole('button', { name: 'האזן' }))
+      ctl.snapshot(new Blob(['4s']))
+      await vi.waitFor(() => expect(recognize).toHaveBeenCalledTimes(1))
+      ctl.snapshot(new Blob(['7s']))
+      ctl.finish()
+      await new Promise((r) => setTimeout(r, 10))
+      expect(recognize).toHaveBeenCalledTimes(1)
+
+      replies[0]!(null)
+      await vi.waitFor(() => expect(recognize).toHaveBeenCalledTimes(2))
+      expect(recognize).toHaveBeenLastCalledWith(ctl.full)
+      replies[1]!(MATCH)
+      expect(await screen.findByRole('heading', { name: demoSong.title })).toBeInTheDocument()
+    })
+
+    it('ignores a snapshot response that arrives after cancelling', async () => {
+      const { ctl, record } = controllableRecord()
+      let reply: (match: typeof MATCH) => void = () => {}
+      const recognize = vi.fn<Api['recognize']>(() => new Promise((resolve) => (reply = resolve)))
+      const { api, user } = setup({ recognize }, record)
+      await user.click(screen.getByRole('button', { name: 'האזן' }))
+      ctl.snapshot(new Blob(['4s']))
+      await vi.waitFor(() => expect(recognize).toHaveBeenCalledTimes(1))
+      await user.click(screen.getByRole('button', { name: 'ביטול' }))
+      expect(ctl.aborted).toBe(true)
+      reply(MATCH)
+      await new Promise((r) => setTimeout(r, 10))
+
+      expect(screen.getByRole('button', { name: 'האזן' })).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(api.getSong).not.toHaveBeenCalled()
+      expect(record).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('switches the interface language and direction', async () => {
     const { user } = setup()
     expect(document.documentElement.dir).toBe('rtl')
@@ -158,7 +272,7 @@ describe('App', () => {
 
     await user.type(screen.getByRole('searchbox'), 'example{Enter}')
     await screen.findByRole('heading', { name: 'Example Song' })
-    await user.click(screen.getByRole('button', { name: 'חזרה' }))
+    await user.click(screen.getByRole('button', { name: 'בית' }))
 
     const recent = screen.getByRole('region', { name: 'שירים אחרונים' })
     const item = within(recent).getByRole('button', { name: /Example Song/ })
@@ -208,5 +322,66 @@ describe('App', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('לא נמצאו אקורדים ב-Nagnu')
     expect(screen.getByText('מקור: demo')).toBeInTheDocument()
+  })
+
+  it('saves favorites, lists them above recent songs, reopens and removes them', async () => {
+    const { api, user } = setup({ getSong: vi.fn(async () => englishSong) })
+    await user.type(screen.getByRole('searchbox'), 'example{Enter}')
+    await screen.findByRole('heading', { name: 'Example Song' })
+
+    const heart = screen.getByRole('button', { name: 'שמור במועדפים' })
+    expect(heart).toHaveAttribute('aria-pressed', 'false')
+    await user.click(heart)
+    expect(heart).toHaveAttribute('aria-pressed', 'true')
+    expect(JSON.parse(localStorage.getItem('chordear.favorites')!)).toEqual([
+      expect.objectContaining({ title: 'Example Song', artist: 'Artist B', lang: 'en', addedAt: expect.any(Number) }),
+    ])
+    await user.click(screen.getByRole('button', { name: 'בית' }))
+
+    const regions = screen.getAllByRole('region').map((r) => r.getAttribute('aria-labelledby'))
+    expect(regions).toEqual(['favorites-heading', 'recent-heading'])
+    const favorites = screen.getByRole('region', { name: 'מועדפים' })
+    await user.click(within(favorites).getByRole('button', { name: /^Example Song/ }))
+    expect(await screen.findByRole('heading', { name: 'Example Song' })).toBeInTheDocument()
+    expect(api.getSong).toHaveBeenLastCalledWith({
+      title: 'Example Song',
+      artist: 'Artist B',
+      durationMs: englishSong.durationMs,
+    })
+    expect(screen.getByRole('button', { name: 'שמור במועדפים' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'ChordEar – מסך הבית' }))
+    await user.click(screen.getByRole('button', { name: 'הסר את "Example Song" מהמועדפים' }))
+    expect(screen.queryByRole('region', { name: 'מועדפים' })).not.toBeInTheDocument()
+    expect(localStorage.getItem('chordear.favorites')).toBe('[]')
+  })
+
+  it('returns home on the browser Back button and keeps the URL', async () => {
+    const url = window.location.href
+    const { user } = setup()
+    await user.type(screen.getByRole('searchbox'), 'song{Enter}')
+    await screen.findByRole('heading', { name: demoSong.title })
+    expect(window.history.state).toEqual({ chordear: 'away' })
+    expect(window.location.href).toBe(url)
+
+    window.history.back()
+    expect(await screen.findByRole('button', { name: 'האזן' })).toBeInTheDocument()
+    expect(window.location.href).toBe(url)
+  })
+
+  it('the logo returns home from the listening screen', async () => {
+    const record = vi.fn<RecordFn>(
+      (_ms, signal) =>
+        new Promise<Recording>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+        }),
+    )
+    const { api, user } = setup({}, record)
+    await user.click(screen.getByRole('button', { name: 'האזן' }))
+    expect(screen.getByText(/מאזין/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'ChordEar – מסך הבית' }))
+    expect(await screen.findByRole('button', { name: 'האזן' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(api.recognize).not.toHaveBeenCalled()
   })
 })

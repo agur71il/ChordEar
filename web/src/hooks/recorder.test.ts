@@ -138,6 +138,59 @@ describe('recordMicrophone', () => {
     expect(getUserMedia).not.toHaveBeenCalled()
   })
 
+  it('delivers snapshots of everything captured so far, sharing the recording start time', async () => {
+    const snapshots: { blob: Blob; startedAt: number }[] = []
+    const promise = recordMicrophone(1000, undefined, { onSnapshot: (r) => snapshots.push(r), snapshotAtMs: [400, 700, 1000] })
+    const node = await workletNode()
+    node.emit(4800) // 100 ms
+    expect(snapshots).toHaveLength(0)
+    node.emit(14_400) // 400 ms
+    expect(snapshots).toHaveLength(1)
+    expect(snapshots[0]!.blob.size).toBe(44 + 6400 * 2)
+    node.emit(14_400) // 700 ms
+    expect(snapshots).toHaveLength(2)
+    expect(snapshots[1]!.blob.size).toBe(44 + 11_200 * 2)
+    node.emit(14_400) // 1000 ms: final clip, no snapshot at the full duration
+    const final = await promise
+    expect(snapshots).toHaveLength(2)
+    expect(snapshots.every((s) => s.startedAt === final.startedAt)).toBe(true)
+    expect(final.blob.size).toBe(44 + 16_000 * 2)
+  })
+
+  it('fires each snapshot once even when one chunk crosses several, and survives a throwing listener', async () => {
+    const onSnapshot = vi.fn(() => {
+      throw new Error('boom')
+    })
+    const promise = recordMicrophone(1000, undefined, { onSnapshot, snapshotAtMs: [100, 200] })
+    const node = await workletNode()
+    node.emit(12_000) // 250 ms
+    node.emit(2048)
+    node.emit(48_000)
+    await expect(promise).resolves.toMatchObject({ blob: expect.any(Blob) })
+    expect(onSnapshot).toHaveBeenCalledTimes(1)
+  })
+
+  it('defaults to snapshots at 4 s and 7 s', async () => {
+    const onSnapshot = vi.fn()
+    const promise = recordMicrophone(10_000, undefined, { onSnapshot })
+    const node = await workletNode()
+    for (let i = 0; i < 10; i++) node.emit(48_000)
+    await promise
+    expect(onSnapshot.mock.calls.map((call) => ((call[0] as { blob: Blob }).blob.size - 44) / 2 / 16_000)).toEqual([4, 7])
+  })
+
+  it('takes no snapshots after an abort', async () => {
+    const onSnapshot = vi.fn()
+    const abort = new AbortController()
+    const promise = recordMicrophone(1000, abort.signal, { onSnapshot, snapshotAtMs: [500] })
+    const node = await workletNode()
+    node.emit(4800)
+    abort.abort()
+    node.emit(24_000)
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' })
+    expect(onSnapshot).not.toHaveBeenCalled()
+  })
+
   it('stops the tracks on abort', async () => {
     const abort = new AbortController()
     const promise = recordMicrophone(10_000, abort.signal)
