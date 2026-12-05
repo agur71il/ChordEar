@@ -29,4 +29,18 @@ describe('withCircuitBreaker', () => {
     now = 1001;
     await expect(guarded.searchCandidates('x')).resolves.toEqual([]);
   });
+
+  it('does not count our own outbound limit against the site', async () => {
+    const { OutboundLimitError } = await import('../../hostLimiter');
+    const source: ChordsSource = {
+      id: 'tab4u',
+      langs: ['he'],
+      fetch: vi.fn(async () => Promise.reject(new OutboundLimitError('www.tab4u.com'))),
+      fetchByUrl: vi.fn(async () => null),
+      searchCandidates: vi.fn(async () => []),
+    };
+    const guarded = withCircuitBreaker(source, { failures: 1 });
+    await expect(guarded.fetch({ title: 'x', artist: 'y', lang: 'he' })).rejects.toBeInstanceOf(OutboundLimitError);
+    expect(guarded.isOpen()).toBe(false);
+  });
 });

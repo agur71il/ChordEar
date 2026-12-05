@@ -1,4 +1,5 @@
 import { SourceError } from '@chordear/core';
+import { OutboundLimitError } from '../../hostLimiter';
 import type { ChordsSource } from './types';
 
 export interface BreakerOptions {
@@ -27,7 +28,8 @@ export function withCircuitBreaker(source: ChordsSource, options: BreakerOptions
       streak = 0;
       return value;
     } catch (error) {
-      if (error instanceof SourceError && (error.kind === 'transient' || error.kind === 'rate-limited')) {
+      const selfLimited = error instanceof OutboundLimitError;
+      if (!selfLimited && error instanceof SourceError && (error.kind === 'transient' || error.kind === 'rate-limited')) {
         if (++streak >= failures) {
           openUntil = now() + cooldownMs;
           streak = 0;

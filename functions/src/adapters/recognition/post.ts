@@ -1,5 +1,6 @@
 import { errorForStatus, SourceError } from '@chordear/core';
 import { readText, USER_AGENT, withTimeout, type HttpOptions } from '../../http';
+import { hostLimiter } from '../../hostLimiter';
 
 /** POST returning parsed JSON or throwing a SourceError (404 means the endpoint moved: format-changed). */
 export async function postJson<T>(
@@ -9,6 +10,7 @@ export async function postJson<T>(
   options: HttpOptions & { headers?: Record<string, string> } = {},
 ): Promise<T> {
   const { fetchFn = fetch, timeoutMs = 15_000, headers = {} } = options;
+  if (!options.fetchFn) await hostLimiter.acquire(url);
   const text = await withTimeout(timeoutMs, sourceId, async (signal) => {
     let response: Response;
     try {

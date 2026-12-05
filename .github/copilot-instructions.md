@@ -6,7 +6,7 @@ Testing must always be parallelized to keep the feedback loop fast:
 
 - **Use multiple agents for verification.** When validating a change, split independent test work across
   several agents running at the same time (for example: one agent per area – `core`, `functions`, `web`
-  unit tests, live smoke tests, and the Playwright e2e projects), instead of running everything in one sequence.
+  unit tests and the Playwright e2e projects; never the live smoke tests, see below), instead of running everything in one sequence.
   Each agent must report pass/fail with the failing output.
 - **Run independent checks concurrently.** `npm run verify` runs typecheck, lint, unit tests, build and the
   e2e suite at the same time (`tools/check-parallel.mjs`). Use `npm run check` when e2e is not needed.
@@ -15,3 +15,21 @@ Testing must always be parallelized to keep the feedback loop fast:
   the same output folder or port.
 - **CI mirrors this:** unit checks and one e2e job per device project run as parallel GitHub Actions jobs.
 - Never commit or deploy unless every parallel check passed.
+
+## External sites and the live server (always)
+
+ChordEar uses free sites (Tab4U, Ultimate Guitar, Nagnu, E-Chords, LRCLIB, iTunes, YouTube, Wikidata). All traffic
+leaves from our server, so every site sees all users, tests and scripts as **one** client. A burst gets the server
+throttled or blocked for everyone (this happened: an 80-song check against the live API got Tab4U to block the
+server for hours).
+
+- **Unit and e2e tests never touch the network**: they use fixtures / mocked `fetch` and the demo API. Keep it so.
+- **No bulk or load checks** against the live API (`chordear.web.app/api/*`) or any external site - not in
+  parallel, not in loops over many songs. To evaluate many songs, use saved fixtures, or ask the user first and
+  run at most 10 songs, one at a time, at least 10 s apart.
+- **Live smoke tests** (`npm run test:smoke`) only when a site adapter changed, one file at a time, never in
+  parallel with other live checks, and not in CI.
+- **Outbound requests are rate limited per host** in `functions/src/hostLimiter.ts` (every `getText` /
+  `postJson` call). New external sites get a modest entry in `HOST_LIMITS_PER_MINUTE`; never raise limits to
+  make a test pass. Chord sites also have a circuit breaker (`adapters/chords/breaker.ts`).
+- Prefer caching (Firestore song cache, memory caches) over repeated lookups of the same thing.
