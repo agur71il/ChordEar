@@ -77,6 +77,7 @@ export const demoApi: Api = {
         durationMs: demoSong.durationMs,
         lang: 'he',
         source: 'itunes',
+        available: { chords: true, lyrics: 'synced' },
       },
     ]
   },

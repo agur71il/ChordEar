@@ -34,9 +34,10 @@ function setup(overrides: Partial<Api> = {}) {
 }
 
 async function searchAndOpen(user: ReturnType<typeof userEvent.setup>, play = false) {
-  await user.type(screen.getByRole('searchbox'), 'שיר{Enter}')
+  await user.click(screen.getByRole('button', { name: 'חיפוש שיר' }))
   expect(await screen.findByRole('heading', { name: 'חיפוש שיר' })).toBeInTheDocument()
   if (play) await user.click(screen.getByRole('switch', { name: 'נגן את השיר ברקע' }))
+  await user.type(screen.getByRole('searchbox', { name: 'שיר' }), 'שיר{Enter}')
   await user.click(await screen.findByRole('button', { name: new RegExp(result.title) }))
   expect(await screen.findByRole('heading', { name: demoSong.title, level: 1 })).toBeInTheDocument()
 }

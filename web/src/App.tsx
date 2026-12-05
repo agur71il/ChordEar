@@ -480,15 +480,10 @@ export default function App({
     [api, now, t, showSong],
   )
 
-  // The home search box opens the new-song search (prefilled); without a search API it opens the song directly.
-  const search = useCallback(
-    (query: string) => {
-      if (!api.search) return query ? void openQuery({ title: query, artist: '' }, 'search') : undefined
-      abortRef.current?.abort()
-      setView({ name: 'search', initial: { title: query, artist: '' }, autoRun: query.trim() !== '' })
-    },
-    [api, openQuery],
-  )
+  const search = useCallback(() => {
+    abortRef.current?.abort()
+    setView({ name: 'search' })
+  }, [])
 
   const openResult = useCallback(
     async (result: SearchResult, play: boolean) => {

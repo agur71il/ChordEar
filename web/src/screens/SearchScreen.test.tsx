@@ -75,6 +75,37 @@ function setup(props: Partial<Parameters<typeof SearchScreen>[0]> = {}) {
 }
 
 describe('SearchScreen', () => {
+  it('shows what the lyrics / chord sites have for each result', async () => {
+    const search = vi.fn(async () => [
+      { ...result, id: 'a', available: { chords: true, lyrics: 'synced' as const } },
+      { ...result, id: 'b', title: 'Yellow (Live)', available: {} },
+    ])
+    const { user } = setup({ search })
+    await user.type(screen.getByRole('searchbox', { name: 'שיר' }), 'Yellow{Enter}')
+    const [first, second] = within(await screen.findByRole('list')).getAllByRole('button')
+    expect(first).toHaveTextContent('🎸 אקורדים')
+    expect(first).toHaveTextContent('📝 מילים מסונכרנות')
+    expect(second).toHaveTextContent('לא נמצאו מילים / אקורדים')
+  })
+
+  it('"Surprise me" lists 5 random songs without searching, and draws different ones next time', async () => {
+    const { search, onOpen, user } = setup()
+    await user.click(screen.getByRole('button', { name: 'תפתיע אותי' }))
+    expect(screen.getByRole('status')).toHaveTextContent('5 שירים אקראיים')
+    const first = within(screen.getByRole('list')).getAllByRole('button')
+    expect(first).toHaveLength(5)
+    const titles = first.map((b) => b.textContent)
+    expect(screen.queryByRole('button', { name: 'לא ברשימה? חפש מילים ואקורדים' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'תפתיע אותי' }))
+    const second = within(screen.getByRole('list')).getAllByRole('button').map((b) => b.textContent)
+    expect(second.filter((t) => titles.includes(t))).toEqual([])
+    expect(search).not.toHaveBeenCalled()
+
+    await user.click(within(screen.getByRole('list')).getAllByRole('button')[0]!)
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ source: 'surprise' }), false)
+  })
+
   it('searches song + singer and opens a result, playing it when the toggle is on', async () => {
     const { search, onOpen, user } = setup()
     await user.type(screen.getByRole('searchbox', { name: 'שיר' }), 'Yellow')

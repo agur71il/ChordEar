@@ -120,6 +120,32 @@ describe('search service (contract)', () => {
     expect(results.map((r) => r.id)).toEqual(['lrclib:2']);
   });
 
+  it('marks what the lyrics / chord sites have, ranks those songs first and adds chord-site-only songs', () => {
+    const song = (trackId: number, trackName: string, artistName: string) => ({ trackId, trackName, artistName, trackTimeMillis: 240_000 });
+    const lyrics = { id: 9, trackName: 'ירח', artistName: 'שלמה ארצי', albumName: '', duration: 240, instrumental: false, syncedLyrics: '[00:01.00] x', plainLyrics: 'x' };
+    const results = mergeResults(
+      [[song(1, 'ירח', 'Some Cover Band'), song(2, 'ירח', 'Shlomo Artzi')]],
+      [lyrics],
+      { query: 'ירח' },
+      [
+        {
+          source: 'tab4u',
+          hits: [
+            { title: 'ירח', artist: 'שלמה ארצי', url: 'https://www.tab4u.com/tabs/songs/1.html' },
+            { title: 'ירח', artist: 'עוזי חיטמן', url: 'https://www.tab4u.com/tabs/songs/2.html' },
+            { title: 'שיר אחר לגמרי', artist: 'שלמה ארצי', url: 'https://www.tab4u.com/tabs/songs/3.html' },
+          ],
+        },
+      ],
+    );
+    // "Shlomo Artzi" sounds like "שלמה ארצי": same song as the chord sheet and the LRCLIB lyrics.
+    expect(results[0]).toMatchObject({ id: 'itunes:2', available: { chords: true, lyrics: 'synced' } });
+    expect(results.find((r) => r.id === 'itunes:1')!.available).toEqual({});
+    expect(results.at(-1)!.id).toBe('itunes:1');
+    expect(results).toContainEqual(expect.objectContaining({ artist: 'עוזי חיטמן', source: 'tab4u', available: { chords: true } }));
+    expect(results.map((r) => r.title)).not.toContain('שיר אחר לגמרי');
+  });
+
   it('cleans artist prefixes and video tags from LRCLIB titles', () => {
     expect(cleanLrclibTitle('Coldplay - Yellow (Official Video)', 'Coldplay')).toBe('Yellow');
     expect(cleanLrclibTitle('Yellow (Live in Madrid 2011)', 'Coldplay')).toBe('Yellow (Live in Madrid 2011)');

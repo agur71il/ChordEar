@@ -379,7 +379,15 @@ export function SongScreen({
           {notice}
         </p>
       )}
-      {!hasChords && <p className="note">{t('noChords')}</p>}
+      {!hasChords && (
+        <p className="note">
+          {song.sources.unavailable?.length
+            ? t('chordSitesUnavailable', {
+                names: song.sources.unavailable.map((id) => CHORD_SOURCES.find((s) => s.id === id)?.name ?? id).join(', '),
+              })
+            : t('noChords')}
+        </p>
+      )}
 
       <ol className="lyrics" dir={dir} style={{ fontSize, ['--hold-ms' as string]: `${LONG_PRESS_MS}ms` }}>
         {song.lines.map((line, i) => (

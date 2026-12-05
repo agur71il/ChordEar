@@ -176,22 +176,12 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-.search {
-  display: flex;
-  gap: 0.5rem;
+.find-song-button {
   width: min(100%, 26rem);
-}
-
-.search input {
-  flex: 1;
-  min-width: 0;
-  min-height: var(--tap);
-  font-family: inherit;
-  padding: 0.5rem 0.75rem;
-  border-radius: 8px;
-  border: 1px solid #333;
-  background: var(--surface);
-  color: var(--text);
+  min-height: calc(var(--tap) + 0.25rem);
+  font-size: 1.05rem;
+  font-weight: 600;
+  border-radius: 999px;
 }
 
 .install-button {
@@ -1284,6 +1274,13 @@ html:has(.keycapo-popover) {
   margin-inline: auto;
 }
 
+.surprise-button {
+  align-self: center;
+  min-height: var(--tap);
+  border-radius: 999px;
+  padding-inline: 1.25rem;
+}
+
 .search-header {
   display: flex;
   align-items: center;
@@ -1465,6 +1462,26 @@ html:has(.keycapo-popover) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.result-available {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.15rem;
+}
+
+.result-available .badge {
+  font-size: 0.72rem;
+}
+
+.result-available .badge.on {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.result-available .badge.off {
+  color: var(--muted);
 }
 
 .result-title {

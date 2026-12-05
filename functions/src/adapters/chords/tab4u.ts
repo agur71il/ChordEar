@@ -1,9 +1,9 @@
-import { containsHebrew, isChord, similarity, SourceError, type SongQuery } from '@chordear/core';
+import { containsHebrew, isChord, SourceError, type SongQuery } from '@chordear/core';
 import { parse, type HTMLElement } from 'node-html-parser';
 import { getText, type HttpOptions } from '../../http';
 import { capoFromText } from './capo';
 import { assertChordsUrl } from './chordsId';
-import { artistMatches, isMedley } from './match';
+import { artistMatches, isMedley, nameSimilarity } from './match';
 import type { ChordsResult, ChordsSource } from './types';
 
 const BASE_URL = 'https://www.tab4u.com/';
@@ -49,7 +49,7 @@ export function parseSearchResults(html: string): Tab4uHit[] {
 
 export function pickBestHit(hits: Tab4uHit[], query: SongQuery): Tab4uHit | null {
   const scored = hits
-    .map((hit) => ({ hit, title: similarity(hit.title, query.title), artist: similarity(hit.artist, query.artist) }))
+    .map((hit) => ({ hit, title: nameSimilarity(hit.title, query.title), artist: nameSimilarity(hit.artist, query.artist) }))
     .filter((s) => s.title >= MIN_TITLE_SIMILARITY && artistMatches(s.hit.artist, query.artist) && !isMedley(s.hit.title, s.hit.artist, query.title))
     .sort((a, b) => b.title * 2 + b.artist - (a.title * 2 + a.artist));
   return scored[0]?.hit ?? null;
@@ -162,7 +162,14 @@ export function createTab4uSource(http: HttpOptions = {}): ChordsSource {
   async function search(q: string): Promise<Tab4uHit[]> {
     const params = new URLSearchParams({ tab: 'songs', q });
     const html = await getText(`${BASE_URL}resultsSimple?${params}`, SOURCE_ID, http);
-    return html ? parseSearchResults(html) : [];
+    if (!html) return [];
+    const hits = parseSearchResults(html);
+    // Every real results page (even an empty one) has the results block; anything else is a block / challenge page.
+    if (hits.length === 0 && !html.includes('searchResult')) {
+      const title = /<title>([^<]{0,80})/i.exec(html)?.[1]?.trim() ?? '';
+      throw new SourceError('rate-limited', `${SOURCE_ID}: unexpected search page (${html.length} bytes, "${title}")`);
+    }
+    return hits;
   }
 
   async function fetchByUrl(url: string): Promise<ChordsResult | null> {

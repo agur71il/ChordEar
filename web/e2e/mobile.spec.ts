@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test'
-import { DEMO_TITLE, currentLineIndex, expect, he, lyrics, openApp, openFirstResult, requireMic, searchDemoSong, test } from './fixtures'
+import { DEMO_TITLE, currentLineIndex, expect, he, lyrics, openApp, openFirstResult, requireMic, searchDemoSong, searchSong, test } from './fixtures'
 
 // Runs on the phone projects only (see playwright.config.ts).
 
 const en = {
-  search: 'Or search a song / artist…',
-  searchButton: 'Search',
+  findSong: 'Find a song',
+  songField: 'Song',
   transposeUp: 'Transpose up',
   keyCapo: /^Key .*, capo/,
 }
@@ -86,8 +86,8 @@ test.describe('layout', () => {
     await page.getByRole('button', { name: he.switchLanguage }).click()
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
     await expectNoHorizontalScroll(page, 'home (en)')
-    await page.getByRole('searchbox', { name: en.search }).fill(DEMO_TITLE)
-    await page.getByRole('button', { name: en.searchButton, exact: true }).click()
+    await searchSong(page, DEMO_TITLE, { findSong: en.findSong, songField: en.songField })
+    await expectNoHorizontalScroll(page, 'search results (en)')
     await openFirstResult(page)
     await expect(page.getByRole('button', { name: en.keyCapo })).toBeVisible()
     await expectNoHorizontalScroll(page, 'song (en)')
@@ -118,8 +118,9 @@ test.describe('layout', () => {
 
   test('search input font-size is at least 16px (avoids iOS focus zoom)', async ({ page }) => {
     await openApp(page)
+    await page.getByRole('button', { name: he.findSong }).click()
     const fontSize = await page
-      .getByRole('searchbox', { name: he.search })
+      .getByRole('searchbox', { name: he.songField, exact: true })
       .evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
     expect(fontSize).toBeGreaterThanOrEqual(16)
   })

@@ -17,7 +17,14 @@ export interface SongData {
   synced: boolean
   durationMs?: number
   lines: TimedChordLine[]
-  sources: { lyrics?: string; chords?: string; chordsUrl?: string; lyricsId?: string }
+  sources: {
+    lyrics?: string
+    chords?: string
+    chordsUrl?: string
+    lyricsId?: string
+    /** Chord sites that didn't answer (timeouts / blocking), when no chords were found: worth trying again later. */
+    unavailable?: string[]
+  }
   /** Capo the chord sheet was written for: its chord shapes sound this many semitones higher. */
   capo?: number
   /** Key as written on the chord sheet, if the source states it. */
@@ -52,7 +59,9 @@ export interface SearchResult {
   durationMs?: number
   artworkUrl?: string
   lang: 'he' | 'en'
-  source: 'itunes' | 'lrclib'
+  source: 'itunes' | 'lrclib' | 'surprise' | ChordsCandidate['source']
+  /** What the lyrics / chord sites have for the song (a hint from the search). */
+  available?: { chords?: boolean; lyrics?: 'synced' | 'plain' }
 }
 
 export interface CandidatesQuery {

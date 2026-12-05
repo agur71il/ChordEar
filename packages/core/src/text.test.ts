@@ -1,5 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { cleanArtist, cleanSongTitle, containsHebrew, detectDirection, detectLang, normalizeText } from './text';
+import { cleanArtist, cleanSongTitle, containsHebrew, detectDirection, detectLang, normalizeText, soundKey, soundSimilarity } from './text';
+
+describe('soundSimilarity', () => {
+  it.each([
+    ['Shlomo Artzi', 'שלמה ארצי'],
+    ['Arik Einstein', 'אריק איינשטיין'],
+    ['Yareach', 'ירח'],
+    ['Al Kol Ele', 'על כל אלה'],
+    ['Hadag Nahash', 'הדג נחש'],
+    ['Matti Caspi', 'מתי כספי'],
+  ])('matches %s with its Hebrew spelling', (latin, hebrew) => {
+    expect(soundKey(latin)).toBe(soundKey(hebrew));
+    expect(soundSimilarity(latin, hebrew)).toBe(1);
+  });
+
+  it('tells different names apart', () => {
+    expect(soundSimilarity('Radiohead', 'הכוכב הבא & אור כהן')).toBeLessThan(0.45);
+    expect(soundSimilarity('Shlomo Artzi', 'אריק איינשטיין')).toBeLessThan(0.45);
+    expect(soundSimilarity('', 'ירח')).toBe(0);
+  });
+});
 
 describe('detectDirection', () => {
   it.each([

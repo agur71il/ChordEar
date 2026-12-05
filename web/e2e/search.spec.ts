@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { DEMO_TITLE, currentLineIndex, expect, he, lyrics, openApp, openFirstResult, searchDemoSong, test } from './fixtures'
+import { DEMO_TITLE, currentLineIndex, expect, he, lyrics, openApp, openFirstResult, searchDemoSong, searchSong, test } from './fixtures'
 
 const s = {
   findSong: 'חיפוש שיר',
@@ -56,7 +56,7 @@ test.use({ serviceWorkers: 'block' })
 
 test('new-song search: song + singer fields → results → song', async ({ page }) => {
   await openApp(page)
-  await page.getByRole('searchbox', { name: he.search }).press('Enter')
+  await page.getByRole('button', { name: he.findSong }).click()
   await expect(page.getByRole('heading', { name: s.findSong })).toBeVisible()
   await expect(page.getByRole('switch', { name: s.playAlong })).not.toBeChecked()
 
@@ -67,6 +67,16 @@ test('new-song search: song + singer fields → results → song', async ({ page
   await openFirstResult(page)
   await expect(lyrics(page).locator('li')).toHaveCount(7)
   await expect(page.getByRole('complementary', { name: s.player })).toHaveCount(0)
+})
+
+test('search results say what the sites have; "surprise me" offers 5 songs to pick from', async ({ page }) => {
+  await openApp(page)
+  await searchSong(page, DEMO_TITLE)
+  await expect(page.locator('.result-list .result-item').first()).toContainText('🎸 אקורדים')
+  await page.getByRole('button', { name: 'תפתיע אותי' }).click()
+  await expect(page.getByRole('status')).toContainText('5 שירים אקראיים')
+  await expect(page.locator('.result-list .result-item')).toHaveCount(5)
+  await openFirstResult(page)
 })
 
 test('helper search from the ⋮ menu applies another chord sheet', async ({ page }) => {
@@ -87,8 +97,7 @@ test('helper search from the ⋮ menu applies another chord sheet', async ({ pag
 test('playing the song in the background: the lyrics follow the player', async ({ page }) => {
   await mockYouTube(page)
   await openApp(page)
-  await page.getByRole('searchbox', { name: he.search }).fill(DEMO_TITLE)
-  await page.getByRole('searchbox', { name: he.search }).press('Enter')
+  await searchSong(page, DEMO_TITLE)
   await page.getByRole('switch', { name: s.playAlong }).check()
   await openFirstResult(page)
 

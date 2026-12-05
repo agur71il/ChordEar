@@ -1,7 +1,9 @@
-import { containsHebrew, detectLang, normalizeText, similarity, SourceError, type Lang } from '@chordear/core';
+import { containsHebrew, detectLang, normalizeText, similarity, soundSimilarity, SourceError, type Lang } from '@chordear/core';
+import { artistMatches, nameSimilarity } from './adapters/chords/match';
+import type { ChordsSearchHit, ChordsSource, ChordsSourceId } from './adapters/chords/types';
 import { artworkUrl, searchItunes, type ItunesSong } from './adapters/search/itunes';
 import { searchLrclib, type LrclibTrack } from './adapters/lyrics/lrclib';
-import type { HttpOptions } from './http';
+import { withTimeout, type HttpOptions } from './http';
 
 /** Text search request: free text (`query`) and/or separate title/artist fields. */
 export interface SearchRequest {
@@ -21,7 +23,9 @@ export interface SearchResult {
   durationMs?: number;
   artworkUrl?: string;
   lang: Lang;
-  source: 'itunes' | 'lrclib';
+  source: 'itunes' | 'lrclib' | ChordsSourceId;
+  /** What the lyrics / chord sites have for this song. */
+  available?: Availability;
 }
 
 export type SearchFn = (request: SearchRequest) => Promise<SearchResult[]>;
@@ -32,6 +36,10 @@ export interface SearchServiceOptions {
   /** How long identical queries are answered from memory. */
   ttlMs?: number;
   maxEntries?: number;
+  /** Chord sites searched alongside the stores (Tab4U, Ultimate Guitar); failures and slow sites are skipped. */
+  chordSources?: readonly ChordsSource[];
+  /** Deadline for each chord-site search. */
+  chordsTimeoutMs?: number;
 }
 
 export const MAX_SEARCH_RESULTS = 10;
@@ -78,7 +86,7 @@ export function matchScore(result: { title: string; artist: string }, request: S
     const artist = request.artist?.trim();
     const bare = result.title.replace(/\s*[([][^)\]]*[)\]]\s*/g, ' ').trim();
     const t = Math.max(similarity(result.title, title), similarity(bare, title));
-    const a = !artist ? undefined : crossScript(result.artist, artist) ? 0.5 : similarity(result.artist, artist);
+    const a = !artist ? undefined : nameSimilarity(result.artist, artist);
     return (a === undefined ? t : (t * 2 + a) / 3) - versionPenalty(result, `${title} ${artist ?? ''}`);
   }
   const q = request.query?.trim() ?? '';
@@ -86,7 +94,7 @@ export function matchScore(result: { title: string; artist: string }, request: S
   const titleWords = words(result.title);
   const artistWords = words(result.artist);
   const rest = queryWords.filter((w) => !titleWords.some((t) => sameWord(w, t))).join(' ');
-  const artistCoverage = crossScript(result.artist, rest) ? 0.5 : coverage(artistWords, queryWords);
+  const artistCoverage = crossScript(result.artist, rest) ? soundSimilarity(result.artist, rest) : coverage(artistWords, queryWords);
   const byWords = 0.5 * coverage(titleWords, queryWords) + 0.3 * artistCoverage + 0.2 * coverage(queryWords, [...titleWords, ...artistWords]);
   const byLetters = 0.8 * Math.max(similarity(q, `${result.title} ${result.artist}`), similarity(q, `${result.artist} ${result.title}`));
   return Math.max(byWords, byLetters) - versionPenalty(result, q);
@@ -120,12 +128,74 @@ function fromLrclib(track: LrclibTrack): SearchResult {
 }
 
 /**
- * Merges store lists (preferred store first) and LRCLIB hits: duplicates by normalized title+artist are
+ * What the lyrics / chord sites have for a result, as found by the search itself (a hint: the song lookup may
+ * still pick another version).
+ */
+export interface Availability {
+  chords?: boolean;
+  lyrics?: 'synced' | 'plain';
+}
+
+/** Chord-site search hits of one source. */
+export interface ChordsHits {
+  source: ChordsSourceId;
+  hits: readonly ChordsSearchHit[];
+}
+
+/** Bonus for what the sites have: songs with chords and synced lyrics first; songs with neither last. */
+const AVAILABILITY_BONUS = { chords: 0.3, synced: 0.15, plain: 0.08, none: -0.35 };
+/** Chord-site songs that no store / LRCLIB result covers are listed too (at most this many). */
+const MAX_CHORDS_ONLY = 4;
+const MIN_CHORDS_ONLY_MATCH = 0.65;
+
+const bareTitle = (title: string) => title.replace(/\s*[([][^)\]]*[)\]]\s*/g, ' ').trim();
+
+/** Same song on another site: near-identical title and a plausible artist (other scripts can't be compared). */
+function sameSongAs(a: { title: string; artist: string }, b: { title: string; artist: string }): boolean {
+  return similarity(bareTitle(a.title), bareTitle(b.title)) >= 0.8 && artistMatches(b.artist, a.artist) && artistMatches(a.artist, b.artist);
+}
+
+function availabilityOf(result: SearchResult, lrclib: readonly LrclibTrack[], chords: readonly ChordsHits[]): Availability {
+  let lyrics: Availability['lyrics'];
+  for (const t of lrclib) {
+    if (t.instrumental || !(t.syncedLyrics || t.plainLyrics)) continue;
+    if (!sameSongAs(result, { title: cleanLrclibTitle(t.trackName, t.artistName), artist: t.artistName })) continue;
+    lyrics = t.syncedLyrics ? 'synced' : (lyrics ?? 'plain');
+    if (lyrics === 'synced') break;
+  }
+  const hasChords = chords.some(({ hits }) => hits.some((h) => sameSongAs(result, h)));
+  return { ...(hasChords ? { chords: true } : {}), ...(lyrics ? { lyrics } : {}) };
+}
+
+function availabilityBonus(a: Availability): number {
+  if (!a.chords && !a.lyrics) return AVAILABILITY_BONUS.none;
+  return (a.chords ? AVAILABILITY_BONUS.chords : 0) + (a.lyrics ? AVAILABILITY_BONUS[a.lyrics] : 0);
+}
+
+function fromChordsHit(source: ChordsSourceId, hit: ChordsSearchHit): SearchResult {
+  return {
+    id: `${source}:${hit.url}`,
+    title: hit.title.trim(),
+    artist: hit.artist.trim(),
+    lang: detectLang(`${hit.title} ${hit.artist}`),
+    source,
+    available: { chords: true },
+  };
+}
+
+/**
+ * Merges store lists (preferred store first), LRCLIB hits and chord-site hits: duplicates by normalized title+artist are
  * dropped, as are transliterated listings of the same recording (same artist and duration, one title
  * containing the other) and LRCLIB hits with an already listed title of about the same duration (other-script artist).
- * Ranked by similarity to the request plus a small bonus for the source's own order.
+ * Chord-site songs not listed otherwise are added. Each result says what the lyrics / chord sites have for it.
+ * Ranked by similarity to the request, what the sites have, and a small bonus for the source's own order.
  */
-export function mergeResults(stores: ItunesSong[][], lrclib: LrclibTrack[], request: SearchRequest): SearchResult[] {
+export function mergeResults(
+  stores: ItunesSong[][],
+  lrclib: LrclibTrack[],
+  request: SearchRequest,
+  chords: readonly ChordsHits[] = [],
+): SearchResult[] {
   const seen = new Map<string, { result: SearchResult; score: number }>();
   const near = (a?: number, b?: number, ms = SAME_SONG_DURATION_MS) => a !== undefined && b !== undefined && Math.abs(a - b) <= ms;
   const add = (result: SearchResult, position: number, listLength: number, bonus: number) => {
@@ -151,6 +221,28 @@ export function mergeResults(stores: ItunesSong[][], lrclib: LrclibTrack[], requ
     );
     if (!sameSong) add(result, i, lrclib.length, RANK_BONUS / 3);
   });
+  for (const entry of seen.values()) {
+    const available = availabilityOf(entry.result, lrclib, chords);
+    entry.result = { ...entry.result, available };
+    entry.score += availabilityBonus(available);
+  }
+  // Chord-site songs that nothing above covers, best match first.
+  const listed = [...seen.values()].map((s) => s.result);
+  const chordsOnly = chords
+    .flatMap(({ source, hits }) => hits.map((hit, i) => ({ source, hit, i, count: hits.length })))
+    .filter(({ hit }) => hit.title.trim() && !listed.some((r) => sameSongAs(r, hit)))
+    .map(({ source, hit, i, count }) => {
+      const result = fromChordsHit(source, hit);
+      const match = matchScore(result, request);
+      return { result, match, score: match + (RANK_BONUS / 3) * (1 - i / count) + availabilityBonus(result.available!) };
+    })
+    // Only clear matches: a chord site lists every song of the artist for "ירח שלמה ארצי".
+    .filter(({ result, match }) => match >= MIN_CHORDS_ONLY_MATCH && !seen.has(songKey(result.title, result.artist)))
+    .sort((a, b) => b.score - a.score);
+  for (const entry of chordsOnly.slice(0, MAX_CHORDS_ONLY)) {
+    const key = songKey(entry.result.title, entry.result.artist);
+    if (!seen.has(key)) seen.set(key, { result: entry.result, score: entry.score });
+  }
   return [...seen.values()]
     .sort((a, b) => b.score - a.score)
     .slice(0, MAX_SEARCH_RESULTS)
@@ -163,9 +255,9 @@ export function storeCountries(term: string, lang: Lang | undefined): string[] {
   return lang === 'he' ? ['IL', 'US'] : ['US', 'IL'];
 }
 
-/** iTunes (IL/US) + LRCLIB song search with a 10-minute in-memory cache of identical requests. */
+/** iTunes (IL/US) + LRCLIB + chord-site song search with a 10-minute in-memory cache of identical requests. */
 export function createSearchService(options: SearchServiceOptions = {}): SearchFn {
-  const { now = Date.now, ttlMs = DEFAULT_TTL_MS, maxEntries = 500 } = options;
+  const { now = Date.now, ttlMs = DEFAULT_TTL_MS, maxEntries = 500, chordSources = [], chordsTimeoutMs = 5000 } = options;
   const http: HttpOptions = { timeoutMs: 5000, ...options.http };
   const cache = new Map<string, { at: number; results: SearchResult[] }>();
 
@@ -176,15 +268,26 @@ export function createSearchService(options: SearchServiceOptions = {}): SearchF
     if (hit && now() - hit.at <= ttlMs) return hit.results;
 
     const countries = storeCountries(term, request.lang);
+    const chordsSearch = Promise.all(
+      chordSources.map(async (s): Promise<ChordsHits> => {
+        try {
+          return { source: s.id as ChordsSourceId, hits: await withTimeout(chordsTimeoutMs, s.id, () => s.searchCandidates(term)) };
+        } catch {
+          return { source: s.id as ChordsSourceId, hits: [] };
+        }
+      }),
+    );
     const settled = await Promise.allSettled([
       ...countries.map((c) => searchItunes(term, c, http)),
       searchLrclib({ q: term }, http),
     ]);
-    if (settled.every((s) => s.status === 'rejected')) throw new SourceError('transient', 'search: every provider failed');
+    const chords = await chordsSearch;
+    const anyChords = chords.some((c) => c.hits.length > 0);
+    if (settled.every((s) => s.status === 'rejected') && !anyChords) throw new SourceError('transient', 'search: every provider failed');
     const value = <T>(s: PromiseSettledResult<T[]>): T[] => (s.status === 'fulfilled' ? s.value : []);
     const stores = settled.slice(0, countries.length).map((s) => value(s as PromiseSettledResult<ItunesSong[]>));
     const lrclib = value(settled[countries.length] as PromiseSettledResult<LrclibTrack[]>);
-    const results = mergeResults(stores, lrclib, request);
+    const results = mergeResults(stores, lrclib, request, chords);
 
     cache.delete(key);
     cache.set(key, { at: now(), results });

@@ -6,6 +6,7 @@ import type { Api, RecordFn } from './api/types'
 import { demoSong } from './api/demo'
 import { encodeWav16 } from './audio/wav'
 import { renderChords, SYNTH_RATE } from './test/synth'
+import { echoSearch, openByName } from './test/openByName'
 
 const chordsOfLine = (index: number) =>
   Array.from(screen.getAllByRole('listitem')[index]!.querySelectorAll('.chord bdi')).map((b) => b.textContent)
@@ -34,12 +35,12 @@ describe('App key matching', () => {
   })
 
   it('"Detect key" records a clip for a searched song and applies the match', async () => {
-    const api: Api = { recognize: vi.fn(async () => null), getSong: vi.fn(async () => demoSong) }
+    const api: Api = { recognize: vi.fn(async () => null), getSong: vi.fn(async () => demoSong), search: echoSearch() }
     // A searched song isn't mic-synced, so the clip is matched without timing (histogram over the whole song).
     const record = vi.fn<RecordFn>(async () => ({ blob: transposedClip(0, 30), startedAt: 0 }))
     render(<App api={api} record={record} now={() => 0} />)
     const user = userEvent.setup()
-    await user.type(screen.getByRole('searchbox'), 'demo{Enter}')
+    await openByName(user, 'demo')
     expect(await screen.findByRole('heading', { name: demoSong.title })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /^טון / }))

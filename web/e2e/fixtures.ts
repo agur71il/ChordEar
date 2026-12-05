@@ -7,7 +7,8 @@ export { expect }
 export const he = {
   listen: 'האזן',
   listening: /מאזין/,
-  search: 'או חפש שיר / אמן…',
+  findSong: 'חיפוש שיר',
+  songField: 'שיר',
   transposeUp: 'העלה טון',
   key: 'טון',
   keyCapo: /^טון .*, קאפו/,
@@ -58,10 +59,15 @@ export const currentLineIndex = (page: Page) =>
     .locator('li')
     .evaluateAll((items) => items.findIndex((li) => li.getAttribute('aria-current') === 'true'))
 
+/** Home → "Find a song" → types the song and searches (Hebrew UI by default). */
+export async function searchSong(page: Page, title: string, ui = { findSong: he.findSong, songField: he.songField }) {
+  await page.getByRole('button', { name: ui.findSong }).click()
+  await page.getByRole('searchbox', { name: ui.songField, exact: true }).fill(title)
+  await page.getByRole('searchbox', { name: ui.songField, exact: true }).press('Enter')
+}
+
 export async function searchDemoSong(page: Page) {
-  await page.getByRole('searchbox', { name: he.search }).fill(DEMO_TITLE)
-  await page.getByRole('searchbox', { name: he.search }).press('Enter')
-  // The home search box opens the song search with the results; the demo returns the demo song.
+  await searchSong(page, DEMO_TITLE)
   await openFirstResult(page)
 }
 

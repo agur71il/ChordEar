@@ -1,8 +1,8 @@
-import { similarity, SourceError, type SongQuery } from '@chordear/core';
+import { SourceError, type SongQuery } from '@chordear/core';
 import { getText, type HttpOptions } from '../../http';
 import { capoFromText } from './capo';
 import { assertChordsUrl } from './chordsId';
-import { artistMatches, isMedley } from './match';
+import { artistMatches, isMedley, nameSimilarity } from './match';
 import type { ChordsResult, ChordsSource } from './types';
 
 const BASE_URL = 'https://www.nagnu.co.il';
@@ -53,7 +53,7 @@ export function parseSearchResults(html: string): NagnuHit[] {
 
 export function pickBestHit(hits: NagnuHit[], query: SongQuery): NagnuHit | null {
   const scored = hits
-    .map((hit) => ({ hit, title: similarity(hit.title, query.title), artist: similarity(hit.artist, query.artist) }))
+    .map((hit) => ({ hit, title: nameSimilarity(hit.title, query.title), artist: nameSimilarity(hit.artist, query.artist) }))
     .filter((s) => s.title >= MIN_TITLE_SIMILARITY && artistMatches(s.hit.artist, query.artist) && !isMedley(s.hit.title, s.hit.artist, query.title))
     .sort((a, b) => b.title * 2 + b.artist - (a.title * 2 + a.artist));
   return scored[0]?.hit ?? null;

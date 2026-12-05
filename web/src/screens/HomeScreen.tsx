@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AboutSection } from '../components/AboutSection'
 import { GeneralFeedbackDialog } from '../components/GeneralFeedbackDialog'
@@ -11,7 +11,8 @@ import type { SavedSongs } from '../songsBackup'
 
 interface Props {
   onListen: () => void
-  onSearch: (query: string) => void
+  /** Opens the song search screen. */
+  onSearch: () => void
   message?: string
   recent?: RecentSong[]
   onOpenRecent?: (song: RecentSong) => void
@@ -40,16 +41,9 @@ export function HomeScreen({
   onSendFeedback,
 }: Props) {
   const { t } = useTranslation()
-  const [query, setQuery] = useState('')
   const [httpsHint] = useState(() => micContextHint())
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [feedbackSent, setFeedbackSent] = useState(false)
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    // An empty search opens the song search screen (song / singer fields, 🎙️).
-    onSearch(query.trim())
-  }
 
   return (
     <main className="screen home">
@@ -63,16 +57,10 @@ export function HomeScreen({
           {message}
         </p>
       )}
-      <form className="search" onSubmit={submit} role="search">
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t('searchPlaceholder')}
-          aria-label={t('searchPlaceholder')}
-        />
-        <button type="submit">{t('search')}</button>
-      </form>
+      <button type="button" className="find-song-button" onClick={onSearch}>
+        <span aria-hidden="true">🔎 </span>
+        {t('findSong')}
+      </button>
       {onSendFeedback && (
         <section className="general-feedback-entry">
           <button type="button" className="feedback-button" onClick={() => setFeedbackOpen(true)}>

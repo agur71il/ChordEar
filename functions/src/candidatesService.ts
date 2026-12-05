@@ -1,6 +1,6 @@
-import { cleanArtist, cleanSongTitle, detectLang, normalizeText, similarity, type SongAlias } from '@chordear/core';
+import { cleanArtist, cleanSongTitle, detectLang, normalizeText, type SongAlias } from '@chordear/core';
 import { encodeChordsId, isAllowedChordsUrl } from './adapters/chords/chordsId';
-import { artistMatches } from './adapters/chords/match';
+import { artistMatches, nameSimilarity } from './adapters/chords/match';
 import type { ChordsSearchHit, ChordsSource, ChordsSourceId } from './adapters/chords/types';
 import type { AliasFinder } from './adapters/lyrics/itunesAliases';
 import { searchLrclib, type LrclibTrack } from './adapters/lyrics/lrclib';
@@ -65,8 +65,8 @@ const DURATION_MISMATCH_S = 15;
 function nameScore(hit: SongAlias, names: readonly SongAlias[]): { score: number; title: number; artistOk: boolean } {
   let best = { score: 0, title: 0, artistOk: false };
   for (const name of names) {
-    const title = similarity(hit.title, name.title);
-    const score = name.artist.trim() ? (title * 2 + similarity(hit.artist, name.artist)) / 3 : title;
+    const title = nameSimilarity(hit.title, name.title);
+    const score = name.artist.trim() ? (title * 2 + nameSimilarity(hit.artist, name.artist)) / 3 : title;
     if (score > best.score) best = { score, title, artistOk: artistMatches(hit.artist, name.artist) };
   }
   return best;

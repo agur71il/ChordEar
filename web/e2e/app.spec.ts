@@ -10,6 +10,7 @@ import {
   openFirstResult,
   requireMic,
   searchDemoSong,
+  searchSong,
   test,
 } from './fixtures'
 
@@ -99,8 +100,7 @@ test('language switch flips direction and labels to English', async ({ page }) =
   await expect(page.getByRole('button', { name: 'עברית' })).toBeVisible()
 
   // Song lyrics stay RTL (Hebrew song) while the UI is English.
-  await page.getByRole('searchbox', { name: 'Or search a song / artist…' }).fill(DEMO_TITLE)
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await searchSong(page, DEMO_TITLE, { findSong: 'Find a song', songField: 'Song' })
   await openFirstResult(page)
   await expect(page.getByRole('button', { name: /^Key Am, capo 0$/ })).toBeVisible()
   await expect(lyrics(page)).toHaveAttribute('dir', 'rtl')

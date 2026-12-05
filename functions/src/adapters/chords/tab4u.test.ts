@@ -84,6 +84,12 @@ describe('tab4u adapter (contract)', () => {
     expect((error as SourceError).kind).toBe('format-changed');
   });
 
+  it('treats a search page that is not a results page (block / bot check) as rate limiting', async () => {
+    const fetchFn = mockFetch([{ match: SEARCH, body: '<html><title>Just a moment...</title></html>' }]);
+    const error = await createTab4uSource({ fetchFn }).fetch(jerusalem).catch((e: unknown) => e);
+    expect(error).toMatchObject({ kind: 'rate-limited', message: expect.stringContaining('Just a moment') });
+  });
+
   it('maps HTTP 429 to rate-limited', async () => {
     const fetchFn = mockFetch([{ match: /./, status: 429 }]);
     const error = await createTab4uSource({ fetchFn }).fetch(jerusalem).catch((e: unknown) => e);

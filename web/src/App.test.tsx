@@ -10,6 +10,7 @@ import { encodeWav16 } from './audio/wav'
 import type { PostFeedback } from './feedback/queue'
 import type { FeedbackPayload } from './feedback/context'
 import type { GeneralFeedbackPayload } from './feedback/general'
+import { echoSearch, openByName } from './test/openByName'
 
 const englishSong = {
   ...demoSong,
@@ -23,6 +24,7 @@ function setup(overrides: Partial<Api> = {}, record?: RecordFn, debug = false) {
   const api: Api = {
     recognize: vi.fn(async () => ({ title: demoSong.title, artist: demoSong.artist, offsetMs: 6_500 })),
     getSong: vi.fn(async () => demoSong),
+    search: echoSearch(),
     ...overrides,
   }
   const rec: RecordFn = record ?? vi.fn(async () => ({ blob: new Blob(['x']), startedAt: 0 }))
@@ -108,7 +110,7 @@ describe('App', () => {
 
   it('opens a song from manual search (LTR for English)', async () => {
     const { api, user } = setup({ getSong: vi.fn(async () => englishSong) })
-    await user.type(screen.getByRole('searchbox'), 'Example Song{Enter}')
+    await openByName(user, 'Example Song')
     expect(await screen.findByRole('heading', { name: 'Example Song' })).toBeInTheDocument()
     expect(api.getSong).toHaveBeenCalledWith({ title: 'Example Song', artist: '' })
     expect(screen.getByRole('list')).toHaveAttribute('dir', 'ltr')
@@ -273,7 +275,7 @@ describe('App', () => {
     const { api, user } = setup({ getSong: vi.fn(async () => englishSong) })
     expect(screen.queryByRole('heading', { name: 'שירים אחרונים' })).not.toBeInTheDocument()
 
-    await user.type(screen.getByRole('searchbox'), 'example{Enter}')
+    await openByName(user, 'example')
     await screen.findByRole('heading', { name: 'Example Song' })
     await user.click(screen.getByRole('button', { name: 'בית' }))
 
@@ -290,7 +292,7 @@ describe('App', () => {
     let resolve: (song: typeof englishSong) => void = () => {}
     const getSong = vi.fn<Api['getSong']>(async () => englishSong)
     const { user } = setup({ getSong })
-    await user.type(screen.getByRole('searchbox'), 'example{Enter}')
+    await openByName(user, 'example')
     await screen.findByRole('heading', { name: 'Example Song' })
     await user.click(screen.getByRole('button', { name: 'בית' }))
     localStorage.removeItem('chordear.songCache')
@@ -345,7 +347,7 @@ describe('App', () => {
 
   it('saves favorites, lists them above recent songs, reopens and removes them', async () => {
     const { api, user } = setup({ getSong: vi.fn(async () => englishSong) })
-    await user.type(screen.getByRole('searchbox'), 'example{Enter}')
+    await openByName(user, 'example')
     await screen.findByRole('heading', { name: 'Example Song' })
 
     const heart = screen.getByRole('button', { name: 'שמור במועדפים' })
@@ -374,7 +376,7 @@ describe('App', () => {
   it('returns home on the browser Back button and keeps the URL', async () => {
     const url = window.location.href
     const { user } = setup()
-    await user.type(screen.getByRole('searchbox'), 'song{Enter}')
+    await openByName(user, 'song')
     await screen.findByRole('heading', { name: demoSong.title })
     expect(window.history.state).toEqual({ chordear: 'away' })
     expect(window.location.href).toBe(url)

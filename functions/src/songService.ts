@@ -16,6 +16,9 @@ import {
   type TimedChordLine,
 } from '@chordear/core';
 import { decodeChordsId } from './adapters/chords/chordsId';
+import { withCircuitBreaker } from './adapters/chords/breaker';
+import { artistMatches, nameSimilarity } from './adapters/chords/match';
+import { createHebrewNameFinder, type HebrewNameFinder } from './adapters/names/hebrewNames';
 import { createEchordsSource } from './adapters/chords/echords';
 import { createNagnuSource } from './adapters/chords/nagnu';
 import { createTab4uSource } from './adapters/chords/tab4u';
@@ -27,9 +30,11 @@ import {
   getLrclibTrack,
   isFinalLyrics,
   sameNames,
+  searchLrclib,
   toLyricsResult,
   type LyricsResult,
 } from './adapters/lyrics/lrclib';
+import { cleanLrclibTitle } from './searchService';
 import { songCacheKey, type SongCache } from './cache';
 
 /** Must match `SongData` in web/src/api/types.ts. */
@@ -41,7 +46,14 @@ export interface SongData {
   durationMs?: number;
   lines: TimedChordLine[];
   /** Source ids (e.g. 'lrclib', 'tab4u'), the chord sheet's URL and the LRCLIB track id when known. */
-  sources: { lyrics?: string; chords?: string; chordsUrl?: string; lyricsId?: string };
+  sources: {
+    lyrics?: string;
+    chords?: string;
+    chordsUrl?: string;
+    lyricsId?: string;
+    /** Chord sites that didn't answer (timeouts / blocking), when no chords were found: worth trying again later. */
+    unavailable?: string[];
+  };
   /** Capo the chord sheet was written for: its chord shapes sound this many semitones higher. */
   capo?: number;
   /** Key as written on the chord sheet, if the source states it. */
@@ -78,6 +90,8 @@ export interface SongServiceDeps {
    * were found under the requested names. Best effort; omitted = no lookup.
    */
   findAliases?: AliasFinder;
+  /** Hebrew names for a song asked for in Latin letters, tried when lyrics or chords are missing. */
+  findHebrewNames?: HebrewNameFinder;
 }
 
 /** Valid chord sources (the UI source switcher). */
@@ -90,11 +104,14 @@ export const DEFAULT_LINE_MS = 4000;
  * Per experiments/DECISIONS.md: English → Ultimate Guitar, Tab4U, E-Chords; Hebrew → Tab4U, Nagnu.
  */
 export function createDefaultChordSources(): ChordsSource[] {
-  return [createUltimateGuitarSource(), createTab4uSource(), createNagnuSource(), createEchordsSource()];
+  return [createUltimateGuitarSource(), createTab4uSource(), createNagnuSource(), createEchordsSource()].map((s) =>
+    withCircuitBreaker(s),
+  );
 }
 
 export function createDefaultSongDeps(cache?: SongCache): SongServiceDeps {
   const chordSources = createDefaultChordSources();
+  const tab4u = chordSources.find((s) => s.id === 'tab4u');
   return {
     lyrics: new SourceRouter([createLrclibSource()]),
     chords: new SourceRouter(chordSources),
@@ -104,6 +121,16 @@ export function createDefaultSongDeps(cache?: SongCache): SongServiceDeps {
       return track ? toLyricsResult(track) : null;
     },
     findAliases: createItunesAliasFinder(),
+    ...(tab4u
+      ? {
+          findHebrewNames: createHebrewNameFinder({
+            listSongs: [
+              (q) => tab4u.searchCandidates(q),
+              async (q) => (await searchLrclib({ q })).map((t) => ({ title: cleanLrclibTitle(t.trackName, t.artistName), artist: t.artistName })),
+            ],
+          }),
+        }
+      : {}),
     ...(cache ? { cache } : {}),
   };
 }
@@ -213,7 +240,20 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
   if (!lyrics || !chords) {
     deps.onIncomplete?.({ title: query.title, artist: query.artist, lyrics: lyricsHit.attempts, chords: chordsHit.attempts });
   }
-  if (!lyrics && !chords) return null;
+  // A Hebrew song asked for by its transliterated names ("Yareach" / "Shlomo Artzi"): retry with the Hebrew names
+  // when something is missing or the chords hardly fit the lyrics (a transliterated sheet against Hebrew lyrics).
+  const latin = query.artist.trim() !== '' && !containsHebrew(`${query.title} ${query.artist}`);
+  const tryHebrew = async (current: number): Promise<SongData | null> => {
+    if (!latin || !deps.findHebrewNames || pinnedLyrics || pinnedChords) return null;
+    const hebrew = await deps.findHebrewNames(sourceQuery).catch(() => null);
+    if (!hebrew) return null;
+    const { findHebrewNames: _skip, ...rest } = deps;
+    const retry = await getSong({ ...query, title: hebrew.title, artist: hebrew.artist }, rest);
+    if (!retry || songQuality(retry) <= current) return null;
+    if (deps.cache && isComplete(retry)) await deps.cache.set(key, retry).catch((e: unknown) => deps.onCacheError?.(e));
+    return retry;
+  };
+  if (!lyrics && !chords) return tryHebrew(0);
 
   const durationMs = query.durationMs ?? lyrics?.value.durationMs;
   let lines: TimedChordLine[];
@@ -226,11 +266,17 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
   }
   if (lines.length === 0) return null;
 
-  // Free-text search: prefer the names the chord site resolved over the raw query.
+  // Free-text search: prefer the names the chord site resolved over the raw query. A Hebrew sheet's names also
+  // replace transliterated ones ("Shlomo Artzi" → "שלמה ארצי") when they sound alike.
   const freeText = !query.artist;
+  const sheetTitle = chords?.value.title?.trim();
+  const sheetArtist = chords?.value.artist?.trim();
+  const hebrewFor = (asked: string, sheet: string | undefined, same: (a: string, b: string) => boolean) =>
+    sheet && containsHebrew(sheet) && !containsHebrew(asked) && same(sheet, asked) ? sheet : undefined;
   const song: SongData = {
-    title: (freeText && chords?.value.title) || query.title,
-    artist: (freeText && chords?.value.artist) || query.artist,
+    title:
+      (freeText && sheetTitle) || hebrewFor(query.title, sheetTitle, (a, b) => nameSimilarity(a, b) >= 0.6) || query.title,
+    artist: (freeText && sheetArtist) || hebrewFor(query.artist, sheetArtist, artistMatches) || query.artist,
     lang,
     synced: lyrics?.value.synced ?? false,
     ...(durationMs ? { durationMs } : {}),
@@ -240,10 +286,18 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
       ...(chords ? { chords: chords.sourceId } : {}),
       ...(chords?.value.url ? { chordsUrl: chords.value.url } : {}),
       ...(lyrics && lyrics.sourceId === 'lrclib' && lyrics.value.id !== undefined ? { lyricsId: String(lyrics.value.id) } : {}),
+      ...(!chords && unavailableChordSites(chordsHit.attempts).length
+        ? { unavailable: unavailableChordSites(chordsHit.attempts) }
+        : {}),
     },
     ...(chords?.value.capo ? { capo: chords.value.capo } : {}),
     ...(chords?.value.key ? { key: chords.value.key } : {}),
   };
+
+  if (latin && (!isComplete(song) || matchedShare(song) < POOR_MATCH)) {
+    const better = await tryHebrew(songQuality(song));
+    if (better) return better;
+  }
 
   if (deps.cache && isComplete(song)) {
     try {
@@ -258,4 +312,25 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
 /** Both lyrics and chords were found – worth caching for the full TTL. */
 function isComplete(song: SongData): boolean {
   return Boolean(song.sources.lyrics && song.sources.chords);
+}
+
+/** Below this share of lines with chords, a song found under transliterated names is looked up in Hebrew too. */
+const POOR_MATCH = 0.3;
+
+/**
+ * Main chord sites (Tab4U, Ultimate Guitar) that failed with timeouts / blocking: the chords may well exist there.
+ * Nagnu / E-Chords often block the server, so they are left out (the message would always show).
+ */
+function unavailableChordSites(attempts: readonly Attempt[]): string[] {
+  return attempts
+    .filter((a) => MAIN_CHORD_SITES.has(a.sourceId) && (a.outcome === 'transient' || a.outcome === 'rate-limited'))
+    .map((a) => a.sourceId);
+}
+const MAIN_CHORD_SITES = new Set(['tab4u', 'ultimate-guitar']);
+
+const matchedShare = (song: SongData) => (song.lines.length ? song.lines.filter((l) => l.matched).length / song.lines.length : 0);
+
+/** Chords (2) + lyrics (1) + share of lines with chords: compares two lookups of the same song. */
+function songQuality(song: SongData): number {
+  return (song.sources.chords ? 2 : 0) + (song.sources.lyrics ? 1 : 0) + (song.sources.chords && song.sources.lyrics ? matchedShare(song) : 0);
 }

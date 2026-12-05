@@ -35,7 +35,10 @@ function getHandlers(): Handlers {
         onCacheError: (e) => logger.warn('song cache failed', String(e)),
         onIncomplete: (info) => logger.warn('song incomplete', info),
       },
-      search: createSearchService(),
+      // Nagnu / E-Chords often block the server: searched only by the song lookup, not on every keystroke search.
+      search: createSearchService({
+        chordSources: (songDeps.chordSources ?? []).filter((s) => s.id === 'tab4u' || s.id === 'ultimate-guitar'),
+      }),
       candidates: createCandidatesService({ chordSources: songDeps.chordSources ?? [], findAliases: createItunesAliasFinder() }),
       video: createVideoService({
         cache: new FirestoreCache<VideoInfo>(db, { collection: 'videos' }),

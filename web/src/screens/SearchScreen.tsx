@@ -13,6 +13,7 @@ import {
   type SpeechRecognitionCtor,
 } from '../speech'
 import { recordEvent } from '../feedback/events'
+import { pickSurprise, SURPRISE_COUNT } from '../surprise'
 
 interface Props {
   search: (query: SearchQuery) => Promise<SearchResult[]>
@@ -41,7 +42,7 @@ function formatDuration(ms: number): string {
 type State =
   | { name: 'idle' }
   | { name: 'loading' }
-  | { name: 'done'; results: SearchResult[]; fields: SongFields }
+  | { name: 'done'; results: SearchResult[]; fields: SongFields; surprise?: boolean }
   | { name: 'error'; message: string }
 
 /** New-song search: song and/or artist (typed or spoken), "play it too" toggle, and the results. */
@@ -120,6 +121,16 @@ export function SearchScreen({
   const togglePlay = (on: boolean) => {
     setPlay(on)
     savePlayAlong(on)
+  }
+
+  /** "Surprise me": 5 random songs known to have synced lyrics and chords (none from the previous draw). */
+  const surprise = () => {
+    ++requestRef.current
+    setMissing(false)
+    const previous = new Set(state.name === 'done' && state.surprise ? state.results.map((r) => r.id) : [])
+    const results = pickSurprise(i18n.language === 'en' ? 'en' : 'he', SURPRISE_COUNT, previous)
+    recordEvent('surprise', { count: results.length })
+    setState({ name: 'done', results, fields: { title: '', artist: '' }, surprise: true })
   }
 
   const sayIt = async () => {
@@ -274,6 +285,11 @@ export function SearchScreen({
         )}
       </form>
 
+      <button type="button" className="surprise-button" onClick={surprise}>
+        <span aria-hidden="true">🎲 </span>
+        {t('surpriseMe')}
+      </button>
+
       {message && (
         <p className="message" role="alert">
           {message}
@@ -286,7 +302,7 @@ export function SearchScreen({
         </h2>
         <p className="search-status" role="status">
           {state.name === 'loading' && t('searching')}
-          {state.name === 'done' && state.results.length > 0 && t('resultsCount', { count: state.results.length })}
+          {state.name === 'done' && state.results.length > 0 && (state.surprise ? t('surpriseResults') : t('resultsCount', { count: state.results.length }))}
         </p>
         {state.name === 'error' && (
           <p className="message" role="alert">
@@ -329,6 +345,19 @@ export function SearchScreen({
                       {result.artist}
                       {result.album ? ` · ${result.album}` : ''}
                     </bdi>
+                    {result.available && (
+                      <span className="result-available">
+                        {result.available.chords && <span className="badge on">🎸 {t('hasChords')}</span>}
+                        {result.available.lyrics && (
+                          <span className="badge on">
+                            📝 {result.available.lyrics === 'synced' ? t('hasSyncedLyrics') : t('hasLyrics')}
+                          </span>
+                        )}
+                        {!result.available.chords && !result.available.lyrics && (
+                          <span className="badge off">{t('noChordsFound')}</span>
+                        )}
+                      </span>
+                    )}
                   </span>
                   {opening === result.id ? (
                     <span className="result-duration">{t('loading')}</span>
@@ -344,7 +373,7 @@ export function SearchScreen({
             ))}
           </ul>
         )}
-        {state.name === 'done' && state.results.length > 0 && onHelper && (
+        {state.name === 'done' && state.results.length > 0 && !state.surprise && onHelper && (
           <button type="button" className="link-button" onClick={() => onHelper(state.fields, play)}>
             {t('notInList')}
           </button>

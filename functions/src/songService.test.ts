@@ -70,6 +70,15 @@ describe('getSong', () => {
     expect(song).toMatchObject({ capo: 2, key: 'B' });
   });
 
+  it('says which main chord site did not answer when no chords were found', async () => {
+    const { SourceError } = await import('@chordear/core');
+    const down = { id: 'tab4u', langs: ['he' as const], fetch: vi.fn(async () => Promise.reject(new SourceError('transient', 'tab4u: timed out'))) };
+    const blocked = { id: 'nagnu', langs: ['he' as const], fetch: vi.fn(async () => Promise.reject(new SourceError('rate-limited', 'nagnu: 403'))) };
+    const { deps: d } = deps(LYRICS, null);
+    const song = await getSong(query, { ...d, chords: new SourceRouter([down, blocked]) });
+    expect(song!.sources).toEqual({ lyrics: 'lrclib', unavailable: ['tab4u'] });
+  });
+
   it('returns plain lyric segments when no chords are found', async () => {
     const onIncomplete = vi.fn();
     const song = await getSong({ ...query, durationMs: 200_000 }, deps(LYRICS, null, { onIncomplete }).deps);
@@ -217,7 +226,8 @@ describe('getSong', () => {
         { lyrics: new SourceRouter([lrclib]), chords: new SourceRouter([tab4u]), findAliases },
       );
       expect(lrclib.fetch).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Unicorn', artist: 'נועה קירל' }));
-      expect(song).toMatchObject({ title: 'Unicorn', artist: 'Noa Kirel', synced: true, sources: { lyrics: 'lrclib' } });
+      // The sheet's Hebrew artist name sounds like the transliterated one, so it is shown instead.
+      expect(song).toMatchObject({ title: 'Unicorn', artist: 'נועה קירל', synced: true, sources: { lyrics: 'lrclib' } });
       expect(findAliases).not.toHaveBeenCalled();
     });
 
