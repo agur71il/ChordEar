@@ -24,6 +24,9 @@ throttled or blocked for everyone (this happened: an 80-song check against the l
 server for hours).
 
 - **Unit and e2e tests never touch the network**: they use fixtures / mocked `fetch` and the demo API. Keep it so.
+- **Any check against live sites or APIs needs the user's explicit approval first** - including the live API
+  (`chordear.web.app/api/*`), the external sites and `npm run test:smoke`. Not part of the routine checks of every
+  version: ask, say what will be called and how many requests, and wait for a yes.
 - **No bulk or load checks** against the live API (`chordear.web.app/api/*`) or any external site - not in
   parallel, not in loops over many songs. To evaluate many songs, use saved fixtures, or ask the user first and
   run at most 10 songs, one at a time, at least 10 s apart.

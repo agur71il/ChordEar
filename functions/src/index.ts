@@ -59,7 +59,7 @@ function getHandlers(): Handlers {
 }
 
 export const api = onRequest(
-  { region: 'europe-west1', memory: '512MiB', timeoutSeconds: 60, maxInstances: 3 },
+  { region: 'me-west1', memory: '512MiB', timeoutSeconds: 60, maxInstances: 3 },
   async (req, res) => {
     const origin = req.headers.origin;
     if (origin && isAllowedOrigin(origin, process.env.GCLOUD_PROJECT)) {

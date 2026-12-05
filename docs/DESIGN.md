@@ -33,7 +33,7 @@ Live: **https://chordear.web.app** · Repo: https://github.com/agur71il/ChordEar
 └──────────────────────────────────┬────────────────────────────────────────────────┘
                                    │ /api/** (Hosting rewrite, same origin)
 ┌──────────────────────────────────▼────────────────────────────────────────────────┐
-│ Cloud Functions v2 `api` (europe-west1, 512 MiB, max 3 instances) – functions/    │
+│ Cloud Functions v2 `api` (me-west1, 512 MiB, max 3 instances) – functions/        │
 │  /api/recognize  → Shazam (shazamio-core WASM) [→ AudD if token]                  │
 │  /api/song       → LRCLIB (+ Hebrew/Latin aliases) ∥ chords router → align        │
 │  /api/search     → iTunes Search + LRCLIB                                         │

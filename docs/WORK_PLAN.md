@@ -8,7 +8,7 @@
 
 ## סטטוס (דצמבר 2026)
 
-האתר חי ב-**https://chordear.web.app** – Firebase Blaze (Function `api` ב-`europe-west1`, Firestore: `songs`,
+האתר חי ב-**https://chordear.web.app** – Firebase Blaze (Function `api` ב-`me-west1`, Firestore: `songs`,
 `videos`, `feedback`), פריסה אוטומטית מכל push ל-`main` אחרי `npm run check`. פירוט: [README](../README.md).
 
 | שלב | מצב | מה נעשה |

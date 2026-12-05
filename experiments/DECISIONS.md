@@ -33,7 +33,7 @@ Recognition: live checks by the recognition work stream (no 45-song microphone r
 
 | Topic | Decision | Why |
 |---|---|---|
-| Hosting / backend | **Firebase Blaze** (Functions v2 `europe-west1` + Firestore), $1 budget alert | Stays in the free quota; same origin as Hosting. A Vercel backend mode is kept as a no-card alternative. |
+| Hosting / backend | **Firebase Blaze** (Functions v2 `europe-west1` + Firestore; moved to `me-west1` Tel Aviv on 2026-12-05 after Tab4U throttled the Belgian egress addresses), $1 budget alert | Stays in the free quota; same origin as Hosting. A Vercel backend mode is kept as a no-card alternative. |
 | Audio upload | **16 kHz mono WAV recorded in the browser** (AudioWorklet) | Shazam's WASM reads it directly on every browser, so the function needs no ffmpeg. |
 | Lyrics in Hebrew | **No Shironet** (EXP-06 not needed) | LRCLIB + alias retry reach 90% synced; the rest auto-scroll. |
 | Song search | **iTunes Search API** (IL + US stores) + LRCLIB | Free, no key, good Hebrew catalogue. |

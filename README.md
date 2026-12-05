@@ -169,7 +169,7 @@ GitHub deploys to Firebase with the `github-deployer` service account, whose key
 ### Firebase backend (Blaze plan)
 
 Firebase Hosting serves the Vite build from `web/dist` (SPA routing). `/api/**` is rewritten to the `api`
-Cloud Function (Functions v2, Node 22, `europe-west1`, 512 MiB, 60 s timeout, `maxInstances: 3`), which uses
+Cloud Function (Functions v2, Node 22, `me-west1`, 512 MiB, 60 s timeout, `maxInstances: 3`), which uses
 Firestore collections `songs` (30-day cache), `videos` (30-day cache) and `feedback`.
 
 1. Log in: `npx firebase-tools login`
