@@ -13,6 +13,7 @@ import { useFollowScroll } from '../hooks/useFollowScroll'
 import { useLongPress } from '../hooks/useLongPress'
 import { useSongKey, type KeyMatchEvent, type KeyOutcome } from '../hooks/useSongKey'
 import { useWakeLock } from '../hooks/useWakeLock'
+import { MicOnBanner } from '../components/MicOnBanner'
 
 interface Props {
   song: SongData
@@ -37,6 +38,8 @@ interface Props {
   onDetectKey?: () => void
   /** A "Detect key" recording is in progress. */
   detectingKey?: boolean
+  /** The microphone is recording (key detection, chord creation): shows the "mic on, keep quiet" banner. */
+  micOn?: boolean
   /** ⋮ menu: "Wrong lyrics/chords? Find another" (the helper search). */
   onFindOther?: () => void
   /** ⋮ menu: play / stop the song (YouTube) in the background while the lyrics are shown. */
@@ -76,6 +79,7 @@ export function SongScreen({
   onKeyOutcome,
   onDetectKey,
   detectingKey = false,
+  micOn = false,
   onFindOther,
   playAlong,
   generate,
@@ -379,6 +383,7 @@ export function SongScreen({
         )}
       </header>
 
+      {micOn && <MicOnBanner />}
       {notice && (
         <p className="message" role="alert">
           {notice}

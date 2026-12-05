@@ -128,6 +128,7 @@ describe('App', () => {
     const { api, user } = setup({}, record)
     await user.click(screen.getByRole('button', { name: 'האזן' }))
     expect(screen.getByText(/מאזין/)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('המיקרופון פועל – נא לשמור על שקט')
     await user.click(screen.getByRole('button', { name: 'ביטול' }))
     finish()
     expect(await screen.findByRole('button', { name: 'האזן' })).toBeInTheDocument()

@@ -1865,3 +1865,37 @@ html:has(.mini-player:not(.collapsed)):not(:has(.keycapo-popover)) {
 .speech-message p {
   margin: 0;
 }
+
+.mic-on-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.25rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #c0392b;
+  border-radius: 8px;
+  background: rgba(192, 57, 43, 0.12);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.mic-on-dot {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: #e74c3c;
+  animation: mic-on-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes mic-on-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic-on-dot {
+    animation: none;
+  }
+}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { MicOnBanner } from '../components/MicOnBanner'
 
 interface Props {
   durationMs: number
@@ -28,6 +29,7 @@ export function ListeningScreen({ durationMs, phase, attempt = 1, onCancel }: Pr
       </div>
       <p className="status">{phase === 'recording' ? t('listening', { seconds: secondsLeft }) : t('identifying')}</p>
       <p className="hint">{attempt > 1 ? t('stillListening') : t('holdNear')}</p>
+      {phase === 'recording' && <MicOnBanner />}
     </main>
   )
 }

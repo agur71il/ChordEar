@@ -77,6 +77,7 @@ describe('App key matching', () => {
     await user.click(screen.getByRole('button', { name: 'נגן' }))
     await user.click(screen.getByRole('button', { name: 'צור אקורדים מהשמעת השיר' }))
     expect(record).toHaveBeenCalledWith(GENERATE_CHUNK_MS, expect.any(AbortSignal))
+    expect(screen.getByText(/המיקרופון פועל – נא לשמור על שקט/)).toBeInTheDocument()
     await waitFor(() => expect(chordsOfLine(0).length).toBeGreaterThan(0))
     expect(chordsOfLine(0)[0]).toBe('Am')
     expect(screen.getByText('מקור: אוטומטי (מהשמעה)')).toBeInTheDocument()
@@ -84,6 +85,7 @@ describe('App key matching', () => {
 
     await user.click(screen.getByRole('button', { name: 'הפסק ליצור אקורדים' }))
     expect(await screen.findByRole('button', { name: 'המשך ליצור אקורדים' })).toBeInTheDocument()
+    expect(screen.queryByText(/המיקרופון פועל/)).not.toBeInTheDocument()
     expect(chordsOfLine(0)[0]).toBe('Am')
   })
 })

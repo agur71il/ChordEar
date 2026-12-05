@@ -96,6 +96,8 @@ type View =
       videoLoading?: boolean
       /** Listening to the song to create chords (no chord site had them). */
       generating?: boolean
+      /** What the chord creation listens to: the microphone or the tab's own sound. */
+      generatingFrom?: 'mic' | 'tab'
     }
 
 /** Where the helper ("fix the song") search applies the picked version. */
@@ -350,7 +352,7 @@ export default function App({
       const frames: ChromaFrame[] = []
       let chunks = 0
       let tab: TabCapture | null = null
-      update(() => ({ generating: true, notice: t(mode === 'tab' ? 'generateTabPrompt' : 'generateListening') }))
+      update(() => ({ generating: true, generatingFrom: mode, notice: t(mode === 'tab' ? 'generateTabPrompt' : 'generateListening') }))
       recordEvent('generateChords', { outcome: 'start', mode, title: start.song.title })
       try {
         if (tabCapture) {
@@ -385,7 +387,7 @@ export default function App({
       } finally {
         tab?.stop()
         if (generateRef.current?.abort === abort) generateRef.current = null
-        update(() => ({ generating: false }))
+        update(() => ({ generating: false, generatingFrom: undefined }))
         recordEvent('generateChords', { outcome: 'stop', mode, chunks })
       }
     },
@@ -864,6 +866,7 @@ export default function App({
             onKeyOutcome={(outcome) => keyOutcome(view.session, outcome)}
             onDetectKey={() => void detectKeyNow(view.song, view.clock, view.session)}
             detectingKey={view.detectingKey ?? false}
+            micOn={(view.generating && view.generatingFrom === 'mic') || (view.detectingKey ?? false)}
             onFindOther={api.candidates ? () => findOther(view.song, view.session) : undefined}
             generate={
               !view.song.sources.chords || view.song.sources.chords === 'generated'
