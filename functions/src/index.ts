@@ -105,5 +105,5 @@ export const api = onRequest(
   },
 );
 
-// The background check of the seed songs (surpriseJob.ts) needs Cloud Scheduler rights for the deploy account
-// (roles/cloudscheduler.admin); once granted, enable it with: export { checkSurpriseSongs } from './surpriseJob';
+// Background check of the "Surprise me" seed songs (the deploy account has Cloud Scheduler rights since 2026-12-06).
+export { checkSurpriseSongs } from './surpriseJob';
