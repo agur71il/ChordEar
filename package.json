@@ -18,7 +18,8 @@
     "check": "node tools/check-parallel.mjs",
     "verify": "node tools/check-parallel.mjs --e2e",
     "check:serial": "npm run typecheck && npm run lint && npm test && npm run build",
-    "feedback:report": "node tools/feedback-report.mjs"
+    "feedback:report": "node tools/feedback-report.mjs",
+    "surprise:export": "node tools/surprise-export.mjs"
   },
   "devDependencies": {
     "vitest": "^4.0.0"

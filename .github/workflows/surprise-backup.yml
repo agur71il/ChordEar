@@ -1,0 +1,45 @@
+name: Surprise pool backup
+
+# Saves the "Surprise me" pool from Firestore to data/surprise-pool.json once every seed song has been checked,
+# then again whenever it changes (new played songs, ratings). At most once a day.
+
+on:
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: surprise-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CHORDEAR }}
+          token_format: access_token
+
+      - name: Export the pool (skipped while songs wait for their check)
+        env:
+          FIRESTORE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: node tools/surprise-export.mjs --when-checked
+
+      - name: Commit when changed
+        run: |
+          git add data/surprise-pool.json 2>/dev/null || true
+          if git diff --cached --quiet; then echo "Nothing to commit."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898315+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Back up the Surprise me pool ($(node -p "const d=require('./data/surprise-pool.json');d.ok+' ok, '+d.rejected+' rejected, '+d.total+' total'"))"
+          git push

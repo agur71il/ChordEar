@@ -121,6 +121,12 @@ provider, version) to Cloud Logging. The Vercel backend has no database: it only
   with their comments, and writes `feedback.csv` (git-ignored; one row per rating, all fields).
   Set `FIRESTORE_ACCESS_TOKEN` to use another token (e.g. `gcloud auth print-access-token`).
 
+### "Surprise me" pool backup
+The live pool is the Firestore `surprise` collection (seeded from `functions/src/surpriseSeed.ts`). A copy is kept in
+git as `data/surprise-pool.json`: the **Surprise pool backup** workflow runs daily, exports nothing while seed songs
+still wait for their check, then commits the file whenever it changes. By hand: `npm run surprise:export`
+(add `-- --when-checked` to skip while songs wait).
+
 ## API
 
 All endpoints are `POST` (other methods → 405), rate-limited per IP (429 with `Retry-After`), and return
