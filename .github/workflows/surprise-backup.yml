@@ -24,16 +24,14 @@ jobs:
         with:
           node-version: 22
 
-      - id: auth
-        uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CHORDEAR }}
-          token_format: access_token
 
       - name: Export the pool (skipped while songs wait for their check)
-        env:
-          FIRESTORE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
-        run: node tools/surprise-export.mjs --when-checked
+        run: |
+          export FIRESTORE_ACCESS_TOKEN="$(gcloud auth print-access-token)"
+          node tools/surprise-export.mjs --when-checked
 
       - name: Commit when changed
         run: |
