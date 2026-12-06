@@ -99,11 +99,18 @@ textarea {
 }
 
 .logo-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   font-weight: inherit;
   background: none;
   border: none;
   padding-inline: 0.25rem;
   margin-inline-start: -0.25rem;
+}
+
+.logo-icon {
+  flex-shrink: 0;
 }
 
 .screen {

@@ -26,7 +26,7 @@ Personal, non-profit project. Free services only.
   level (RMS/peak) and the server's answer.
 
 ### Song screen
-- Round **🎤-styled back/home button**; the 🎸 logo and the browser / Android **Back** also return home.
+- Round **🎤-styled back/home button**; the guitar-pick logo and the browser / Android **Back** also return home.
 - **❤️ Favorites** (also addable from the recent list with ♡) and **recent songs** (last 10) on the home screen.
 - **Long-press a line** (600 ms, vibration + toast) re-syncs the clock to that line; a tap never seeks.
   The **Re-sync** button records 5 s and re-anchors from the mic.
@@ -48,6 +48,9 @@ Personal, non-profit project. Free services only.
   landscape screens (≤ 500 px high) and when collapsed.
 
 ### PWA, updates & storage
+- **App icon:** an orange guitar pick with a dark, simplified chord diagram. The header, favicon,
+  Android/PWA and Apple touch icons share this design. Regenerate the assets with
+  `npm run icons -w @chordear/web` after editing `web/scripts/generate-icons.mjs`.
 - Installable PWA (Chrome install button; iOS "Share → Add to Home Screen" hint), Wake Lock while a song plays.
 - **Updates in prompt mode:** a "New version available – Update" banner, plus **Check for updates** and the
   version (`__APP_VERSION__` from `web/package.json`, build time, git sha) in *About & your data*.

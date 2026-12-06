@@ -903,7 +903,7 @@ export default function App({
       <nav className="topbar">
         <h1 className="logo">
           <button type="button" className="logo-button" onClick={goHome} aria-label={t('logoHome')}>
-            <span aria-hidden="true">🎸 </span>
+            <img className="logo-icon" src="/pwa-icon.svg" width="32" height="32" alt="" />
             {t('appName')}
           </button>
         </h1>

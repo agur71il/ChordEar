@@ -112,6 +112,9 @@ test.describe('navigation', () => {
   })
 
   test('the logo returns home; the song header has no separate home button (portrait)', async ({ page }) => {
+    const icon = page.getByRole('button', { name: 'ChordEar – מסך הבית' }).locator('img')
+    await expect(icon).toBeVisible()
+    await expect.poll(() => icon.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
     await searchDemoSong(page)
     await expect(page.getByRole('button', { name: 'בית', exact: true })).toBeHidden()
     await page.getByRole('button', { name: he.home, exact: true }).click()
