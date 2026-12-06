@@ -289,6 +289,16 @@ describe('App', () => {
     expect(api.getSong).toHaveBeenCalledTimes(1)
   })
 
+  it('removes a song from the recent songs', async () => {
+    const { user } = setup({ getSong: vi.fn(async () => englishSong) })
+    await openByName(user, 'example')
+    await screen.findByRole('heading', { name: 'Example Song' })
+    await user.click(screen.getByRole('button', { name: 'ChordEar – מסך הבית' }))
+    await user.click(screen.getByRole('button', { name: 'הסר את "Example Song" מהשירים האחרונים' }))
+    expect(screen.queryByRole('region', { name: 'שירים אחרונים' })).not.toBeInTheDocument()
+    expect(localStorage.getItem('chordear.recentSongs')).toBe('[]')
+  })
+
   it('locates a recent song again when there is no local copy', async () => {
     let resolve: (song: typeof englishSong) => void = () => {}
     const getSong = vi.fn<Api['getSong']>(async () => englishSong)

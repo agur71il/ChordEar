@@ -16,6 +16,8 @@ interface Props {
   message?: string
   recent?: RecentSong[]
   onOpenRecent?: (song: RecentSong) => void
+  /** Removes a song from the history. */
+  onRemoveRecent?: (song: RecentSong) => void
   favorites?: FavoriteSong[]
   onOpenFavorite?: (song: FavoriteSong) => void
   onRemoveFavorite?: (song: FavoriteSong) => void
@@ -33,6 +35,7 @@ export function HomeScreen({
   message,
   recent = [],
   onOpenRecent,
+  onRemoveRecent,
   favorites = [],
   onOpenFavorite,
   onRemoveFavorite,
@@ -135,6 +138,16 @@ export function HomeScreen({
                       aria-label={t('favoriteSong', { title: song.title })}
                     >
                       <span aria-hidden="true">{favorite ? '❤️' : '♡'}</span>
+                    </button>
+                  )}
+                  {onRemoveRecent && (
+                    <button
+                      type="button"
+                      className="remove-favorite"
+                      onClick={() => onRemoveRecent(song)}
+                      aria-label={t('removeRecent', { title: song.title })}
+                    >
+                      ✕
                     </button>
                   )}
                 </li>

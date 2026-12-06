@@ -145,7 +145,7 @@ export default function App({
   const viewRef = useRef(view)
   viewRef.current = view
   const abortRef = useRef<AbortController | null>(null)
-  const { recent, add: addRecent, replace: replaceRecent } = useRecentSongs()
+  const { recent, add: addRecent, remove: removeRecent, replace: replaceRecent } = useRecentSongs()
   const {
     favorites,
     toggle: toggleFavorite,
@@ -810,6 +810,7 @@ export default function App({
             message={view.message}
             recent={recent}
             onOpenRecent={openRecent}
+            onRemoveRecent={removeRecent}
             favorites={favorites}
             onOpenFavorite={openFavorite}
             onRemoveFavorite={removeFavorite}
@@ -895,7 +896,7 @@ export default function App({
           />
         )
     }
-  }, [view, api, listen, search, goHome, resync, recent, openRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, sendGeneralFeedback, toggleGenerate, captureTab])
+  }, [view, api, listen, search, goHome, resync, recent, openRecent, removeRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, sendGeneralFeedback, toggleGenerate, captureTab])
 
   return (
     <div className="app">

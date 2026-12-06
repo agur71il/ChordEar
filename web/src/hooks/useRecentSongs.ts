@@ -57,7 +57,8 @@ export function useRecentSongs() {
   }, [])
 
   const add = useCallback((song: RecentSong) => update((prev) => addRecentSong(prev, song)), [update])
+  const remove = useCallback((song: RecentSong) => update((prev) => prev.filter((s) => !sameSong(s, song))), [update])
   const replace = useCallback((list: RecentSong[]) => update(() => list.slice(0, MAX_RECENT)), [update])
 
-  return { recent, add, replace }
+  return { recent, add, remove, replace }
 }
