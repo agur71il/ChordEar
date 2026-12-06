@@ -11,11 +11,11 @@ describe('default chord source order', () => {
   const ids = (lang: 'he' | 'en') => orderSources(createDefaultChordSources(), lang).map((s) => s.id);
 
   it('tries Ultimate Guitar first for English, then Tab4U', () => {
-    expect(ids('en')).toEqual(['ultimate-guitar', 'tab4u', 'e-chords', 'nagnu']);
+    expect(ids('en')).toEqual(['ultimate-guitar', 'tab4u', 'e-chords', 'tavimlekulam', 'unichord', 'nagnu']);
   });
 
-  it('tries Tab4U then Nagnu for Hebrew', () => {
-    expect(ids('he').slice(0, 2)).toEqual(['tab4u', 'nagnu']);
+  it('tries Tab4U, Tavim Lekulam, Unichord then Nagnu for Hebrew', () => {
+    expect(ids('he').slice(0, 4)).toEqual(['tab4u', 'tavimlekulam', 'unichord', 'nagnu']);
   });
 });
 

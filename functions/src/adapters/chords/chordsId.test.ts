@@ -4,7 +4,9 @@ import { decodeChordsId, encodeChordsId, isAllowedChordsUrl } from './chordsId';
 import { createEchordsSource } from './echords';
 import { createNagnuSource } from './nagnu';
 import { createTab4uSource } from './tab4u';
+import { createTavimlekulamSource } from './tavimlekulam';
 import { createUltimateGuitarSource } from './ultimateGuitar';
+import { createUnichordSource } from './unichord';
 
 const UG = 'https://tabs.ultimate-guitar.com/tab/coldplay/yellow-chords-114080';
 const raw = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -41,6 +43,8 @@ describe('chords ids (SSRF protection)', () => {
     expect(isAllowedChordsUrl('nagnu', 'https://www.nagnu.co.il/%D7%90')).toBe(true);
     expect(isAllowedChordsUrl('e-chords', 'https://www.e-chords.com/chords/coldplay/yellow')).toBe(true);
     expect(isAllowedChordsUrl('ultimate-guitar', UG)).toBe(true);
+    expect(isAllowedChordsUrl('tavimlekulam', 'https://tavimlekulam.co.il/%D7%90/x/y/')).toBe(true);
+    expect(isAllowedChordsUrl('unichord', 'https://unichord.co.il/shirim/x/')).toBe(true);
   });
 
   it.each([
@@ -48,6 +52,8 @@ describe('chords ids (SSRF protection)', () => {
     ['nagnu', createNagnuSource],
     ['ultimate-guitar', createUltimateGuitarSource],
     ['e-chords', createEchordsSource],
+    ['tavimlekulam', createTavimlekulamSource],
+    ['unichord', createUnichordSource],
   ] as const)('%s fetchByUrl never requests a foreign URL', async (_, create) => {
     const fetchFn = vi.fn(async () => new Response('x'));
     const source = create({ fetchFn });

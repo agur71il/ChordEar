@@ -22,8 +22,10 @@ import { createHebrewNameFinder, type HebrewNameFinder } from './adapters/names/
 import { createEchordsSource } from './adapters/chords/echords';
 import { createNagnuSource } from './adapters/chords/nagnu';
 import { createTab4uSource } from './adapters/chords/tab4u';
+import { createTavimlekulamSource } from './adapters/chords/tavimlekulam';
 import type { ChordsResult, ChordsSource } from './adapters/chords/types';
 import { createUltimateGuitarSource } from './adapters/chords/ultimateGuitar';
+import { createUnichordSource } from './adapters/chords/unichord';
 import { createItunesAliasFinder, type AliasFinder } from './adapters/lyrics/itunesAliases';
 import {
   createLrclibSource,
@@ -95,18 +97,24 @@ export interface SongServiceDeps {
 }
 
 /** Valid chord sources (the UI source switcher). */
-export const CHORDS_SOURCE_IDS = ['tab4u', 'nagnu', 'ultimate-guitar', 'e-chords'] as const;
+export const CHORDS_SOURCE_IDS = ['tab4u', 'nagnu', 'ultimate-guitar', 'e-chords', 'tavimlekulam', 'unichord'] as const;
 
 export const DEFAULT_LINE_MS = 4000;
 
 /**
  * Priority order; SourceRouter moves sources covering the song's language to the front.
- * Per experiments/DECISIONS.md: English → Ultimate Guitar, Tab4U, E-Chords; Hebrew → Tab4U, Nagnu.
+ * Per experiments/DECISIONS.md: English → Ultimate Guitar, Tab4U, E-Chords; Hebrew → Tab4U, then Tavim Lekulam and
+ * Unichord (open sites with exact chord positions), then Nagnu.
  */
 export function createDefaultChordSources(): ChordsSource[] {
-  return [createUltimateGuitarSource(), createTab4uSource(), createNagnuSource(), createEchordsSource()].map((s) =>
-    withCircuitBreaker(s),
-  );
+  return [
+    createUltimateGuitarSource(),
+    createTab4uSource(),
+    createTavimlekulamSource(),
+    createUnichordSource(),
+    createNagnuSource(),
+    createEchordsSource(),
+  ].map((s) => withCircuitBreaker(s));
 }
 
 export function createDefaultSongDeps(cache?: SongCache): SongServiceDeps {

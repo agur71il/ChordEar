@@ -12,6 +12,8 @@ export const HOST_LIMITS_PER_MINUTE: Record<string, number> = {
   'www.nagnu.co.il': 6,
   'nagnu.co.il': 6,
   'www.e-chords.com': 6,
+  'tavimlekulam.co.il': 6,
+  'unichord.co.il': 6,
   'lrclib.net': 60,
   'itunes.apple.com': 20,
   'www.youtube.com': 10,

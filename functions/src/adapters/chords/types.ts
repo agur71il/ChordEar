@@ -13,7 +13,7 @@ export interface ChordsResult {
   capo?: number;
 }
 
-export type ChordsSourceId = 'tab4u' | 'nagnu' | 'ultimate-guitar' | 'e-chords';
+export type ChordsSourceId = 'tab4u' | 'nagnu' | 'ultimate-guitar' | 'e-chords' | 'tavimlekulam' | 'unichord';
 
 /** One search hit of a chord site (for the user-facing candidate list). */
 export interface ChordsSearchHit {

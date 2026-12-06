@@ -4,4 +4,6 @@ export const CHORD_SOURCES = [
   { id: 'nagnu', name: 'Nagnu' },
   { id: 'ultimate-guitar', name: 'Ultimate Guitar' },
   { id: 'e-chords', name: 'E-Chords' },
+  { id: 'tavimlekulam', name: 'Tavim Lekulam' },
+  { id: 'unichord', name: 'Unichord' },
 ] as const

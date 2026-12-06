@@ -121,7 +121,7 @@ describe('SongScreen', () => {
     fireEvent.click(menuButton)
     const menu = screen.getByRole('menu', { name: 'מקור האקורדים' })
     const items = within(menu).getAllByRole('menuitemradio')
-    expect(items.map((i) => i.textContent)).toEqual(['Tab4U', 'Nagnu', 'Ultimate Guitar', 'E-Chords'])
+    expect(items.map((i) => i.textContent)).toEqual(['Tab4U', 'Nagnu', 'Ultimate Guitar', 'E-Chords', 'Tavim Lekulam', 'Unichord'])
     expect(within(menu).getByRole('menuitemradio', { name: 'Tab4U' })).toHaveAttribute('aria-checked', 'true')
 
     fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Ultimate Guitar' }))

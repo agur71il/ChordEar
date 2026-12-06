@@ -38,8 +38,9 @@ function getHandlers(): Handlers {
         onIncomplete: (info) => logger.warn('song incomplete', info),
       },
       // Nagnu / E-Chords often block the server: searched only by the song lookup, not on every keystroke search.
+      // Unichord is searched in its daily-cached catalog, so it adds no request per search.
       search: createSearchService({
-        chordSources: (songDeps.chordSources ?? []).filter((s) => s.id === 'tab4u' || s.id === 'ultimate-guitar'),
+        chordSources: (songDeps.chordSources ?? []).filter((s) => ['tab4u', 'ultimate-guitar', 'unichord'].includes(s.id)),
       }),
       candidates: createCandidatesService({ chordSources: songDeps.chordSources ?? [], findAliases: createItunesAliasFinder() }),
       video: createVideoService({
