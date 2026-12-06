@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useTranslation } from 'react-i18next'
 import { SyncClock, attachDetectedChords, recognizeChords, type ChromaFrame } from '@chordear/core'
 import type { Api, Recognition, RecordFn, Recording, SearchResult, SongData, SongQuery, Video } from './api/types'
+import { trackScreen } from './analytics'
 import { ApiError } from './api/http'
 import { accumulate, chromaFromRecording, detectKey } from './audio/keyDetect'
 import { isSilent, wavLevel } from './audio/level'
@@ -777,6 +778,10 @@ export default function App({
   // popping it returns home. Going home in-app pops our entry so Back doesn't need an extra press.
   const awayRef = useRef(false)
   const onHome = view.name === 'home'
+  const screen = view.name
+  useEffect(() => {
+    trackScreen(screen)
+  }, [screen])
   // Layout effect: the history entry must exist before the new screen paints, so an immediate Back press
   // (fast user, or a test) returns home instead of leaving the app.
   useLayoutEffect(() => {

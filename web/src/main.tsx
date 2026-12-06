@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import { initAnalytics } from './analytics'
 import { initI18n } from './i18n'
 import App from './App'
 import { demoApi } from './api/demo'
@@ -12,6 +13,7 @@ import { isStandalone } from './platform'
 import { requestPersistentStorage } from './storage'
 
 initI18n('he')
+void initAnalytics()
 
 // The installed app is where users keep their songs: ask the browser not to evict its storage.
 if (isStandalone()) void requestPersistentStorage()

@@ -1,3 +1,5 @@
+import { trackEvent } from '../analytics'
+
 /**
  * A small rolling log of what happened recently on this device (listen results, song loads, errors), sent with
  * general comments so a report like "it didn't find my song" can be debugged later. No audio, no personal data.
@@ -27,8 +29,9 @@ export function recentEvents(): AppEvent[] {
   }
 }
 
-/** Appends an event; keeps the last {@link MAX_EVENTS}. Values must be short scalars. */
+/** Appends an event (also sent to Analytics); keeps the last {@link MAX_EVENTS}. Values must be short scalars. */
 export function recordEvent(type: string, data: Record<string, EventValue | undefined> = {}, now = Date.now()) {
+  trackEvent(type, data)
   const event: AppEvent = { t: Math.round(now / 1000), type: String(cap(type)) }
   for (const [key, value] of Object.entries(data)) {
     // Keys must stay valid for the server's context validation.

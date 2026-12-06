@@ -25,6 +25,11 @@ jobs:
       BACKEND_ENABLED: ${{ vars.BACKEND_ENABLED }}
       HAS_VERCEL: ${{ secrets.VERCEL_TOKEN != '' }}
       VERCEL_PROJECT: ${{ vars.VERCEL_PROJECT || 'chordear-api' }}
+      # Google Analytics (web/src/analytics.ts): repository variables; unset = Analytics off.
+      VITE_FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+      VITE_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+      VITE_FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+      VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.FIREBASE_MEASUREMENT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -15,6 +15,11 @@ interface ImportMetaEnv {
   readonly VITE_DEMO?: string
   /** Optional git SHA override reported with feedback (defaults to `__GIT_SHA__`). */
   readonly VITE_GIT_SHA?: string
+  /** Firebase web app config for Google Analytics (all four needed; missing = Analytics off). */
+  readonly VITE_FIREBASE_API_KEY?: string
+  readonly VITE_FIREBASE_PROJECT_ID?: string
+  readonly VITE_FIREBASE_APP_ID?: string
+  readonly VITE_FIREBASE_MEASUREMENT_ID?: string
 }
 
 interface ImportMeta {

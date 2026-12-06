@@ -176,6 +176,22 @@ GitHub deploys to Firebase with the `github-deployer` service account, whose key
 `FIREBASE_SERVICE_ACCOUNT_CHORDEAR`. Optional repo secrets `YOUTUBE_API_KEY` and `AUDD_API_TOKEN` are written to
 `functions/.env.chordear` (git-ignored) at deploy time and reach the function as environment variables.
 
+### Google Analytics
+
+The web app reports screen views (`screen_view`) and the app events from `recordEvent` (`song`, `listen`, `open`,
+`playAlong`, `speech`…) to Google Analytics for Firebase ([web/src/analytics.ts](web/src/analytics.ts)). It is on
+only in production builds on a real host (never on `localhost`, in unit tests or e2e) and only when the build has
+the Firebase web app config:
+
+1. Get the config: `npx firebase-tools apps:sdkconfig WEB --project chordear`.
+2. GitHub → repo **Settings → Secrets and variables → Actions → Variables**: add `FIREBASE_API_KEY`,
+   `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID` and `FIREBASE_MEASUREMENT_ID` (the deploy workflow passes them to
+   the build as `VITE_FIREBASE_*`).
+3. For manual deploys, put the same values in `web/.env.production.local` as `VITE_FIREBASE_*` (see
+   `web/.env.example`).
+
+Reports: Firebase console → Analytics (Realtime / Events), or the linked Google Analytics property.
+
 ### Firebase backend (Blaze plan)
 
 Firebase Hosting serves the Vite build from `web/dist` (SPA routing). `/api/**` is rewritten to the `api`
