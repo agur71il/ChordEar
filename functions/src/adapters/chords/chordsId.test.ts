@@ -4,6 +4,7 @@ import { decodeChordsId, encodeChordsId, isAllowedChordsUrl } from './chordsId';
 import { createEchordsSource } from './echords';
 import { createNagnuSource } from './nagnu';
 import { createTab4uSource } from './tab4u';
+import { createTabs4AcousticSource } from './tabs4acoustic';
 import { createTavimlekulamSource } from './tavimlekulam';
 import { createUltimateGuitarSource } from './ultimateGuitar';
 import { createUnichordSource } from './unichord';
@@ -54,6 +55,7 @@ describe('chords ids (SSRF protection)', () => {
     ['e-chords', createEchordsSource],
     ['tavimlekulam', createTavimlekulamSource],
     ['unichord', createUnichordSource],
+    ['tabs4acoustic', createTabs4AcousticSource],
   ] as const)('%s fetchByUrl never requests a foreign URL', async (_, create) => {
     const fetchFn = vi.fn(async () => new Response('x'));
     const source = create({ fetchFn });

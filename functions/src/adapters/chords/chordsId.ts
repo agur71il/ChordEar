@@ -9,6 +9,7 @@ export const CHORDS_HOSTS: Record<ChordsSourceId, readonly string[]> = {
   'e-chords': ['www.e-chords.com', 'e-chords.com'],
   tavimlekulam: ['tavimlekulam.co.il', 'www.tavimlekulam.co.il'],
   unichord: ['unichord.co.il', 'www.unichord.co.il'],
+  tabs4acoustic: ['www.tabs4acoustic.com', 'tabs4acoustic.com'],
 };
 
 const MAX_URL_LENGTH = 1000;

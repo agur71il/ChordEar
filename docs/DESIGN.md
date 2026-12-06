@@ -63,7 +63,7 @@ Firebase (in use); else `VERCEL_TOKEN` → Vercel backend; else demo-only site. 
 | Recognition | Shazam (shazamio-core WASM, unofficial, free) | AudD (only with own token) |
 | Lyrics | LRCLIB (free, synced) | Hebrew/Latin alias retry (chord-site names, iTunes IL) |
 | Chords – Hebrew | Tab4U | Tavim Lekulam (WordPress REST search), Unichord (catalog cached daily), Nagnu |
-| Chords – English | Ultimate Guitar | Tab4U, E-Chords (blocked by Cloudflare) |
+| Chords – English | Ultimate Guitar | Tab4U, Tabs4Acoustic, E-Chords (blocked by Cloudflare) |
 | Song search | iTunes Search API | LRCLIB search |
 | Playback | YouTube IFrame player | — (normal clock) |
 

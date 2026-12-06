@@ -139,8 +139,8 @@ Notes:
 - **Recognition**: Shazam (`shazamio-core` WASM fingerprint) reads the WAV directly; MP3/MP4-AAC are decoded by
   the same WASM module. WebM/Opus needs `ffmpeg` on `PATH` or `FFMPEG_PATH` (not on the deployed function), else
   415 `unsupported-audio`. AudD is a fallback only when `AUDD_API_TOKEN` is set.
-- **Song**: `chordsSource` is one of `tab4u`, `nagnu`, `ultimate-guitar`, `e-chords`, `tavimlekulam`, `unichord`.
-  Manual free text can be sent
+- **Song**: `chordsSource` is one of `tab4u`, `nagnu`, `ultimate-guitar`, `e-chords`, `tavimlekulam`, `unichord`,
+  `tabs4acoustic`. Manual free text can be sent
   as `title` with `artist: ''`. `chordsId` / `lyricsId` (from `/api/candidates`) pin that exact chord sheet /
   LRCLIB track; a failing pick falls back to the automatic lookup. A `chordsId` whose URL is not an https URL on
   its chord site's hosts is rejected with 400 (SSRF protection, `functions/src/adapters/chords/chordsId.ts`).
@@ -231,7 +231,7 @@ AI agent verifies a change it splits the test work across several agents at once
 on its own port, so it never clashes with `npm run build`.
 
 - **Unit tests:** 673 tests in 56 files (`core`, `web` with jsdom, `functions` with recorded HTML/JSON fixtures).
-- **Smoke tests** (`*.smoke.test.ts`): recognition, LRCLIB, Tab4U, Nagnu, Ultimate Guitar, E-Chords,
+- **Smoke tests** (`*.smoke.test.ts`): recognition, LRCLIB, Tab4U, Nagnu, Ultimate Guitar, E-Chords, Tabs4Acoustic,
   Tavim Lekulam / Unichord (`hebrewSites.smoke.test.ts`), search,
   candidates and YouTube against the live services.
 - **E2E** (`web/e2e`): projects `desktop-chrome`, `android-chrome` (Pixel 7), `iphone-safari` (iPhone 14),

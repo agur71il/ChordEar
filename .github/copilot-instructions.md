@@ -18,7 +18,7 @@ Testing must always be parallelized to keep the feedback loop fast:
 
 ## External sites and the live server (always)
 
-ChordEar uses free sites (Tab4U, Ultimate Guitar, Nagnu, E-Chords, Tavim Lekulam, Unichord, LRCLIB, iTunes, YouTube, Wikidata). All traffic
+ChordEar uses free sites (Tab4U, Ultimate Guitar, Nagnu, E-Chords, Tavim Lekulam, Unichord, Tabs4Acoustic, LRCLIB, iTunes, YouTube, Wikidata). All traffic
 leaves from our server, so every site sees all users, tests and scripts as **one** client. A burst gets the server
 throttled or blocked for everyone (this happened: an 80-song check against the live API got Tab4U to block the
 server for hours).

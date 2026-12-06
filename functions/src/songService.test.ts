@@ -5,13 +5,13 @@ import { encodeChordsId } from './adapters/chords/chordsId';
 import type { ChordsResult, ChordsSource } from './adapters/chords/types';
 import type { LyricsResult } from './adapters/lyrics/lrclib';
 import { MemoryCache, songCacheKey } from './cache';
-import { createDefaultChordSources, getSong, type SongServiceDeps } from './songService';
+import { createDefaultChordSources, getSong, withBestChords, type SongData, type SongServiceDeps } from './songService';
 
 describe('default chord source order', () => {
   const ids = (lang: 'he' | 'en') => orderSources(createDefaultChordSources(), lang).map((s) => s.id);
 
   it('tries Ultimate Guitar first for English, then Tab4U', () => {
-    expect(ids('en')).toEqual(['ultimate-guitar', 'tab4u', 'e-chords', 'tavimlekulam', 'unichord', 'nagnu']);
+    expect(ids('en')).toEqual(['ultimate-guitar', 'tab4u', 'tabs4acoustic', 'e-chords', 'tavimlekulam', 'unichord', 'nagnu']);
   });
 
   it('tries Tab4U, Tavim Lekulam, Unichord then Nagnu for Hebrew', () => {
@@ -311,5 +311,44 @@ describe('getSong with picked candidates', () => {
     expect([...cache.entries.keys()]).toEqual([songCacheKey({ ...query, chordsId })]);
     expect(songCacheKey({ ...query, chordsId })).not.toBe(songCacheKey(query));
     expect(songCacheKey({ ...query, lyricsId: '42' })).toBe('v3|coldplay|yellow|l=42');
+  });
+});
+describe('withBestChords (background check)', () => {
+  const chordSource = (id: string, langs: ('he' | 'en')[], chordPro: string | null) =>
+    ({ ...source<ChordsResult>(id, langs, chordPro === null ? null : { chordPro, url: `https://${id}/1`, capo: 3 }), searchCandidates: vi.fn(), fetchByUrl: vi.fn() }) as unknown as ChordsSource;
+  const poor: SongData = {
+    title: 'Yellow',
+    artist: 'Coldplay',
+    lang: 'en',
+    synced: true,
+    lines: [
+      { timeMs: 1000, text: 'Look at the stars', segments: [{ chord: 'B', text: 'Look at the stars' }], matched: true },
+      { timeMs: 5000, text: 'Something unrelated', segments: [{ text: 'Something unrelated' }], matched: false },
+    ],
+    sources: { lyrics: 'lrclib', chords: 'ultimate-guitar', lyricsId: '7' },
+    key: 'B',
+  };
+  const full = '[B]Look at the stars\n[E]Something unrelated';
+
+  it('keeps trying the other sites of the language until one fits, against the original lyrics', async () => {
+    const hebrew = chordSource('nagnu', ['he'], full);
+    const empty = chordSource('tab4u', ['he', 'en'], null);
+    const good = chordSource('tabs4acoustic', ['en'], full);
+    const lyricsById = vi.fn(async () => LYRICS);
+    const song = await withBestChords(poor, { chordSources: [chordSource('ultimate-guitar', ['en'], full), hebrew, empty, good], lyricsById }, 0.7);
+    expect(lyricsById).toHaveBeenCalledWith('7');
+    expect(hebrew.fetch).not.toHaveBeenCalled();
+    expect(song.sources).toMatchObject({ chords: 'tabs4acoustic', chordsUrl: 'https://tabs4acoustic/1' });
+    expect(song.lines.every((l) => l.matched)).toBe(true);
+    expect(song).toMatchObject({ capo: 3 });
+    expect(song).not.toHaveProperty('key');
+  });
+
+  it('leaves a well-fitting song alone and keeps the original when nothing fits better', async () => {
+    const other = chordSource('tabs4acoustic', ['en'], '[A]Nothing alike here');
+    expect(await withBestChords(poor, { chordSources: [other] }, 0.5)).toBe(poor);
+    expect(other.fetch).not.toHaveBeenCalled();
+    expect(await withBestChords(poor, { chordSources: [other] }, 0.7)).toBe(poor);
+    expect(other.fetch).toHaveBeenCalledTimes(1);
   });
 });

@@ -22,6 +22,7 @@ import { createHebrewNameFinder, type HebrewNameFinder } from './adapters/names/
 import { createEchordsSource } from './adapters/chords/echords';
 import { createNagnuSource } from './adapters/chords/nagnu';
 import { createTab4uSource } from './adapters/chords/tab4u';
+import { createTabs4AcousticSource } from './adapters/chords/tabs4acoustic';
 import { createTavimlekulamSource } from './adapters/chords/tavimlekulam';
 import type { ChordsResult, ChordsSource } from './adapters/chords/types';
 import { createUltimateGuitarSource } from './adapters/chords/ultimateGuitar';
@@ -97,19 +98,20 @@ export interface SongServiceDeps {
 }
 
 /** Valid chord sources (the UI source switcher). */
-export const CHORDS_SOURCE_IDS = ['tab4u', 'nagnu', 'ultimate-guitar', 'e-chords', 'tavimlekulam', 'unichord'] as const;
+export const CHORDS_SOURCE_IDS = ['tab4u', 'nagnu', 'ultimate-guitar', 'e-chords', 'tavimlekulam', 'unichord', 'tabs4acoustic'] as const;
 
 export const DEFAULT_LINE_MS = 4000;
 
 /**
  * Priority order; SourceRouter moves sources covering the song's language to the front.
- * Per experiments/DECISIONS.md: English → Ultimate Guitar, Tab4U, E-Chords; Hebrew → Tab4U, then Tavim Lekulam and
- * Unichord (open sites with exact chord positions), then Nagnu.
+ * Per experiments/DECISIONS.md: English → Ultimate Guitar, Tab4U, Tabs4Acoustic, E-Chords; Hebrew → Tab4U, then
+ * Tavim Lekulam and Unichord (open sites with exact chord positions), then Nagnu.
  */
 export function createDefaultChordSources(): ChordsSource[] {
   return [
     createUltimateGuitarSource(),
     createTab4uSource(),
+    createTabs4AcousticSource(),
     createTavimlekulamSource(),
     createUnichordSource(),
     createNagnuSource(),
@@ -324,6 +326,41 @@ function isComplete(song: SongData): boolean {
 
 /** Below this share of lines with chords, a song found under transliterated names is looked up in Hebrew too. */
 const POOR_MATCH = 0.3;
+
+/**
+ * Tries the other chord sites of the song's language, against the same lyrics, when the sheet fits fewer than
+ * `minShare` of the lines; returns the best fit (the song unchanged when none is better). Used by background jobs,
+ * not user requests (it may add a request per chord site).
+ */
+export async function withBestChords(
+  song: SongData,
+  deps: Pick<SongServiceDeps, 'chordSources' | 'lyricsById'>,
+  minShare: number,
+): Promise<SongData> {
+  const current = song.sources.chords;
+  if (!song.synced || !current || current === 'generated' || matchedShare(song) >= minShare || !deps.chordSources) return song;
+  const track = song.sources.lyricsId && deps.lyricsById ? await deps.lyricsById(song.sources.lyricsId).catch(() => null) : null;
+  // The aligned song may hold sheet lines inserted between the lyrics: prefer the original lyrics.
+  const lyrics = track?.lines.length ? track.lines : song.lines.map(({ timeMs, text }) => ({ timeMs, text }));
+  const query: SourceQuery = { title: cleanSongTitle(song.title), artist: cleanArtist(song.artist), lang: song.lang };
+  let best = song;
+  for (const source of deps.chordSources) {
+    if (source.id === current || !source.langs.includes(song.lang)) continue;
+    const sheet = await source.fetch(query).catch(() => null);
+    if (!sheet) continue;
+    const { capo: _capo, key: _key, ...rest } = song;
+    const candidate: SongData = {
+      ...rest,
+      lines: alignChordsToLyrics(lyrics, parseChordPro(sheet.chordPro)),
+      sources: { ...song.sources, chords: source.id, chordsUrl: sheet.url },
+      ...(sheet.capo ? { capo: sheet.capo } : {}),
+      ...(sheet.key ? { key: sheet.key } : {}),
+    };
+    if (matchedShare(candidate) > matchedShare(best)) best = candidate;
+    if (matchedShare(best) >= minShare) break;
+  }
+  return best;
+}
 
 /**
  * Main chord sites (Tab4U, Ultimate Guitar) that failed with timeouts / blocking: the chords may well exist there.

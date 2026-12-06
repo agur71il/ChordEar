@@ -9,6 +9,10 @@ import { artistMatches, isMedley, nameSimilarity } from './match';
 const CHORD_MARKER = /\[ch\]([\s\S]*?)\[\/ch\]/g;
 const LEFTOVER_ON_CHORD_LINE = /^[\s|/\\\-x\d().:*%]*$/i;
 const TAB_STAFF = /^\s*[A-Ga-g][#b]?\s*\|[-\d|hpbrsx/\\~^.()*\s]*$/;
+/** Section label before a colon: "Chorus", "1st verse", "Pre-chorus". */
+const LABEL = String.raw`[A-Za-z\d][\w -]{0,20}`;
+const LABEL_LINE = new RegExp(String.raw`^\s*(${LABEL}):\s*$`);
+const LABEL_BEFORE_CHORD = new RegExp(String.raw`^\s*(?:\[([^\]]+)\]|(${LABEL}):)\s*(?=\[ch\])`);
 /** Chord-diagram legends such as "Em7  0-2-2-0-3-3" or "G 320003". */
 const FINGERING = /^\s*\S+\s+(?:[x\d]{1,2}[-\s]?){6}\s*$/i;
 
@@ -84,14 +88,14 @@ export function markedChordsToChordPro(content: string): string {
     }
     if (TAB_STAFF.test(line) || FINGERING.test(line)) continue;
 
-    const header = /^\s*\[([^\]]+)\]\s*$/.exec(line) ?? /^\s*([A-Za-z][\w ]{0,20}):\s*$/.exec(line);
+    const header = /^\s*\[([^\]]+)\]\s*$/.exec(line) ?? LABEL_LINE.exec(line);
     if (header && !line.includes('[ch]') && !isChord(header[1]!.trim())) {
       out.push(`{c: ${header[1]!.trim()}}`);
       continue;
     }
 
     // "[Intro] [ch]G[/ch] [ch]D[/ch]" or "Intro: [ch]G[/ch]": label as a comment, then the chords.
-    const labelled = /^\s*(?:\[([^\]]+)\]|([A-Za-z][\w ]{0,20}):)\s*(?=\[ch\])/.exec(line);
+    const labelled = LABEL_BEFORE_CHORD.exec(line);
     const label = (labelled?.[1] ?? labelled?.[2])?.trim();
     if (labelled && label && label !== 'ch' && !isChord(label)) {
       out.push(`{c: ${label}}`);
@@ -114,7 +118,7 @@ export function markedChordsToChordPro(content: string): string {
       next.trim() !== '' &&
       !next.includes('[ch]') &&
       !/^\s*\[[^\]]+\]\s*$/.test(next) &&
-      !/^\s*[A-Za-z][\w ]{0,20}:\s*$/.test(next) &&
+      !LABEL_LINE.test(next) &&
       !TAB_STAFF.test(next);
     if (nextIsLyric) {
       out.push(insertChords(next, marked.chords));
