@@ -80,16 +80,40 @@ describe('surprise pool', () => {
     const store = new MemoryPoolStore();
     await seedPool({ store, random }, [{ title: 'ירח', artist: 'שלמה ארצי', lang: 'he' }]);
     const key = poolKey('ירח', 'שלמה ארצי');
-    const busy = async () => ({ song: null, chordAttempts: [{ sourceId: 'tab4u', outcome: 'transient' as const }] });
+    const noChords = song({ sources: { lyrics: 'lrclib' } });
+    const busy = async () => ({ song: noChords, chordAttempts: [{ sourceId: 'tab4u', outcome: 'transient' as const }] });
     for (let i = 1; i <= 3; i++) {
-      expect(await checkNextSeed({ store, random }, busy)).toEqual({ key, status: 'pending' });
+      expect(await checkNextSeed({ store, random }, busy)).toMatchObject({ key, status: 'pending', busySites: ['tab4u'] });
       expect(store.entries.get(key)!.attempts).toBe(i);
     }
-    expect(await checkNextSeed({ store, random }, busy)).toEqual({ key, status: 'rejected' });
+    expect(await checkNextSeed({ store, random }, busy)).toMatchObject({ key, status: 'rejected' });
+    expect(store.entries.get(key)!.reason).toBe('sites busy');
 
     await store.put(key, entry({ title: 'ירח', artist: 'שלמה ארצי', status: 'pending' }));
     expect(await checkNextSeed({ store, random }, async () => ({ song: song(), chordAttempts: [] }))).toEqual({ key, status: 'ok' });
     expect(await checkNextSeed({ store, random }, async () => ({ song: song(), chordAttempts: [] }))).toBeNull();
+  });
+
+  it('does not retry when the lyrics are missing or a site always blocks the server', async () => {
+    const store = new MemoryPoolStore();
+    const key = poolKey('ירח', 'שלמה ארצי');
+    const pending = () => store.put(key, entry({ title: 'ירח', artist: 'שלמה ארצי', status: 'pending' }));
+    const tab4uDown = [{ sourceId: 'tab4u', outcome: 'transient' as const }];
+
+    await pending();
+    const unsynced = song({ synced: false, sources: { lyrics: 'lrclib' } });
+    expect(await checkNextSeed({ store, random }, async () => ({ song: unsynced, chordAttempts: tab4uDown }))).toMatchObject({ status: 'rejected' });
+    expect(store.entries.get(key)!.reason).toBe('no chords');
+
+    await pending();
+    expect(await checkNextSeed({ store, random }, async () => ({ song: null, chordAttempts: tab4uDown }))).toMatchObject({ status: 'rejected' });
+    expect(store.entries.get(key)!.reason).toBe('not found');
+
+    await pending();
+    const nagnu403 = [{ sourceId: 'nagnu', outcome: 'rate-limited' as const }];
+    const noChords = song({ sources: { lyrics: 'lrclib' } });
+    expect(await checkNextSeed({ store, random }, async () => ({ song: noChords, chordAttempts: nagnu403 }))).toMatchObject({ status: 'rejected' });
+    expect(store.entries.get(key)!.reason).toBe('no chords');
   });
 
   it('seeds without touching existing entries; the seed list is within the limit and has no duplicates', async () => {
