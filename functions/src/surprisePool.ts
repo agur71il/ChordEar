@@ -154,43 +154,48 @@ export async function seedPool(deps: PoolDeps, songs: readonly { title: string; 
   return added;
 }
 
-export type CheckSong = (query: { title: string; artist: string }) => Promise<{ song: SongData | null; chordAttempts: Attempt[] }>;
+export type CheckSong = (
+  query: { title: string; artist: string },
+) => Promise<{ song: SongData | null; chordAttempts: Attempt[]; lyricsAttempts?: Attempt[] }>;
 
 /** Chord sites that answer every server request with 403: their refusal says nothing about a temporary load. */
 export const ALWAYS_BLOCKED_SITES: ReadonlySet<string> = new Set(['nagnu', 'e-chords']);
 
+const failedNow = (attempts: Attempt[]) =>
+  attempts.filter((a) => (a.outcome === 'transient' || a.outcome === 'rate-limited') && !ALWAYS_BLOCKED_SITES.has(a.sourceId));
+
 /**
  * Checks one waiting seed song with the normal song lookup (which also fills the song cache). Busy / paced-out sites
- * leave it waiting (it is moved to a random new place in the queue); after MAX_ATTEMPTS it is given up. A retry only
- * helps when the chords are missing: a song without synced lyrics is rejected at once.
+ * leave it waiting (it is moved to a random new place in the queue); after MAX_ATTEMPTS it is given up. A retry is only
+ * made when the busy site could change the outcome: the lyrics source for a song without synced lyrics, a chord site
+ * for a song with synced lyrics.
  */
 export async function checkNextSeed(
   deps: PoolDeps,
   check: CheckSong,
-): Promise<{ key: string; status: PoolStatus; reason?: string; busySites?: string[] } | null> {
+): Promise<{ key: string; status: PoolStatus; reason?: string; busy?: string[] } | null> {
   const { random = Math.random, now = Date.now } = deps;
   const [next] = await deps.store.query({ status: 'pending' }, random(), 1);
   if (!next) return null;
-  const { song, chordAttempts } = await check({ title: next.entry.title, artist: next.entry.artist });
-  const busySites = chordAttempts
-    .filter((a) => (a.outcome === 'transient' || a.outcome === 'rate-limited') && !ALWAYS_BLOCKED_SITES.has(a.sourceId))
-    .map((a) => a.sourceId);
+  const { song, chordAttempts, lyricsAttempts = [] } = await check({ title: next.entry.title, artist: next.entry.artist });
+  const busyChords = failedNow(chordAttempts);
+  const busyLyrics = failedNow(lyricsAttempts);
   const reason = !song ? 'not found' : !song.sources.chords ? 'no chords' : !song.synced ? 'not synced' : 'few lines with chords';
-  // Synced lyrics are there and only the chords are missing or poor: a busy chord site may still have them.
-  const chordsMissing = song?.synced === true;
+  const retryHelps = song?.synced ? busyChords.length > 0 : busyLyrics.length > 0;
   let entry: PoolEntry;
   if (song && isGoodForSurprise(song)) entry = { ...next.entry, status: 'ok', checkedAt: now() };
-  else if (busySites.length && chordsMissing && (next.entry.attempts ?? 0) + 1 < MAX_ATTEMPTS) {
+  else if (retryHelps && (next.entry.attempts ?? 0) + 1 < MAX_ATTEMPTS) {
     entry = { ...next.entry, attempts: (next.entry.attempts ?? 0) + 1, rand: random(), checkedAt: now() };
   } else {
-    entry = { ...next.entry, status: 'rejected', reason: busySites.length && chordsMissing ? 'sites busy' : reason, checkedAt: now() };
+    entry = { ...next.entry, status: 'rejected', reason: retryHelps ? 'sites busy' : reason, checkedAt: now() };
   }
   await deps.store.put(next.key, entry);
+  const busy = [...busyLyrics, ...busyChords].map((a) => a.detail ?? a.sourceId);
   return {
     key: next.key,
     status: entry.status,
     ...(entry.status === 'ok' ? {} : { reason }),
-    ...(busySites.length ? { busySites } : {}),
+    ...(busy.length ? { busy } : {}),
   };
 }
 

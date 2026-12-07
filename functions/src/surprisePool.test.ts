@@ -83,7 +83,7 @@ describe('surprise pool', () => {
     const noChords = song({ sources: { lyrics: 'lrclib' } });
     const busy = async () => ({ song: noChords, chordAttempts: [{ sourceId: 'tab4u', outcome: 'transient' as const }] });
     for (let i = 1; i <= 3; i++) {
-      expect(await checkNextSeed({ store, random }, busy)).toMatchObject({ key, status: 'pending', busySites: ['tab4u'] });
+      expect(await checkNextSeed({ store, random }, busy)).toMatchObject({ key, status: 'pending', busy: ['tab4u'] });
       expect(store.entries.get(key)!.attempts).toBe(i);
     }
     expect(await checkNextSeed({ store, random }, busy)).toMatchObject({ key, status: 'rejected' });
@@ -114,6 +114,14 @@ describe('surprise pool', () => {
     const noChords = song({ sources: { lyrics: 'lrclib' } });
     expect(await checkNextSeed({ store, random }, async () => ({ song: noChords, chordAttempts: nagnu403 }))).toMatchObject({ status: 'rejected' });
     expect(store.entries.get(key)!.reason).toBe('no chords');
+
+    // Lyrics that failed for a moment (e.g. our own pace limit) are tried again, not reported as missing.
+    await pending();
+    const lrclibBusy = [{ sourceId: 'lrclib', outcome: 'transient' as const, detail: 'lrclib.net: outbound limit reached' }];
+    expect(await checkNextSeed({ store, random }, async () => ({ song: null, chordAttempts: tab4uDown, lyricsAttempts: lrclibBusy }))).toMatchObject({
+      status: 'pending',
+      busy: ['lrclib.net: outbound limit reached', 'tab4u'],
+    });
   });
 
   it('seeds without touching existing entries; the seed list is within the limit and has no duplicates', async () => {

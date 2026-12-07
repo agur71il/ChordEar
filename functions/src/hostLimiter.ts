@@ -92,19 +92,35 @@ export interface OutboundLimiter {
  */
 export class SlidingWindowLimiter implements OutboundLimiter {
   private readonly sent = new Map<string, number[]>();
+  /**
+   * `maxWaitMs` > 0 waits (up to that long) for a free slot instead of failing at once: a background job then simply
+   * paces its requests, which still never exceed `max` per window.
+   */
   constructor(
     private readonly max = 3,
     private readonly windowMs = 60_000,
     private readonly now: () => number = Date.now,
+    private readonly maxWaitMs = 0,
+    private readonly sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   ) {}
 
   async acquire(url: string): Promise<void> {
     const host = new URL(url).hostname;
-    const t = this.now();
-    const recent = (this.sent.get(host) ?? []).filter((at) => t - at < this.windowMs);
-    if (recent.length >= this.max) throw new OutboundLimitError(host);
-    recent.push(t);
-    this.sent.set(host, recent);
+    const start = this.now();
+    for (;;) {
+      const t = this.now();
+      const recent = (this.sent.get(host) ?? []).filter((at) => t - at < this.windowMs);
+      if (recent.length < this.max) {
+        recent.push(t);
+        this.sent.set(host, recent);
+        return;
+      }
+      const wait = recent[0]! + this.windowMs - t;
+      if (t - start + wait > this.maxWaitMs) throw new OutboundLimitError(host);
+      // Store the pruned list so concurrent waiters see the same window.
+      this.sent.set(host, recent);
+      await this.sleep(wait);
+    }
   }
 }
 

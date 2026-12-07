@@ -36,6 +36,34 @@ describe('HostLimiter', () => {
 });
 
 describe('SlidingWindowLimiter (background checks)', () => {
+  it('can wait for a free slot instead of failing, never exceeding the limit', async () => {
+    let now = 0;
+    const limiter = new SlidingWindowLimiter(3, 60_000, () => now, 45_000, async (ms) => {
+      now += ms;
+    });
+    const url = 'https://lrclib.net/api/search';
+    const sent: number[] = [];
+    for (const t of [0, 30_000, 40_000]) {
+      now = t;
+      await limiter.acquire(url);
+      sent.push(now);
+    }
+    // Each further request waits until the oldest one leaves the 60 s window.
+    await limiter.acquire(url);
+    sent.push(now);
+    await limiter.acquire(url);
+    sent.push(now);
+    expect(sent).toEqual([0, 30_000, 40_000, 60_000, 90_000]);
+
+    // A free slot more than 45 s away: fails at once, like the strict limiter.
+    const strict = new SlidingWindowLimiter(3, 60_000, () => now, 45_000, async () => {
+      throw new Error('must not wait');
+    });
+    now = 0;
+    for (let i = 0; i < 3; i++) await strict.acquire(url);
+    now = 10_000;
+    await expect(strict.acquire(url)).rejects.toBeInstanceOf(OutboundLimitError);
+  });
   it('allows at most 3 requests per host in any 60 s', async () => {
     let now = 0;
     const limiter = new SlidingWindowLimiter(3, 60_000, () => now);
