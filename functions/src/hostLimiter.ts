@@ -86,44 +86,36 @@ export interface OutboundLimiter {
   acquire(url: string, maxWaitMs?: number): Promise<void>;
 }
 
+/** Rules for automated (background) requests to a site: average 0.5 a minute, never two within 60 s. */
+export const PACED_MIN_GAP_MS = 60_000;
+export const PACED_MAX_GAP_MS = 180_000;
+
 /**
- * At most `max` requests per host in any `windowMs` (strict sliding window, no waiting): used by background jobs,
- * which must stay far below what a user-facing request may use.
+ * Background-job pacing per host: after each request the next one may only go after a random gap between `minGapMs`
+ * and `maxGapMs` (on average one request per 2 minutes, at least 60 s apart). A request waits for its turn up to
+ * `maxWaitMs`, then fails with OutboundLimitError. Requests of one host are served one at a time, in order.
  */
-export class SlidingWindowLimiter implements OutboundLimiter {
-  private readonly sent = new Map<string, number[]>();
-  /**
-   * `maxWaitMs` > 0 waits (up to that long) for a free slot instead of failing at once: a background job then simply
-   * paces its requests, which still never exceed `max` per window.
-   */
+export class PacedLimiter implements OutboundLimiter {
+  private readonly nextAt = new Map<string, number>();
   constructor(
-    private readonly max = 3,
-    private readonly windowMs = 60_000,
+    private readonly maxWaitMs: number,
     private readonly now: () => number = Date.now,
-    private readonly maxWaitMs = 0,
+    private readonly random: () => number = Math.random,
     private readonly sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    private readonly minGapMs = PACED_MIN_GAP_MS,
+    private readonly maxGapMs = PACED_MAX_GAP_MS,
   ) {}
 
   async acquire(url: string): Promise<void> {
     const host = new URL(url).hostname;
-    const start = this.now();
-    for (;;) {
-      const t = this.now();
-      const recent = (this.sent.get(host) ?? []).filter((at) => t - at < this.windowMs);
-      if (recent.length < this.max) {
-        recent.push(t);
-        this.sent.set(host, recent);
-        return;
-      }
-      const wait = recent[0]! + this.windowMs - t;
-      if (t - start + wait > this.maxWaitMs) throw new OutboundLimitError(host);
-      // Store the pruned list so concurrent waiters see the same window.
-      this.sent.set(host, recent);
-      await this.sleep(wait);
-    }
+    const t = this.now();
+    const at = Math.max(t, this.nextAt.get(host) ?? 0);
+    if (at - t > this.maxWaitMs) throw new OutboundLimitError(host);
+    // Reserve the slot before waiting, so a later caller queues behind this one.
+    this.nextAt.set(host, at + this.minGapMs + this.random() * (this.maxGapMs - this.minGapMs));
+    if (at > t) await this.sleep(at - t);
   }
 }
-
 let active: OutboundLimiter = hostLimiter;
 /** The limiter every outbound request goes through. */
 export const outboundLimiter = (): OutboundLimiter => active;

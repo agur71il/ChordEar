@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HostLimiter, OutboundLimitError, SlidingWindowLimiter } from './hostLimiter';
+import { HostLimiter, OutboundLimitError, PacedLimiter } from './hostLimiter';
 
 describe('HostLimiter', () => {
   function setup() {
@@ -35,48 +35,38 @@ describe('HostLimiter', () => {
   });
 });
 
-describe('SlidingWindowLimiter (background checks)', () => {
-  it('can wait for a free slot instead of failing, never exceeding the limit', async () => {
+describe('PacedLimiter (background jobs)', () => {
+  it('spaces requests to a site by 60-180 s (0.5 a minute on average), each site on its own', async () => {
     let now = 0;
-    const limiter = new SlidingWindowLimiter(3, 60_000, () => now, 45_000, async (ms) => {
+    const sent: number[] = [];
+    const limiter = new PacedLimiter(10 * 60_000, () => now, () => 0.5, async (ms) => {
       now += ms;
     });
     const url = 'https://lrclib.net/api/search';
-    const sent: number[] = [];
-    for (const t of [0, 30_000, 40_000]) {
-      now = t;
+    for (let i = 0; i < 3; i++) {
       await limiter.acquire(url);
       sent.push(now);
     }
-    // Each further request waits until the oldest one leaves the 60 s window.
-    await limiter.acquire(url);
-    sent.push(now);
-    await limiter.acquire(url);
-    sent.push(now);
-    expect(sent).toEqual([0, 30_000, 40_000, 60_000, 90_000]);
+    expect(sent).toEqual([0, 120_000, 240_000]);
+    await limiter.acquire('https://www.tab4u.com/x');
+    expect(now).toBe(240_000);
 
-    // A free slot more than 45 s away: fails at once, like the strict limiter.
-    const strict = new SlidingWindowLimiter(3, 60_000, () => now, 45_000, async () => {
-      throw new Error('must not wait');
+    const shortest = new PacedLimiter(10 * 60_000, () => now, () => 0, async (ms) => {
+      now += ms;
     });
     now = 0;
-    for (let i = 0; i < 3; i++) await strict.acquire(url);
-    now = 10_000;
-    await expect(strict.acquire(url)).rejects.toBeInstanceOf(OutboundLimitError);
+    await shortest.acquire(url);
+    await shortest.acquire(url);
+    expect(now).toBe(60_000);
   });
-  it('allows at most 3 requests per host in any 60 s', async () => {
+
+  it('fails at once when the turn is further away than the longest wait', async () => {
     let now = 0;
-    const limiter = new SlidingWindowLimiter(3, 60_000, () => now);
-    const url = 'https://www.tab4u.com/x';
-    for (const t of [0, 10_000, 20_000]) {
-      now = t;
-      await limiter.acquire(url);
-    }
-    now = 59_999;
-    await expect(limiter.acquire(url)).rejects.toBeInstanceOf(OutboundLimitError);
-    await limiter.acquire('https://lrclib.net/api/get/1');
-    now = 60_000;
-    await limiter.acquire(url);
-    await expect(limiter.acquire(url)).rejects.toBeInstanceOf(OutboundLimitError);
+    const limiter = new PacedLimiter(30_000, () => now, () => 0, async () => {
+      throw new Error('must not wait');
+    });
+    await limiter.acquire('https://lrclib.net/x');
+    now = 10_000;
+    await expect(limiter.acquire('https://lrclib.net/x')).rejects.toBeInstanceOf(OutboundLimitError);
   });
 });

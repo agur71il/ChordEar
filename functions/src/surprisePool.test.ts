@@ -110,9 +110,9 @@ describe('surprise pool', () => {
     expect(store.entries.get(key)!.reason).toBe('not found');
 
     await pending();
-    const nagnu403 = [{ sourceId: 'nagnu', outcome: 'rate-limited' as const }];
+    const nagnuMarked = [{ sourceId: 'nagnu', outcome: 'rate-limited' as const, detail: 'nagnu: marked as blocking our server' }];
     const noChords = song({ sources: { lyrics: 'lrclib' } });
-    expect(await checkNextSeed({ store, random }, async () => ({ song: noChords, chordAttempts: nagnu403 }))).toMatchObject({ status: 'rejected' });
+    expect(await checkNextSeed({ store, random }, async () => ({ song: noChords, chordAttempts: nagnuMarked }))).toMatchObject({ status: 'rejected' });
     expect(store.entries.get(key)!.reason).toBe('no chords');
 
     // Lyrics that failed for a moment (e.g. our own pace limit) are tried again, not reported as missing.

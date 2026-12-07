@@ -17,6 +17,7 @@ import {
 } from '@chordear/core';
 import { decodeChordsId } from './adapters/chords/chordsId';
 import { withCircuitBreaker } from './adapters/chords/breaker';
+import { BLOCKED_DETAIL, type BlockList } from './blockedSites';
 import { artistMatches, nameSimilarity } from './adapters/chords/match';
 import { createHebrewNameFinder, type HebrewNameFinder } from './adapters/names/hebrewNames';
 import { createEchordsSource } from './adapters/chords/echords';
@@ -107,7 +108,7 @@ export const DEFAULT_LINE_MS = 4000;
  * Per experiments/DECISIONS.md: English → Ultimate Guitar, Tab4U, Tabs4Acoustic, E-Chords; Hebrew → Tab4U, then
  * Tavim Lekulam and Unichord (open sites with exact chord positions), then Nagnu.
  */
-export function createDefaultChordSources(): ChordsSource[] {
+export function createDefaultChordSources(blockList?: BlockList): ChordsSource[] {
   return [
     createUltimateGuitarSource(),
     createTab4uSource(),
@@ -116,11 +117,11 @@ export function createDefaultChordSources(): ChordsSource[] {
     createUnichordSource(),
     createNagnuSource(),
     createEchordsSource(),
-  ].map((s) => withCircuitBreaker(s));
+  ].map((s) => withCircuitBreaker(s, blockList ? { blockList } : {}));
 }
 
-export function createDefaultSongDeps(cache?: SongCache): SongServiceDeps {
-  const chordSources = createDefaultChordSources();
+export function createDefaultSongDeps(cache?: SongCache, blockList?: BlockList): SongServiceDeps {
+  const chordSources = createDefaultChordSources(blockList);
   const tab4u = chordSources.find((s) => s.id === 'tab4u');
   return {
     lyrics: new SourceRouter([createLrclibSource()]),
@@ -369,6 +370,8 @@ export async function withBestChords(
 function unavailableChordSites(attempts: readonly Attempt[]): string[] {
   return attempts
     .filter((a) => MAIN_CHORD_SITES.has(a.sourceId) && (a.outcome === 'transient' || a.outcome === 'rate-limited'))
+    // A site marked as blocking us will not answer later either.
+    .filter((a) => !a.detail?.includes(BLOCKED_DETAIL))
     .map((a) => a.sourceId);
 }
 const MAIN_CHORD_SITES = new Set(['tab4u', 'ultimate-guitar']);

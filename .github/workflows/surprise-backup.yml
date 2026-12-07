@@ -1,7 +1,7 @@
 name: Surprise pool backup
 
-# Saves the "Surprise me" pool from Firestore to data/surprise-pool.json once every seed song has been checked,
-# then again whenever it changes (new played songs, ratings). At most once a day.
+# Saves the "Surprise me" pool from Firestore to data/surprise-pool.json whenever it changes (the pool is complete
+# since 2026-12-07: only ratings still change it). At most once a day.
 
 on:
   schedule:
@@ -28,10 +28,10 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CHORDEAR }}
 
-      - name: Export the pool (skipped while songs wait for their check)
+      - name: Export the pool
         run: |
           export FIRESTORE_ACCESS_TOKEN="$(gcloud auth print-access-token)"
-          node tools/surprise-export.mjs --when-checked
+          node tools/surprise-export.mjs
 
       - name: Commit when changed
         run: |

@@ -1,5 +1,6 @@
 import { normalizeText, type Lang } from '@chordear/core';
 import type { Attempt } from '@chordear/core';
+import { BLOCKED_DETAIL } from './blockedSites';
 import type { SearchResult } from './searchService';
 import type { SongData } from './songService';
 
@@ -158,11 +159,8 @@ export type CheckSong = (
   query: { title: string; artist: string },
 ) => Promise<{ song: SongData | null; chordAttempts: Attempt[]; lyricsAttempts?: Attempt[] }>;
 
-/** Chord sites that answer every server request with 403: their refusal says nothing about a temporary load. */
-export const ALWAYS_BLOCKED_SITES: ReadonlySet<string> = new Set(['nagnu', 'e-chords']);
-
 const failedNow = (attempts: Attempt[]) =>
-  attempts.filter((a) => (a.outcome === 'transient' || a.outcome === 'rate-limited') && !ALWAYS_BLOCKED_SITES.has(a.sourceId));
+  attempts.filter((a) => (a.outcome === 'transient' || a.outcome === 'rate-limited') && !a.detail?.includes(BLOCKED_DETAIL));
 
 /**
  * Checks one waiting seed song with the normal song lookup (which also fills the song cache). Busy / paced-out sites

@@ -35,4 +35,13 @@ server for hours).
 - **Outbound requests are rate limited per host** in `functions/src/hostLimiter.ts` (every `getText` /
   `postJson` call). New external sites get a modest entry in `HOST_LIMITS_PER_MINUTE`; never raise limits to
   make a test pass. Chord sites also have a circuit breaker (`adapters/chords/breaker.ts`).
+- **Automated / background requests** (scheduled jobs, scripts that pull songs): at most **0.5 requests a minute per
+  site on average, never two within 60 s** (`PacedLimiter` in `hostLimiter.ts`). User-facing requests keep the
+  per-host limits above.
+- **Sites that block us are marked and not requested any more.** A chord site that keeps refusing (HTTP 403 / block
+  page) or timing out is marked in Firestore `blockedSites/{id}` by the breaker (or by hand) and skipped by every
+  server instance. Only the user decides to try it again (delete the document). Report the sites table
+  (`npm run sites:status`: songs per site, blocked or active) in every status report.
+- **The "Surprise me" pool is complete** (2026-12-07): the background check (`surpriseJob.ts`) is not deployed and
+  played songs are no longer added. Don't resume either without the user's approval.
 - Prefer caching (Firestore song cache, memory caches) over repeated lookups of the same thing.

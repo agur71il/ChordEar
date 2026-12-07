@@ -2,29 +2,29 @@ import { logger } from 'firebase-functions';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import type { Attempt } from '@chordear/core';
 import { FirestoreCache, songCacheKey } from './cache';
-import { SlidingWindowLimiter, setOutboundLimiter } from './hostLimiter';
-import { firestore } from './db';
+import { PacedLimiter, setOutboundLimiter } from './hostLimiter';
+import { BlockList } from './blockedSites';
+import { firestore, firestoreBlockedSites } from './db';
 import { createDefaultSongDeps, getSong, withBestChords } from './songService';
 import { checkNextSeed, MIN_MATCHED_SHARE, seedPool } from './surprisePool';
 import { MAX_SEED_SONGS, SEED_VERSION, seedSongs } from './surpriseSeed';
 import { FirestorePoolStore } from './surpriseStore';
-/** At most 3 requests per site in any minute. */
-const CHECK_LIMIT_PER_MINUTE = 3;
-/** A request over the limit waits for a free slot (a Hebrew lookup asks LRCLIB several times) instead of failing. */
-const CHECK_MAX_WAIT_MS = 90_000;
+/** A request waits up to this long for its turn (paced requests to one site are about 2 minutes apart). */
+const CHECK_MAX_WAIT_MS = 10 * 60_000;
 const CHECK_JITTER_MS = 20_000;
-/** Kept across runs of the same instance, so the per-minute window spans runs too. */
-const checkLimiter = new SlidingWindowLimiter(CHECK_LIMIT_PER_MINUTE, 60_000, Date.now, CHECK_MAX_WAIT_MS);
+/** Kept across runs of the same instance, so the pacing spans runs too. */
+const checkLimiter = new PacedLimiter(CHECK_MAX_WAIT_MS);
 
 /**
- * Background check of the "Surprise me" seed songs: every 4 minutes (after a random 0-20 s delay) one waiting song is
- * looked up like a user would (filling the song cache too). A run makes up to about 6 requests per site, paced to at
- * most 3 in any minute, so a site sees about 1.5 requests a minute on average. The first run imports the seed list.
+ * Background check of the "Surprise me" seed songs. NOT DEPLOYED since 2026-12-07 (the pool is complete); export it
+ * from index.ts to resume. Every 30 minutes one waiting song is looked up like a user would (filling the song cache
+ * too). Every site is paced to the rule for automated requests: 0.5 a minute on average, never two within 60 s
+ * (PacedLimiter). Sites marked as blocking our server are not requested. The first run imports the seed list.
  */
 export const checkSurpriseSongs = onSchedule(
-  { schedule: 'every 4 minutes', region: 'me-west1', timeoutSeconds: 230, memory: '512MiB', maxInstances: 1, retryCount: 0 },
+  { schedule: 'every 30 minutes', region: 'me-west1', timeoutSeconds: 1500, memory: '512MiB', maxInstances: 1, retryCount: 0 },
   async () => {
-    // This instance only runs the check: a strict per-site limit for all its requests.
+    // This instance only runs the check: the strict pacing applies to all its requests.
     setOutboundLimiter(checkLimiter);
     const store = new FirestorePoolStore(firestore);
     const meta = firestore().collection('surpriseMeta').doc('seed');
@@ -36,7 +36,7 @@ export const checkSurpriseSongs = onSchedule(
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, Math.random() * CHECK_JITTER_MS));
-    const deps = createDefaultSongDeps(new FirestoreCache(firestore));
+    const deps = createDefaultSongDeps(new FirestoreCache(firestore), new BlockList(firestoreBlockedSites(firestore)));
     const result = await checkNextSeed({ store }, async (query) => {
       let chordAttempts: Attempt[] = [];
       let lyricsAttempts: Attempt[] = [];

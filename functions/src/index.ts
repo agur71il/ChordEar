@@ -1,5 +1,5 @@
 import { FieldValue } from 'firebase-admin/firestore';
-import { firestore } from './db';
+import { firestore, firestoreBlockedSites } from './db';
 import { logger } from 'firebase-functions';
 import { onRequest } from 'firebase-functions/v2/https';
 import { createItunesAliasFinder } from './adapters/lyrics/itunesAliases';
@@ -12,7 +12,8 @@ import { createDefaultLimiters, createHandlers, isAllowedOrigin, routeName, type
 import { createSearchService } from './searchService';
 import { createDefaultSongDeps } from './songService';
 import { createVideoListService, createVideoService } from './videoService';
-import { addPlayed, addRating, poolKey, sampleSurprise } from './surprisePool';
+import { BlockList } from './blockedSites';
+import { addRating, sampleSurprise } from './surprisePool';
 import { FirestorePoolStore } from './surpriseStore';
 
 let handlers: Handlers | undefined;
@@ -27,9 +28,12 @@ function getHandlers(): Handlers {
     const feedbackStore: FeedbackStore = {
       add: async (record) => (await db().collection('feedback').add({ ...record, createdAt: FieldValue.serverTimestamp() })).id,
     };
-    const songDeps = createDefaultSongDeps(cache);
+    const blockList = new BlockList(firestoreBlockedSites(db), {
+      onMarked: (id, site) => logger.error('chord site marked as blocking our server: not requested any more', { id, ...site }),
+      onError: (e) => logger.warn('blocked sites store failed', String(e)),
+    });
+    const songDeps = createDefaultSongDeps(cache, blockList);
     const poolStore = new FirestorePoolStore(db);
-    const pooled = new Set<string>();
     handlers = createHandlers({
       recognizer: createDefaultRecognitionChain(),
       song: {
@@ -54,14 +58,7 @@ function getHandlers(): Handlers {
       }),
       ...createDefaultLimiters(),
       surprise: ({ lang, exclude }) => sampleSurprise({ store: poolStore }, lang, 5, exclude),
-      onSongServed: async (song) => {
-        const key = poolKey(song.title, song.artist);
-        // One pool write per song per server instance is enough.
-        if (pooled.has(key)) return;
-        pooled.add(key);
-        if (pooled.size > 5000) pooled.clear();
-        await addPlayed({ store: poolStore }, song);
-      },
+      // The pool is complete (2026-12-07): songs users play are no longer added (see addPlayed to resume).
       onSongRated: (song, ratings) => addRating({ store: poolStore }, song, ratings),
       feedbackStore,
       ipSalt: process.env.FEEDBACK_IP_SALT || process.env.GCLOUD_PROJECT || 'chordear',
@@ -106,5 +103,5 @@ export const api = onRequest(
   },
 );
 
-// Background check of the "Surprise me" seed songs (the deploy account has Cloud Scheduler rights since 2026-12-06).
-export { checkSurpriseSongs } from './surpriseJob';
+// The background check of the "Surprise me" seed songs (surpriseJob.ts) is stopped: the pool is complete (2026-12-07).
+// To resume, export checkSurpriseSongs from './surpriseJob' again (it paces every site to 0.5 requests a minute).

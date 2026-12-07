@@ -1,0 +1,48 @@
+#!/usr/bin/env node
+// Status of every site songs come from: songs served from it (song cache) and whether it is marked as blocking us.
+//
+//   npm run sites:status
+//
+// Marks live in Firestore `blockedSites/{id}`; delete a document there to let the server try that site again.
+// Auth: see tools/firestore.mjs.
+import { accessToken, defaultProject, readCollection } from './firestore.mjs';
+
+const SITES = [
+  ['lrclib', 'LRCLIB', 'lyrics'],
+  ['ultimate-guitar', 'Ultimate Guitar', 'chords'],
+  ['tab4u', 'Tab4U', 'chords'],
+  ['tabs4acoustic', 'Tabs4Acoustic', 'chords'],
+  ['tavimlekulam', 'Tavim Lekulam', 'chords'],
+  ['unichord', 'Unichord', 'chords'],
+  ['nagnu', 'Nagnu', 'chords'],
+  ['e-chords', 'E-Chords', 'chords'],
+];
+
+const project = defaultProject();
+const token = await accessToken();
+const [cached, blocked] = await Promise.all([readCollection(project, token, 'songs'), readCollection(project, token, 'blockedSites')]);
+const songs = cached.map((d) => {
+  try {
+    return { ...JSON.parse(d.json), updatedAt: d.updatedAt };
+  } catch {
+    return null;
+  }
+}).filter(Boolean);
+const marks = Object.fromEntries(blocked.map((d) => [d.id, d]));
+const date = (t) => (t ? new Date(t).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' }) : '-');
+
+const rows = SITES.map(([id, name, kind]) => {
+  const served = songs.filter((s) => s.sources?.[kind] === id);
+  const last = Math.max(0, ...served.map((s) => s.updatedAt ?? 0));
+  const mark = marks[id];
+  return {
+    site: name,
+    kind,
+    songs: served.length,
+    lastSong: date(last),
+    status: mark ? `BLOCKED since ${date(mark.at)}` : 'active',
+    ...(mark ? { reason: mark.reason } : {}),
+  };
+});
+console.log(`Song cache: ${songs.length} songs`);
+console.table(rows);
