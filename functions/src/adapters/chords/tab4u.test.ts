@@ -114,3 +114,19 @@ describe('tab4u pickBestHit (artist check)', () => {
     expect(pickBestHit([hit('מדבר', 'מוש בן ארי')], { title: 'עיר מדבר', artist: '', lang: 'he' })).not.toBeNull();
   });
 });
+
+describe('tab4u song page timeout', () => {
+  it('waits for a slow song page (measured 9.7 s), longer than the default limit', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchFn = vi.fn(
+        (_url: string | URL | Request) => new Promise<Response>((resolve) => setTimeout(() => resolve(new Response(songHtml)), 12_000)),
+      );
+      const page = createTab4uSource({ fetchFn }).fetchByUrl('https://www.tab4u.com/tabs/songs/1.html');
+      await vi.advanceTimersByTimeAsync(12_000);
+      await expect(page).resolves.toMatchObject({ url: 'https://www.tab4u.com/tabs/songs/1.html' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

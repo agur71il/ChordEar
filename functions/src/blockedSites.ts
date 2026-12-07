@@ -51,7 +51,8 @@ export class BlockList {
       this.loading = this.store
         .list()
         .then((sites) => {
-          this.sites = { ...sites, ...this.sites };
+          // The store is the truth: a mark removed by hand there lets the site be tried again.
+          this.sites = sites;
           this.loadedAt = this.now();
         })
         .catch((error: unknown) => {

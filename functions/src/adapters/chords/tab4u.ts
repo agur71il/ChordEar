@@ -158,7 +158,11 @@ export function parseSongPage(html: string, url: string): ChordsResult {
   };
 }
 
+/** Song pages answer slowly (9.7 s measured from the server on 2026-12-07); search pages within a second. */
+export const SONG_PAGE_TIMEOUT_MS = 20_000;
+
 export function createTab4uSource(http: HttpOptions = {}): ChordsSource {
+  const pageHttp: HttpOptions = { timeoutMs: SONG_PAGE_TIMEOUT_MS, ...http };
   async function search(q: string): Promise<Tab4uHit[]> {
     const params = new URLSearchParams({ tab: 'songs', q });
     const html = await getText(`${BASE_URL}resultsSimple?${params}`, SOURCE_ID, http);
@@ -174,7 +178,7 @@ export function createTab4uSource(http: HttpOptions = {}): ChordsSource {
 
   async function fetchByUrl(url: string): Promise<ChordsResult | null> {
     assertChordsUrl(SOURCE_ID, url);
-    const html = await getText(url, SOURCE_ID, http);
+    const html = await getText(url, SOURCE_ID, pageHttp);
     return html ? parseSongPage(html, url) : null;
   }
 

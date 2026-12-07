@@ -51,7 +51,8 @@ describe('withCircuitBreaker', () => {
     const store = { list: vi.fn(async () => ({ ...marks })), mark: vi.fn(async (id: string, site: { at: number; reason: string }) => void (marks[id] = site)) };
     const forbidden = () => Promise.reject(new SourceError('rate-limited', 'nagnu: HTTP 403'));
     const source: ChordsSource = { id: 'nagnu', langs: ['he'], fetch: vi.fn(forbidden), fetchByUrl: vi.fn(forbidden), searchCandidates: vi.fn(forbidden) };
-    const guarded = withCircuitBreaker(source, { failures: 2, cooldownMs: 1000, now: () => now, blockList: new BlockList(store, { now: () => now }), blockAfter: 6 });
+    const blockList = new BlockList(store, { now: () => now, refreshMs: 60_000 });
+    const guarded = withCircuitBreaker(source, { failures: 2, cooldownMs: 1000, now: () => now, blockList, blockAfter: 6 });
     const query = { title: 'x', artist: 'y', lang: 'he' as const };
 
     // A refusal counts 2 points: 403, 403 (breaker pauses), then after the pause a third 403 marks the site.
@@ -71,5 +72,12 @@ describe('withCircuitBreaker', () => {
     const elsewhere = withCircuitBreaker(other, { blockList: new BlockList(store) });
     await expect(elsewhere.fetch(query)).rejects.toThrow('marked as blocking our server');
     expect(other.fetch).not.toHaveBeenCalled();
+
+    // The mark is removed by hand: once this instance re-reads the marks (in the background), the site is tried again.
+    delete marks.nagnu;
+    now += 60_000;
+    await blockList.ready();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(blockList.isBlocked('nagnu')).toBe(false);
   });
 });
