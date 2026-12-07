@@ -13,7 +13,7 @@ import { createSearchService } from './searchService';
 import { createDefaultSongDeps } from './songService';
 import { createVideoListService, createVideoService } from './videoService';
 import { BlockList } from './blockedSites';
-import { addRating, sampleSurprise } from './surprisePool';
+import { addPlayed, addRating, poolKey, sampleSurprise } from './surprisePool';
 import { FirestorePoolStore } from './surpriseStore';
 
 let handlers: Handlers | undefined;
@@ -34,6 +34,7 @@ function getHandlers(): Handlers {
     });
     const songDeps = createDefaultSongDeps(cache, blockList);
     const poolStore = new FirestorePoolStore(db);
+    const pooled = new Set<string>();
     handlers = createHandlers({
       recognizer: createDefaultRecognitionChain(),
       song: {
@@ -58,7 +59,15 @@ function getHandlers(): Handlers {
       }),
       ...createDefaultLimiters(),
       surprise: ({ lang, exclude }) => sampleSurprise({ store: poolStore }, lang, 5, exclude),
-      // The pool is complete (2026-12-07): songs users play are no longer added (see addPlayed to resume).
+      // Songs users play join the pool from the data they were served: no extra request to any site.
+      onSongServed: async (song) => {
+        const key = poolKey(song.title, song.artist);
+        // One pool write per song per server instance is enough.
+        if (pooled.has(key)) return;
+        pooled.add(key);
+        if (pooled.size > 5000) pooled.clear();
+        await addPlayed({ store: poolStore }, song);
+      },
       onSongRated: (song, ratings) => addRating({ store: poolStore }, song, ratings),
       feedbackStore,
       ipSalt: process.env.FEEDBACK_IP_SALT || process.env.GCLOUD_PROJECT || 'chordear',
@@ -103,5 +112,5 @@ export const api = onRequest(
   },
 );
 
-// The background check of the "Surprise me" seed songs (surpriseJob.ts) is stopped: the pool is complete (2026-12-07).
+// The background check of the "Surprise me" seed songs (surpriseJob.ts) is stopped: the seed check is finished (2026-12-07).
 // To resume, export checkSurpriseSongs from './surpriseJob' again (it paces every site to 0.5 requests a minute).

@@ -1,7 +1,7 @@
 name: Surprise pool backup
 
-# Saves the "Surprise me" pool from Firestore to data/surprise-pool.json whenever it changes (the pool is complete
-# since 2026-12-07: only ratings still change it). At most once a day.
+# Saves the "Surprise me" pool from Firestore to data/surprise-pool.json whenever it changes (songs users play,
+# ratings). At most once a day.
 
 on:
   schedule:

@@ -122,10 +122,11 @@ provider, version) to Cloud Logging. The Vercel backend has no database: it only
   Set `FIRESTORE_ACCESS_TOKEN` to use another token (e.g. `gcloud auth print-access-token`).
 
 ### "Surprise me" pool backup
-The live pool is the Firestore `surprise` collection (seeded from `functions/src/surpriseSeed.ts`). It is complete
-since 2026-12-07: the background check is not deployed and played songs are no longer added; songs never checked
-stay `pending` and are not offered. A copy is kept in git as `data/surprise-pool.json`: the **Surprise pool backup**
-workflow runs daily and commits the file whenever it changes (ratings). By hand: `npm run surprise:export`.
+The live pool is the Firestore `surprise` collection (seeded from `functions/src/surpriseSeed.ts`). The seed check is
+finished since 2026-12-07 (the background check is not deployed; seed songs never checked stay `pending` and are not
+offered). Songs users play still join it, judged on the data they were served, with no extra request to any site.
+A copy is kept in git as `data/surprise-pool.json`: the **Surprise pool backup** workflow runs daily and commits the
+file whenever it changes. By hand: `npm run surprise:export`.
 
 ### Sites status and blocked sites
 `npm run sites:status` lists every site songs come from: songs served from it (song cache), the last one, and

@@ -42,6 +42,7 @@ server for hours).
   page) or timing out is marked in Firestore `blockedSites/{id}` by the breaker (or by hand) and skipped by every
   server instance. Only the user decides to try it again (delete the document). Report the sites table
   (`npm run sites:status`: songs per site, blocked or active) in every status report.
-- **The "Surprise me" pool is complete** (2026-12-07): the background check (`surpriseJob.ts`) is not deployed and
-  played songs are no longer added. Don't resume either without the user's approval.
+- **The "Surprise me" seed check is finished** (2026-12-07): the background check (`surpriseJob.ts`) is not deployed;
+  don't resume it without the user's approval. Songs users play still join the pool, from the data they were served
+  (`addPlayed`): never send extra requests to any site for the pool.
 - Prefer caching (Firestore song cache, memory caches) over repeated lookups of the same thing.

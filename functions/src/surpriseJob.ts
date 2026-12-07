@@ -16,7 +16,7 @@ const CHECK_JITTER_MS = 20_000;
 const checkLimiter = new PacedLimiter(CHECK_MAX_WAIT_MS);
 
 /**
- * Background check of the "Surprise me" seed songs. NOT DEPLOYED since 2026-12-07 (the pool is complete); export it
+ * Background check of the "Surprise me" seed songs. NOT DEPLOYED since 2026-12-07 (the seed check is finished); export it
  * from index.ts to resume. Every 30 minutes one waiting song is looked up like a user would (filling the song cache
  * too). Every site is paced to the rule for automated requests: 0.5 a minute on average, never two within 60 s
  * (PacedLimiter). Sites marked as blocking our server are not requested. The first run imports the seed list.
