@@ -1,8 +1,8 @@
 {
- "total": 894,
- "ok": 567,
- "pending": 241,
- "rejected": 86,
+ "total": 898,
+ "ok": 571,
+ "pending": 239,
+ "rejected": 88,
  "songs": [
   {
    "title": "Here Without You",
@@ -2576,6 +2576,13 @@
    "status": "ok"
   },
   {
+   "title": "Mad World",
+   "artist": "Michael Andrews & Gary Jules",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok"
+  },
+  {
    "title": "Everything",
    "artist": "Michael Bublé",
    "lang": "en",
@@ -3504,6 +3511,13 @@
    "status": "ok"
   },
   {
+   "title": "Nothing Compares 2 U",
+   "artist": "Sinéad O'Connor",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok"
+  },
+  {
    "title": "Chasing Cars",
    "artist": "Snow Patrol",
    "lang": "en",
@@ -4233,6 +4247,13 @@
    "status": "ok"
   },
   {
+   "title": "Regulate (feat. Nate Dogg)",
+   "artist": "Warren G",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok"
+  },
+  {
    "title": "Last Christmas",
    "artist": "Wham!",
    "lang": "en",
@@ -4344,6 +4365,13 @@
    "lang": "he",
    "origin": "seed",
    "status": "pending"
+  },
+  {
+   "title": "סוד",
+   "artist": "אדם",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok"
   },
   {
    "title": "אביא לך",
@@ -5157,7 +5185,8 @@
    "artist": "יהודה פוליקר",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not found"
   },
   {
    "title": "רקוויאם לחייל אוסטרלי",
@@ -5387,7 +5416,8 @@
    "artist": "מאיר בנאי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not found"
   },
   {
    "title": "שמע ישראל",
