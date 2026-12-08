@@ -1,8 +1,9 @@
 import type { FeedbackPayload as SongFeedbackPayload } from './context'
 import type { GeneralFeedbackPayload } from './general'
+import type { ProblemReportPayload } from './report'
 
 /** A song rating or a general comment – both go to POST /api/feedback. */
-export type FeedbackPayload = SongFeedbackPayload | GeneralFeedbackPayload
+export type FeedbackPayload = SongFeedbackPayload | GeneralFeedbackPayload | ProblemReportPayload
 
 export const QUEUE_KEY = 'chordear.feedbackQueue'
 export const RATED_KEY = 'chordear.ratedSongs'

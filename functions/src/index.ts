@@ -7,7 +7,7 @@ import { createDefaultRecognitionChain } from './adapters/recognition';
 import type { VideoInfo } from './adapters/video/youtube';
 import { FirestoreCache } from './cache';
 import { createCandidatesService } from './candidatesService';
-import type { FeedbackStore } from './feedback';
+import { autoReport, type FeedbackStore } from './feedback';
 import { createDefaultLimiters, createHandlers, isAllowedOrigin, routeName, type HandlerRequest, type Handlers } from './handlers';
 import { createSearchService } from './searchService';
 import { createDefaultSongDeps } from './songService';
@@ -69,6 +69,15 @@ function getHandlers(): Handlers {
         await addPlayed({ store: poolStore }, song);
       },
       onSongRated: (song, ratings) => addRating({ store: poolStore }, song, ratings),
+      // Identified songs served without lyrics or chords (or not found): one document per song per day, counting repeats.
+      onSongIncomplete: async (info) => {
+        const { id, report } = autoReport(info);
+        // createdAt = the latest occurrence (the report tool sorts by it); count = occurrences that day.
+        await db()
+          .collection('feedback')
+          .doc(id)
+          .set({ ...report, count: FieldValue.increment(1), createdAt: FieldValue.serverTimestamp() }, { merge: true });
+      },
       feedbackStore,
       ipSalt: process.env.FEEDBACK_IP_SALT || process.env.GCLOUD_PROJECT || 'chordear',
       log: (message, data) => logger.info(message, data),

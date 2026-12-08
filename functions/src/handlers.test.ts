@@ -333,6 +333,16 @@ describe('POST /api/feedback', () => {
     expect(records[0]!.song).toEqual(valid.song);
   });
 
+  it('stores a problem report with or without a comment', async () => {
+    const { handlers, records } = setupFeedback();
+    const context = { screen: 'song', events: [{ type: 'open', outcome: 'not-found' }] };
+    expect((await handlers.feedback(songReq({ kind: 'report', context, song: valid.song }))).status).toBe(201);
+    expect(records[0]).toMatchObject({ kind: 'report', ratings: {}, context, song: valid.song });
+    expect(records[0]!.comment).toBeUndefined();
+    expect((await handlers.feedback(songReq({ kind: 'report', comment: ' chords are wrong ', context }))).status).toBe(201);
+    expect(records[1]).toMatchObject({ kind: 'report', comment: 'chords are wrong' });
+  });
+
   it.each([
     ['not an object', 'text'],
     ['no rating nor comment', { ...valid, ratings: {}, comment: '   ' }],
@@ -355,6 +365,9 @@ describe('POST /api/feedback', () => {
     ['general without comment', { kind: 'general', comment: '  ' }],
     ['general with ratings', { kind: 'general', comment: 'x', ratings: { lyrics: 3 } }],
     ['unknown general category', { kind: 'general', comment: 'x', category: 'rant' }],
+    ['report with ratings', { kind: 'report', ratings: { lyrics: 3 } }],
+    ['report with a category', { kind: 'report', category: 'bug' }],
+    ['automatic report from a client', { kind: 'auto', comment: 'x' }],
     ['category on a song rating', { ...valid, category: 'bug' }],
   ])('returns 400 for %s', async (_, body) => {
     const { handlers, records } = setupFeedback();
@@ -454,5 +467,34 @@ describe('POST /api/surprise', () => {
     const res = await handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay' }));
     expect(res.status).toBe(200);
     expect(onSongServed).toHaveBeenCalledWith(expect.objectContaining({ title: 'Yellow' }));
+  });
+
+  it('reports an identified song shown without lyrics or chords, or not found, with what each source answered', async () => {
+    const onSongIncomplete = vi.fn(async () => {});
+    const { handlers } = setup({ onSongIncomplete });
+    expect((await handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay' }))).status).toBe(200);
+    expect(onSongIncomplete).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        title: 'Yellow',
+        artist: 'Coldplay',
+        missing: 'lyrics',
+        attempts: { lyrics: [{ sourceId: 'lrclib', outcome: 'not-found' }], chords: [{ sourceId: 'tab4u', outcome: 'found' }] },
+      }),
+    );
+
+    const none = setup({ onSongIncomplete }, null);
+    expect((await none.handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay' }))).status).toBe(404);
+    expect(onSongIncomplete).toHaveBeenLastCalledWith(expect.objectContaining({ missing: 'both' }));
+    expect(onSongIncomplete).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not report free text, a chord site the user picked, or a failing report store', async () => {
+    const onSongIncomplete = vi.fn(async () => Promise.reject(new Error('firestore down')));
+    const { handlers } = setup({ onSongIncomplete });
+    expect((await handlers.song(songReq({ title: 'yellow coldplay', artist: '' }))).status).toBe(200);
+    expect((await handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay', chordsSource: 'tab4u' }))).status).toBe(200);
+    expect(onSongIncomplete).not.toHaveBeenCalled();
+    expect((await handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay' }))).status).toBe(200);
+    expect(onSongIncomplete).toHaveBeenCalledTimes(1);
   });
 });

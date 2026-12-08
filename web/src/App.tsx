@@ -33,6 +33,9 @@ import {
 import { MicError, TabCaptureError, captureTabAudio, tabCaptureSupported, type TabCapture } from './hooks/recorder'
 import { recentEvents, recordEvent } from './feedback/events'
 import { browserState, buildGeneralFeedback, type GeneralCategory } from './feedback/general'
+import { buildProblemReport } from './feedback/report'
+import { ReportProblemDialog } from './components/ReportProblemDialog'
+import { WarningIcon } from './components/WarningIcon'
 import { useFavorites, type FavoriteSong } from './hooks/useFavorites'
 import { useRecentSongs, type RecentSong } from './hooks/useRecentSongs'
 import type { KeyMatchEvent, KeyOutcome } from './hooks/useSongKey'
@@ -238,6 +241,42 @@ export default function App({
     },
     [i18n, recent, favorites, debug, postFeedback],
   )
+
+  // "Report a problem" (⚠️ on every screen): the comment is optional, the recent context is attached.
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reportSent, setReportSent] = useState(0)
+  useEffect(() => {
+    if (!reportSent) return
+    const timer = setTimeout(() => setReportSent(0), 3000)
+    return () => clearTimeout(timer)
+  }, [reportSent])
+  const sendReport = useCallback(
+    async (comment: string) => {
+      setReportOpen(false)
+      const v = viewRef.current
+      const browser = await browserState()
+      const last = recent[0]
+      const payload = buildProblemReport({
+        comment,
+        screen: v.name,
+        ...(v.name === 'home' && v.message ? { message: v.message } : {}),
+        ...(v.name === 'song' ? { song: v.song, session: v.session } : {}),
+        app: appInfo(i18n.language),
+        events: recentEvents(),
+        ...(last ? { lastSong: { title: last.title, artist: last.artist } } : {}),
+        counts: { recent: recent.length, favorites: favorites.length, queuedRatings: queuedFeedback().length },
+        ...browser,
+        debug,
+        deviceId: deviceId(),
+      })
+      recordEvent('report', { screen: v.name, comment: comment.length > 0 })
+      setReportSent((n) => n + 1)
+      void submitFeedback(payload, postFeedback)
+    },
+    [i18n, recent, favorites, debug, postFeedback],
+  )
+  const openReport = useCallback(() => setReportOpen(true), [])
+  const closeReport = useCallback(() => setReportOpen(false), [])
 
   // Key matching runs in the background after the song is shown, on the clip(s) the mic recorded; frames of all
   // recordings of the song are kept so every re-sync refines the result.
@@ -862,6 +901,7 @@ export default function App({
             song={view.song}
             clock={view.clock}
             onBack={goHome}
+            onReport={openReport}
             notice={view.notice}
             onResync={() => void resync(view.song, view.clock, view.session)}
             onChangeSource={(id) => void changeSource(view.song, view.clock, view.session, id)}
@@ -901,7 +941,7 @@ export default function App({
           />
         )
     }
-  }, [view, api, listen, search, goHome, resync, recent, openRecent, removeRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, sendGeneralFeedback, toggleGenerate, captureTab])
+  }, [view, api, listen, search, goHome, resync, recent, openRecent, removeRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, sendGeneralFeedback, toggleGenerate, captureTab, openReport])
 
   return (
     <div className="app">
@@ -912,9 +952,20 @@ export default function App({
             {t('appName')}
           </button>
         </h1>
-        <button type="button" className="lang" onClick={toggleLanguage}>
-          {t('switchLanguage')}
-        </button>
+        <div className="topbar-actions">
+          <button
+            type="button"
+            className="report-button"
+            onClick={openReport}
+            aria-label={t('reportProblem')}
+            title={t('reportProblem')}
+          >
+            <WarningIcon />
+          </button>
+          <button type="button" className="lang" onClick={toggleLanguage}>
+            {t('switchLanguage')}
+          </button>
+        </div>
       </nav>
       {body}
       {view.name === 'song' && view.video && view.clock instanceof PlayerClockBridge && (
@@ -947,6 +998,12 @@ export default function App({
         />
       )}
       {debug && view.name === 'home' && <DebugPanel />}
+      {reportOpen && <ReportProblemDialog onSubmit={(comment) => void sendReport(comment)} onClose={closeReport} />}
+      {reportSent > 0 && (
+        <p key={`report${reportSent}`} className="toast" role="status">
+          {t('reportProblemSent')}
+        </p>
+      )}
     </div>
   )
 }

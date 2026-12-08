@@ -195,9 +195,13 @@ async function main() {
     console.log(`From ${new Date(time(feedback[0])).toISOString()} to ${new Date(time(feedback.at(-1))).toISOString()}`);
     console.log(`Devices: ${new Set(feedback.map((f) => f.deviceId)).size}, with comments: ${feedback.filter((f) => f.comment).length}`);
   }
-  // General comments from the home screen are listed separately; the statistics below are song ratings only.
+  // General comments, problem reports and automatic reports are listed separately; the statistics are song ratings only.
   const general = feedback.filter((f) => f.kind === 'general');
-  feedback = feedback.filter((f) => f.kind !== 'general');
+  const reports = feedback.filter((f) => f.kind === 'report');
+  const auto = feedback.filter((f) => f.kind === 'auto');
+  feedback = feedback.filter((f) => !['general', 'report', 'auto'].includes(f.kind));
+  if (reports.length > 0) problemReports(reports);
+  if (auto.length > 0) autoReports(auto);
   if (general.length > 0) generalComments(general);
   if (feedback.length > 0) {
     console.log(`\n# Song ratings – ${feedback.length}`);
@@ -213,8 +217,50 @@ async function main() {
     breakdown('app version', feedback, (f) => f.context?.app?.version && `${f.context.app.version}${f.context.app.gitSha ? `@${f.context.app.gitSha}` : ''}`);
     worstSongs(feedback, args.worst);
   }
-  writeCsv(args.out, [...general, ...feedback]);
+  writeCsv(args.out, [...reports, ...auto, ...general, ...feedback]);
   console.log(`\nCSV: ${resolve(args.out)}`);
+}
+
+function printEvents(events, last) {
+  for (const e of (events ?? []).slice(-last)) {
+    const { t, type, ...rest } = e;
+    const at = t ? new Date(t * 1000).toISOString().slice(11, 19) : '';
+    console.log(`      ${at} ${type} ${Object.entries(rest).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+  }
+}
+
+/** "Report a problem" (⚠️ on every screen): each report with the screen, song and the recent app activity. */
+function problemReports(items) {
+  console.log(`\n# Problem reports – ${items.length}`);
+  for (const f of items.slice(-30).reverse()) {
+    const c = f.context ?? {};
+    const when = f.createdAt ?? f.clientTs ?? '';
+    console.log(`\n- ${String(when).slice(0, 16)}  screen: ${c.screen ?? '?'}  ${platformOf(f)}  v${c.app?.version ?? '?'}${c.app?.gitSha ? `@${c.app.gitSha}` : ''}`);
+    if (f.comment) console.log(`    “${String(f.comment).replace(/\s+/g, ' ').slice(0, 300)}”`);
+    if (c.message) console.log(`    message on screen: ${c.message}`);
+    if (f.song) {
+      const s = f.song;
+      console.log(`    song: ${s.artist} – ${s.title} · lyrics ${s.sources?.lyrics ?? '-'}${s.synced ? ' (synced)' : ''} · chords ${s.sources?.chords ?? '-'} · ${s.chordLineCount ?? '?'}/${s.lineCount ?? '?'} lines with chords`);
+    }
+    if (c.songState) console.log(`    ${Object.entries(c.songState).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join(',') : v}`).join(' · ')}`);
+    if (f.server) console.log(`    server cache: ${JSON.stringify(f.server)}`);
+    printEvents(c.events, 10);
+  }
+}
+
+/** Songs the server found but showed without lyrics or chords (or not at all): one row per song per day. */
+function autoReports(items) {
+  console.log(`\n# Automatic: songs found but not shown in full – ${items.length} song-day(s), ${items.reduce((n, f) => n + (f.count ?? 1), 0)} time(s)`);
+  const byCategory = {};
+  for (const f of items) byCategory[f.category] = (byCategory[f.category] ?? 0) + (f.count ?? 1);
+  console.table(byCategory);
+  for (const f of items.slice(-40).reverse()) {
+    const s = f.song ?? {};
+    console.log(`\n- [${f.category}] ×${f.count ?? 1}  ${String(f.createdAt ?? '').slice(0, 16)}  ${s.artist} – ${s.title}`);
+    const a = f.context?.attempts ?? {};
+    if (a.lyrics?.length) console.log(`    lyrics: ${a.lyrics.join(' | ')}`);
+    if (a.chords?.length) console.log(`    chords: ${a.chords.join(' | ')}`);
+  }
 }
 
 /** Home-screen comments: count per category, then each comment with the debugging details. */
@@ -235,11 +281,7 @@ function generalComments(items) {
       c.counts && `recent ${c.counts.recent}, favorites ${c.counts.favorites}, queued ratings ${c.counts.queuedRatings}`,
     ].filter(Boolean);
     if (extras.length) console.log(`    ${extras.join(' · ')}`);
-    for (const e of (c.events ?? []).slice(-6)) {
-      const { t, type, ...rest } = e;
-      const at = t ? new Date(t * 1000).toISOString().slice(11, 19) : '';
-      console.log(`      ${at} ${type} ${Object.entries(rest).map(([k, v]) => `${k}=${v}`).join(' ')}`);
-    }
+    printEvents(c.events, 6);
   }
 }
 

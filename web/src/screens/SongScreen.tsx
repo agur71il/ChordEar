@@ -15,12 +15,15 @@ import { useSongKey, type KeyMatchEvent, type KeyOutcome } from '../hooks/useSon
 import { useWakeLock } from '../hooks/useWakeLock'
 import { MicOnBanner } from '../components/MicOnBanner'
 import { VinylIcon } from '../components/VinylIcon'
+import { WarningIcon } from '../components/WarningIcon'
 
 interface Props {
   song: SongData
   clock: SyncClock
   /** Back to the home screen (a button shown only in short landscape, where the logo bar is hidden). */
   onBack?: () => void
+  /** "Report a problem" (shown only in short landscape, where the top bar with its ⚠️ is hidden). */
+  onReport?: () => void
   onResync?: () => void
   onChangeSource?: (sourceId: string) => void
   /** Transient message, e.g. when switching the chord source failed. */
@@ -69,6 +72,7 @@ export function SongScreen({
   song,
   clock,
   onBack,
+  onReport,
   onResync,
   onChangeSource,
   notice,
@@ -255,6 +259,17 @@ export function SongScreen({
           // Only shown in short landscape, where the top bar (logo → home) is hidden; see index.css.
           <button type="button" className="back-button landscape-home" onClick={onBack} aria-label={t('home')} title={t('home')}>
             <span aria-hidden="true">🎤</span>
+          </button>
+        )}
+        {onReport && (
+          <button
+            type="button"
+            className="back-button landscape-home landscape-report"
+            onClick={onReport}
+            aria-label={t('reportProblem')}
+            title={t('reportProblem')}
+          >
+            <WarningIcon />
           </button>
         )}
         <div className="song-title" dir={dir}>

@@ -5,7 +5,15 @@ import type { RecognitionChain } from './adapters/recognition/chain';
 import type { VideoRequest } from './adapters/video/youtube';
 import { songCacheKey } from './cache';
 import type { CandidatesFn, CandidatesRequest } from './candidatesService';
-import { hashIp, logOnlyFeedbackStore, MAX_FEEDBACK_BYTES, parseFeedback, type FeedbackRecord, type FeedbackStore } from './feedback';
+import {
+  hashIp,
+  logOnlyFeedbackStore,
+  MAX_FEEDBACK_BYTES,
+  parseFeedback,
+  type FeedbackRecord,
+  type FeedbackStore,
+  type IncompleteSong,
+} from './feedback';
 import { RateLimiter } from './rateLimit';
 import type { SearchFn, SearchRequest, SearchResult } from './searchService';
 import { CHORDS_SOURCE_IDS, getSong, type SongData, type SongRequest, type SongServiceDeps } from './songService';
@@ -48,6 +56,8 @@ export interface HandlerDeps {
   surpriseLimiter?: RateLimiter;
   /** Called after a song is served (best effort): good songs join the surprise pool. */
   onSongServed?: (song: SongData) => Promise<void>;
+  /** Called when an identified song is served without lyrics or chords, or not found (best effort): auto report. */
+  onSongIncomplete?: (info: IncompleteSong) => Promise<void>;
   /** Called after a song rating is stored (best effort): badly rated songs leave the surprise pool. */
   onSongRated?: (song: { title: string; artist: string }, ratings: { lyrics?: number; chords?: number }) => Promise<void>;
   /** Versions to choose from (`/video` with `list: true`); omitted = empty list. */
@@ -288,8 +298,29 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       const query = parseSongRequest(parseJsonBody(req.body));
       if (!query) return error(400, 'invalid-request');
       try {
-        const song = await getSong(query, deps.song);
+        let attempts: IncompleteSong['attempts'] | undefined;
+        const song = await getSong(query, {
+          ...deps.song,
+          onIncomplete: (info) => {
+            attempts = { lyrics: info.lyrics, chords: info.chords };
+            deps.song.onIncomplete?.(info);
+          },
+        });
         if (song && deps.onSongServed) await deps.onSongServed(song).catch((e: unknown) => log('surprise pool failed', String(e)));
+        // A song that was identified (title + artist) but is shown without lyrics or chords, or not at all, is reported
+        // automatically. A source the user picked by hand (chordsSource / picked sheet or lyrics) is their own choice.
+        const missing = !song ? 'both' : !song.sources.lyrics ? 'lyrics' : !song.sources.chords ? 'chords' : null;
+        if (missing && deps.onSongIncomplete && query.artist.trim() && !query.chordsSource && !query.chordsId && !query.lyricsId) {
+          await deps
+            .onSongIncomplete({
+              title: query.title,
+              artist: query.artist,
+              missing,
+              ...(song ? { song } : {}),
+              ...(attempts ? { attempts } : {}),
+            })
+            .catch((e: unknown) => log('auto report failed', String(e)));
+        }
         return song ? { status: 200, json: song } : error(404, 'not-found');
       } catch (cause) {
         log('song failed', String(cause));

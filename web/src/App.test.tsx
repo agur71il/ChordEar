@@ -10,6 +10,7 @@ import { encodeWav16 } from './audio/wav'
 import type { PostFeedback } from './feedback/queue'
 import type { FeedbackPayload } from './feedback/context'
 import type { GeneralFeedbackPayload } from './feedback/general'
+import type { ProblemReportPayload } from './feedback/report'
 import { echoSearch, openByName } from './test/openByName'
 
 const englishSong = {
@@ -447,6 +448,43 @@ describe('App', () => {
     })
     expect(payload.context.events).toContainEqual(expect.objectContaining({ type: 'listen', outcome: 'no-match' }))
     expect('song' in payload).toBe(false)
+  })
+
+  it('reports a problem from any screen, comment optional, with the song shown and recent activity', async () => {
+    localStorage.removeItem('chordear.events')
+    const postFeedback = vi.fn<PostFeedback>(async () => 'ok')
+    const api: Api = {
+      recognize: vi.fn(async () => ({ title: demoSong.title, artist: demoSong.artist, offsetMs: 6_500, provider: 'shazam' })),
+      getSong: vi.fn(async () => demoSong),
+    }
+    const record = vi.fn<RecordFn>(async () => ({ blob: wavOf(0.5), startedAt: 0 }))
+    render(<App api={api} record={record} now={() => 0} debug={false} postFeedback={postFeedback} />)
+    const user = userEvent.setup()
+
+    // Home screen: an empty report is fine.
+    await user.click(screen.getAllByRole('button', { name: 'דיווח על בעיה' })[0]!)
+    await user.click(within(screen.getByRole('dialog', { name: 'דיווח על בעיה' })).getByRole('button', { name: 'שלח' }))
+    expect(await screen.findByText('הדיווח נשלח – תודה!')).toBeInTheDocument()
+    await vi.waitFor(() => expect(postFeedback).toHaveBeenCalledTimes(1))
+    expect(postFeedback.mock.calls[0]![0]).toMatchObject({ kind: 'report', ratings: {}, context: { screen: 'home' } })
+    expect('comment' in postFeedback.mock.calls[0]![0]).toBe(false)
+
+    // Song screen: the song and how it was found go with the report.
+    await user.click(screen.getByRole('button', { name: 'האזן' }))
+    await screen.findByRole('button', { name: 'דרג את איכות השיר' })
+    await user.click(screen.getAllByRole('button', { name: 'דיווח על בעיה' })[0]!)
+    const dialog = screen.getByRole('dialog', { name: 'דיווח על בעיה' })
+    await user.type(within(dialog).getByRole('textbox'), 'האקורדים לא נכונים')
+    await user.click(within(dialog).getByRole('button', { name: 'שלח' }))
+    await vi.waitFor(() => expect(postFeedback).toHaveBeenCalledTimes(2))
+    const payload = postFeedback.mock.calls[1]![0] as ProblemReportPayload
+    expect(payload).toMatchObject({
+      kind: 'report',
+      comment: 'האקורדים לא נכונים',
+      song: { title: demoSong.title, sources: { lyrics: 'demo', chords: 'demo' }, lineCount: 7 },
+      context: { screen: 'song', songState: { origin: 'mic', provider: 'shazam', snapshot: '10s' }, app: { uiLang: 'he' } },
+    })
+    expect(payload.context.events).toContainEqual(expect.objectContaining({ type: 'song', title: demoSong.title }))
   })
 
   it('sends a rating with the song, recognition and playback context', async () => {

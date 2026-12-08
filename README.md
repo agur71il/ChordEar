@@ -85,6 +85,16 @@ the device (★; rating again is allowed). If the request fails (offline, 5xx, 4
 queued in `localStorage` (`chordear.feedbackQueue`) and re-sent on the next app start or when the
 browser comes back online (`web/src/feedback/queue.ts`).
 
+**Report a problem (⚠️, every screen):** the top bar (in short landscape: the song header) has a ⚠️ button that
+sends a `report` with an optional comment plus the recent context: screen, message shown, the song on screen
+(sources, lines with chords, chord sheet URL, sites that didn't answer, how it was found), the last 20 app events,
+app version and device (`web/src/feedback/report.ts`). Reports are queued offline like ratings.
+
+**Automatic reports:** when an identified song (title + artist, not a source the user picked) is served without
+lyrics or chords, or not found at all, the server writes an `auto` record to `feedback` with what each source
+answered – one document per song per day with a `count` (`functions/src/feedback.ts` → `autoReport`).
+`npm run feedback:report` lists problem reports and automatic reports in their own sections.
+
 Every rating carries diagnostics, built in `web/src/feedback/context.ts`:
 
 | Group | Fields |

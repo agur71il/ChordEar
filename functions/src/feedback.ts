@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
+import type { Attempt } from '@chordear/core';
+import type { SongData } from './songService';
 
 /** User ratings (1–5); a missing category means "not rated". */
 export const RATING_KEYS = ['detection', 'lyrics', 'sync', 'key', 'chords'] as const;
@@ -27,9 +29,13 @@ export interface FeedbackSong {
 
 export type ContextValue = string | number | boolean | null | ContextValue[] | { [key: string]: ContextValue };
 
-/** 'song' = a rating of the song on screen; 'general' = a free comment from the home screen. */
-export const FEEDBACK_KINDS = ['song', 'general'] as const;
-export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
+/**
+ * 'song' = a rating of the song on screen; 'general' = a free comment from the home screen; 'report' = "report a
+ * problem" from any screen (comment optional); 'auto' = written by the server itself (a song found but not shown in
+ * full), never accepted from clients.
+ */
+export const FEEDBACK_KINDS = ['song', 'general', 'report'] as const;
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number] | 'auto';
 export const GENERAL_CATEGORIES = ['bug', 'idea', 'missing-song', 'other'] as const;
 export type GeneralCategory = (typeof GENERAL_CATEGORIES)[number];
 
@@ -134,8 +140,9 @@ export function parseFeedback(body: unknown): FeedbackRequest | null {
     return null;
   }
   const { kind = 'song', category, ratings = {}, comment, song, context = {}, deviceId, clientTs } = body;
-  if (!FEEDBACK_KINDS.includes(kind as FeedbackKind)) return null;
+  if (!(FEEDBACK_KINDS as readonly unknown[]).includes(kind)) return null;
   const general = kind === 'general';
+  const report = kind === 'report';
   if (category !== undefined && (!general || !GENERAL_CATEGORIES.includes(category as GeneralCategory))) return null;
   if (!isObject(ratings) || !onlyKeys(ratings, RATING_KEYS)) return null;
   const parsedRatings: Ratings = {};
@@ -147,11 +154,14 @@ export function parseFeedback(body: unknown): FeedbackRequest | null {
   }
   if (!optText(comment, MAX_COMMENT_LENGTH)) return null;
   const trimmed = comment?.trim() ?? '';
-  // A general comment is the text itself; a song rating needs at least one rating or a comment.
-  if (general ? !trimmed || Object.keys(parsedRatings).length > 0 : Object.keys(parsedRatings).length === 0 && !trimmed) {
+  // A general comment is the text itself; a problem report may have no text (its context is the report); a song
+  // rating needs at least one rating or a comment.
+  if (general || report) {
+    if ((general && !trimmed) || Object.keys(parsedRatings).length > 0) return null;
+  } else if (Object.keys(parsedRatings).length === 0 && !trimmed) {
     return null;
   }
-  const parsedSong = song === undefined && general ? undefined : parseSong(song);
+  const parsedSong = song === undefined && (general || report) ? undefined : parseSong(song);
   if (parsedSong === null) return null;
   if (!isObject(context) || !isContextValue(context, 0)) return null;
   if (deviceId !== undefined && (typeof deviceId !== 'string' || !/^[\w-]{1,64}$/.test(deviceId))) return null;
@@ -167,5 +177,65 @@ export function parseFeedback(body: unknown): FeedbackRequest | null {
     context: context as Record<string, ContextValue>,
     ...(deviceId !== undefined ? { deviceId } : {}),
     ...(clientTs !== undefined ? { clientTs } : {}),
+  };
+}
+
+/** An identified song served without lyrics or chords, or not found (handlers.ts → automatic report). */
+export interface IncompleteSong {
+  title: string;
+  artist: string;
+  missing: 'lyrics' | 'chords' | 'both';
+  song?: SongData;
+  attempts?: { lyrics: Attempt[]; chords: Attempt[] };
+}
+
+/** Firestore fields of an automatic report (kind 'auto') besides the counters/timestamps the store adds. */
+export interface AutoReport {
+  kind: 'auto';
+  category: 'missing-lyrics' | 'missing-chords' | 'not-shown';
+  song: FeedbackSong;
+  context: { attempts: { lyrics: string[]; chords: string[] }; unavailable?: string[]; chordsUrl?: string };
+}
+
+const attemptText = (a: Attempt) => `${a.sourceId}: ${a.outcome}${a.detail ? ` (${a.detail.slice(0, 160)})` : ''}`;
+
+/**
+ * One report per song per day: the id is derived from the day and the song, so repeats (any server instance) only
+ * bump a counter on the same document instead of adding new ones.
+ */
+export function autoReport(info: IncompleteSong, now = new Date()): { id: string; report: AutoReport } {
+  const key = `${info.artist.trim().toLowerCase()}|${info.title.trim().toLowerCase()}`;
+  const id = `auto-${now.toISOString().slice(0, 10)}-${createHash('sha256').update(key).digest('hex').slice(0, 16)}`;
+  const { song } = info;
+  return {
+    id,
+    report: {
+      kind: 'auto',
+      category: info.missing === 'both' ? 'not-shown' : info.missing === 'lyrics' ? 'missing-lyrics' : 'missing-chords',
+      song: {
+        title: info.title.slice(0, MAX_TEXT),
+        artist: info.artist.slice(0, MAX_TEXT),
+        ...(song
+          ? {
+              lang: song.lang,
+              synced: song.synced,
+              sources: {
+                ...(song.sources.lyrics ? { lyrics: song.sources.lyrics } : {}),
+                ...(song.sources.chords ? { chords: song.sources.chords } : {}),
+              },
+              lineCount: song.lines.length,
+              chordLineCount: song.lines.filter((l) => l.segments.some((s) => s.chord)).length,
+            }
+          : { sources: {} }),
+      },
+      context: {
+        attempts: {
+          lyrics: (info.attempts?.lyrics ?? []).slice(0, 10).map(attemptText),
+          chords: (info.attempts?.chords ?? []).slice(0, 10).map(attemptText),
+        },
+        ...(song?.sources.unavailable?.length ? { unavailable: song.sources.unavailable } : {}),
+        ...(song?.sources.chordsUrl ? { chordsUrl: song.sources.chordsUrl } : {}),
+      },
+    },
   };
 }
