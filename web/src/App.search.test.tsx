@@ -54,6 +54,16 @@ describe('App search', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('"Surprise me" on the home screen draws 5 songs on the search screen at once', async () => {
+    const { api, user } = setup({ surprise: vi.fn(async () => []) })
+    await user.click(screen.getByRole('button', { name: 'תפתיע אותי' }))
+    expect(await screen.findByText(/5 שירים אקראיים/)).toBeInTheDocument()
+    expect(within(screen.getByRole('list')).getAllByRole('button')).toHaveLength(5)
+    expect(api.surprise).toHaveBeenCalledWith({ lang: 'he', exclude: [] })
+    expect(api.search).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'תפתיע אותי שוב' })).toBeInTheDocument()
+  })
+
   it('shows the picked song and "finding lyrics and chords" until it opens; cancel goes back to the results', async () => {
     let resolve: (song: SongData) => void = () => {}
     const getSong = vi.fn<Api['getSong']>(() => new Promise((r) => (resolve = r)))

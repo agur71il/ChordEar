@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AboutSection } from '../components/AboutSection'
-import { GeneralFeedbackDialog } from '../components/GeneralFeedbackDialog'
-import type { GeneralCategory } from '../feedback/general'
+import { JackInBoxIcon } from '../components/JackInBoxIcon'
 import { InstallPrompt } from '../components/InstallPrompt'
 import { sameFavorite, type FavoriteSong, type SongRef } from '../hooks/useFavorites'
 import type { RecentSong } from '../hooks/useRecentSongs'
@@ -25,8 +24,8 @@ interface Props {
   onToggleFavorite?: (song: SongRef) => void
   /** Saves the merged lists after importing an exported songs file. */
   onImportSongs?: (songs: SavedSongs) => void
-  /** Sends a general comment (with diagnostics added by App). */
-  onSendFeedback?: (input: { category: GeneralCategory; comment: string }) => void
+  /** "Surprise me": 5 random songs with synced lyrics and chords (on the search screen). */
+  onSurprise?: () => void
 }
 
 export function HomeScreen({
@@ -41,12 +40,10 @@ export function HomeScreen({
   onRemoveFavorite,
   onToggleFavorite,
   onImportSongs,
-  onSendFeedback,
+  onSurprise,
 }: Props) {
   const { t } = useTranslation()
   const [httpsHint] = useState(() => micContextHint())
-  const [feedbackOpen, setFeedbackOpen] = useState(false)
-  const [feedbackSent, setFeedbackSent] = useState(false)
 
   return (
     <main className="screen home">
@@ -64,18 +61,11 @@ export function HomeScreen({
         <span aria-hidden="true">🔎 </span>
         {t('findSong')}
       </button>
-      {onSendFeedback && (
-        <section className="general-feedback-entry">
-          <button type="button" className="feedback-button" onClick={() => setFeedbackOpen(true)}>
-            <span aria-hidden="true">💬 </span>
-            {t('generalFeedbackButton')}
-          </button>
-          {feedbackSent && (
-            <p className="note" role="status">
-              {t('feedbackThanks')}
-            </p>
-          )}
-        </section>
+      {onSurprise && (
+        <button type="button" className="surprise-home-button" onClick={onSurprise}>
+          <JackInBoxIcon />
+          {t('surpriseMe')}
+        </button>
       )}
       {favorites.length > 0 && (
         <section className="recent favorites" aria-labelledby="favorites-heading">
@@ -157,16 +147,6 @@ export function HomeScreen({
         </section>
       )}
       <InstallPrompt />
-      {feedbackOpen && onSendFeedback && (
-        <GeneralFeedbackDialog
-          onClose={() => setFeedbackOpen(false)}
-          onSubmit={(input) => {
-            onSendFeedback(input)
-            setFeedbackOpen(false)
-            setFeedbackSent(true)
-          }}
-        />
-      )}
       <AboutSection favorites={favorites} recent={recent} onImport={onImportSongs} />
     </main>
   )

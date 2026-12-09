@@ -35,6 +35,9 @@ import { recentEvents, recordEvent } from './feedback/events'
 import { browserState, buildGeneralFeedback, type GeneralCategory } from './feedback/general'
 import { buildProblemReport } from './feedback/report'
 import { ReportProblemDialog } from './components/ReportProblemDialog'
+import { GeneralFeedbackDialog } from './components/GeneralFeedbackDialog'
+import { ChatIcon, HelpIcon } from './components/BubbleIcons'
+import { HelpScreen } from './screens/HelpScreen'
 import { WarningIcon } from './components/WarningIcon'
 import { useFavorites, type FavoriteSong } from './hooks/useFavorites'
 import { useRecentSongs, type RecentSong } from './hooks/useRecentSongs'
@@ -77,10 +80,14 @@ type View =
   | { name: 'listening'; phase: 'recording' | 'identifying'; attempt?: number }
   /** Opening a known song (recent, favorite, typed name): looking it up. */
   | { name: 'loading'; title: string; artist: string }
+  /** How to use the app (? in the top bar). */
+  | { name: 'help' }
   | {
       name: 'search'
       initial?: Partial<SongFields>
       autoRun?: boolean
+      /** Opened from the home screen's "Surprise me": draw 5 songs right away. */
+      autoSurprise?: boolean
       /** Id of the result being opened. */
       opening?: string
       message?: string
@@ -221,6 +228,15 @@ export default function App({
     [i18n, postFeedback],
   )
 
+  // Short confirmations ("thanks for the feedback", "report sent") at the bottom of any screen.
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
+  const showToast = useCallback((text: string) => setToast((prev) => ({ id: (prev?.id ?? 0) + 1, text })), [])
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(null), 3000)
+    return () => clearTimeout(timer)
+  }, [toast])
+
   const sendGeneralFeedback = useCallback(
     async ({ category, comment }: { category: GeneralCategory; comment: string }) => {
       const browser = await browserState()
@@ -228,7 +244,7 @@ export default function App({
       const payload = buildGeneralFeedback({
         category,
         comment,
-        screen: 'home',
+        screen: viewRef.current.name,
         app: appInfo(i18n.language),
         events: recentEvents(),
         ...(last ? { lastSong: { title: last.title, artist: last.artist } } : {}),
@@ -237,19 +253,16 @@ export default function App({
         debug,
         deviceId: deviceId(),
       })
+      showToast(t('feedbackThanks'))
       void submitFeedback(payload, postFeedback)
     },
-    [i18n, recent, favorites, debug, postFeedback],
+    [i18n, recent, favorites, debug, postFeedback, showToast, t],
   )
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const openFeedback = useCallback(() => setFeedbackOpen(true), [])
 
   // "Report a problem" (⚠️ on every screen): the comment is optional, the recent context is attached.
   const [reportOpen, setReportOpen] = useState(false)
-  const [reportSent, setReportSent] = useState(0)
-  useEffect(() => {
-    if (!reportSent) return
-    const timer = setTimeout(() => setReportSent(0), 3000)
-    return () => clearTimeout(timer)
-  }, [reportSent])
   const sendReport = useCallback(
     async (comment: string) => {
       setReportOpen(false)
@@ -270,10 +283,10 @@ export default function App({
         deviceId: deviceId(),
       })
       recordEvent('report', { screen: v.name, comment: comment.length > 0 })
-      setReportSent((n) => n + 1)
+      showToast(t('reportProblemSent'))
       void submitFeedback(payload, postFeedback)
     },
-    [i18n, recent, favorites, debug, postFeedback],
+    [i18n, recent, favorites, debug, postFeedback, showToast, t],
   )
   const openReport = useCallback(() => setReportOpen(true), [])
   const closeReport = useCallback(() => setReportOpen(false), [])
@@ -616,6 +629,16 @@ export default function App({
     setView({ name: 'search' })
   }, [])
 
+  const surpriseMe = useCallback(() => {
+    abortRef.current?.abort()
+    setView({ name: 'search', autoSurprise: true })
+  }, [])
+
+  const openHelp = useCallback(() => {
+    abortRef.current?.abort()
+    setView({ name: 'help' })
+  }, [])
+
   const openResult = useCallback(
     async (result: SearchResult, play: boolean) => {
       abortRef.current?.abort()
@@ -865,7 +888,7 @@ export default function App({
             onRemoveFavorite={removeFavorite}
             onToggleFavorite={toggleFavorite}
             onImportSongs={importSongs}
-            onSendFeedback={sendGeneralFeedback}
+            onSurprise={surpriseMe}
           />
         )
       case 'listening':
@@ -880,14 +903,17 @@ export default function App({
         )
       case 'loading':
         return <LoadingScreen title={view.title} artist={view.artist} onCancel={goHome} />
+      case 'help':
+        return <HelpScreen onClose={goHome} />
       case 'search':
         return (
           <SearchScreen
-            key={`${view.initial?.title ?? ''}\u0000${view.initial?.artist ?? ''}`}
+            key={`${view.autoSurprise ? 'surprise' : ''}\u0000${view.initial?.title ?? ''}\u0000${view.initial?.artist ?? ''}`}
             search={(query) => (api.search ? api.search(query) : Promise.resolve([]))}
             fetchSurprise={api.surprise ? (query) => api.surprise!(query) : undefined}
             initial={view.initial}
             autoRun={view.autoRun}
+            autoSurprise={view.autoSurprise}
             opening={view.opening}
             onCancelOpen={cancelOpen}
             message={view.message}
@@ -947,7 +973,7 @@ export default function App({
           />
         )
     }
-  }, [view, api, listen, search, goHome, resync, recent, openRecent, removeRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, sendGeneralFeedback, toggleGenerate, captureTab, openReport, cancelOpen])
+  }, [view, api, listen, search, goHome, resync, recent, openRecent, removeRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, toggleGenerate, captureTab, openReport, cancelOpen, surpriseMe])
 
   return (
     <div className="app">
@@ -957,10 +983,29 @@ export default function App({
           <h1 className="logo">
             <button type="button" className="logo-button" onClick={goHome} aria-label={t('logoHome')}>
               <img className="logo-icon" src="/pwa-icon.svg" width="32" height="32" alt="" />
-              {t('appName')}
+              <span className="logo-text">{t('appName')}</span>
             </button>
           </h1>
           <div className="topbar-actions">
+            <button
+              type="button"
+              className="report-button bubble-button"
+              onClick={openFeedback}
+              aria-label={t('generalFeedbackButton')}
+              title={t('generalFeedbackButton')}
+            >
+              <ChatIcon />
+            </button>
+            <button
+              type="button"
+              className="report-button bubble-button"
+              onClick={openHelp}
+              aria-label={t('help')}
+              title={t('help')}
+              aria-pressed={view.name === 'help'}
+            >
+              <HelpIcon />
+            </button>
             <button
               type="button"
               className="report-button"
@@ -970,8 +1015,11 @@ export default function App({
             >
               <WarningIcon />
             </button>
-            <button type="button" className="lang" onClick={toggleLanguage}>
-              {t('switchLanguage')}
+            <button type="button" className="lang" onClick={toggleLanguage} aria-label={t('switchLanguage')}>
+              <span className="lang-long">{t('switchLanguage')}</span>
+              <span className="lang-short" aria-hidden="true">
+                {t('switchLanguageShort')}
+              </span>
             </button>
           </div>
         </nav>
@@ -1008,9 +1056,18 @@ export default function App({
       )}
       {debug && view.name === 'home' && <DebugPanel />}
       {reportOpen && <ReportProblemDialog onSubmit={(comment) => void sendReport(comment)} onClose={closeReport} />}
-      {reportSent > 0 && (
-        <p key={`report${reportSent}`} className="toast" role="status">
-          {t('reportProblemSent')}
+      {feedbackOpen && (
+        <GeneralFeedbackDialog
+          onClose={() => setFeedbackOpen(false)}
+          onSubmit={(input) => {
+            setFeedbackOpen(false)
+            void sendGeneralFeedback(input)
+          }}
+        />
+      )}
+      {toast && (
+        <p key={toast.id} className="toast" role="status">
+          {toast.text}
         </p>
       )}
     </div>

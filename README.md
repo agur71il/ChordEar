@@ -12,6 +12,14 @@ Personal, non-profit project. Free services only.
 
 ## Features
 
+### Home & top bar
+- **Top bar** (every screen except the song screen, which has its own header): the ChordEar logo (→ home),
+  💬 comments & suggestions, ❓ help, ⚠️ report a problem and the language toggle (EN / עב on phones).
+- **❓ Help** page: how to use the app, with every button of the home, song and top bar explained; a small
+  animated demo of a line lighting up with its chords, and items fading in one after another.
+- Home: 🎤 listen, 🔎 find a song, and **Surprise me** (jack-in-the-box icon that pops out of its box): opens the
+  search screen with 5 random songs that have synced lyrics and chords; *Surprise me again* there draws 5 others.
+
 ### Recording & recognition
 - The browser records raw PCM through an **AudioWorklet** (ScriptProcessor fallback) and uploads a
   **16 kHz mono 16-bit WAV** (~320 KB per 10 s) on every browser — no ffmpeg needed server-side.

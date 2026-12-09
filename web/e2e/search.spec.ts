@@ -69,14 +69,28 @@ test('new-song search: song + singer fields → results → song', async ({ page
   await expect(page.getByRole('complementary', { name: s.player })).toHaveCount(0)
 })
 
-test('search results say what the sites have; "surprise me" offers 5 songs to pick from', async ({ page }) => {
+test('search results say what the sites have; "surprise me" (home) offers 5 songs to pick from', async ({ page }) => {
   await openApp(page)
   await searchSong(page, DEMO_TITLE)
   await expect(page.locator('.result-list .result-item').first()).toContainText('🎸 אקורדים')
+  await page.goBack()
   await page.getByRole('button', { name: 'תפתיע אותי' }).click()
   await expect(page.getByRole('status')).toContainText('5 שירים אקראיים')
   await expect(page.locator('.result-list .result-item')).toHaveCount(5)
+  await page.getByRole('button', { name: 'תפתיע אותי שוב' }).click()
+  await expect(page.locator('.result-list .result-item')).toHaveCount(5)
   await openFirstResult(page)
+})
+
+test('the header has comments and help bubbles; help explains the buttons and closes', async ({ page }) => {
+  await openApp(page)
+  await page.getByRole('button', { name: 'עזרה' }).click()
+  await expect(page.getByRole('heading', { name: 'איך משתמשים ב-ChordEar' })).toBeVisible()
+  await expect(page.getByText('לחיצה ארוכה על שורה')).toBeVisible()
+  await page.getByRole('button', { name: 'הבנתי' }).click()
+  await expect(page.getByRole('button', { name: he.listen })).toBeVisible()
+  await page.getByRole('button', { name: 'הערות והצעות' }).click()
+  await expect(page.getByRole('dialog', { name: 'הערות והצעות' })).toBeVisible()
 })
 
 test('helper search from the ⋮ menu applies another chord sheet', async ({ page }) => {

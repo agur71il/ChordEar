@@ -14,6 +14,7 @@ import {
 } from '../speech'
 import { recordEvent } from '../feedback/events'
 import { OpeningSong } from '../components/OpeningSong'
+import { JackInBoxIcon } from '../components/JackInBoxIcon'
 import { pickSurprise, SURPRISE_COUNT } from '../surprise'
 
 interface Props {
@@ -23,6 +24,8 @@ interface Props {
   initial?: Partial<SongFields>
   /** Search right away with `initial` (e.g. the home screen's search box). */
   autoRun?: boolean
+  /** Opened from the home screen's "Surprise me": draws 5 songs right away. */
+  autoSurprise?: boolean
   /** Opens a result; `play`: also play the song in the background. */
   onOpen: (result: SearchResult, play: boolean) => void
   /** "Find lyrics / chords anyway": the helper search for these names. */
@@ -56,6 +59,7 @@ export function SearchScreen({
   fetchSurprise,
   initial,
   autoRun = false,
+  autoSurprise = false,
   onOpen,
   onHelper,
   onBack,
@@ -71,7 +75,7 @@ export function SearchScreen({
   const [artist, setArtist] = useState(initial?.artist ?? '')
   const [play, setPlay] = useState(loadPlayAlong)
   const [autoRan] = useState(() => autoRun && !!(initial?.title?.trim() || initial?.artist?.trim()))
-  const [state, setState] = useState<State>(() => (autoRan ? { name: 'loading' } : { name: 'idle' }))
+  const [state, setState] = useState<State>(() => (autoRan || autoSurprise ? { name: 'loading' } : { name: 'idle' }))
   const [listening, setListening] = useState(false)
   const [speechMessage, setSpeechMessage] = useState<string | null>(null)
   const [speechTip, setSpeechTip] = useState(false)
@@ -105,7 +109,58 @@ export function SearchScreen({
     if (request === requestRef.current) setState(next)
   }
 
+  useEffect(() => () => speechAbortRef.current?.abort(), [])
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    void run({ title, artist })
+  }
+
+  const togglePlay = (on: boolean) => {
+    setPlay(on)
+    savePlayAlong(on)
+  }
+
+  /** Draws 5 random songs known to have synced lyrics and chords, skipping `previous`. */
+  const drawSurprise = async (previous: string[]): Promise<SearchResult[]> => {
+    const lang = i18n.language === 'en' ? 'en' : 'he'
+    let results: SearchResult[]
+    let from: 'server' | 'local' = 'server'
+    try {
+      results = fetchSurprise ? await fetchSurprise({ lang, exclude: previous }) : []
+    } catch {
+      results = []
+    }
+    // Offline, server busy or its pool still small: the built-in list.
+    if (results.length < SURPRISE_COUNT) {
+      from = 'local'
+      results = pickSurprise(lang, SURPRISE_COUNT, new Set(previous))
+    }
+    recordEvent('surprise', { count: results.length, from })
+    return results
+  }
+  const surpriseDone = (results: SearchResult[]): State => ({ name: 'done', results, fields: { title: '', artist: '' }, surprise: true })
+
+  /** "Surprise me" (again): a new draw, none from the previous one. */
+  const surprise = async () => {
+    const request = ++requestRef.current
+    setMissing(false)
+    const previous = state.name === 'done' && state.surprise ? state.results.map((r) => r.id) : []
+    setState({ name: 'loading' })
+    const results = await drawSurprise(previous)
+    if (request === requestRef.current) setState(surpriseDone(results))
+  }
+
   useEffect(() => {
+    if (autoSurprise) {
+      // Drawing already (the state starts as 'loading'): keep the on-screen keyboard closed so the songs are visible.
+      headingRef.current?.focus()
+      const request = ++requestRef.current
+      void drawSurprise([]).then((results) => {
+        if (request === requestRef.current) setState(surpriseDone(results))
+      })
+      return
+    }
     if (!autoRan) {
       titleRef.current?.focus()
       return
@@ -119,42 +174,6 @@ export function SearchScreen({
     // Mount only: later searches are started by the user.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  useEffect(() => () => speechAbortRef.current?.abort(), [])
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    void run({ title, artist })
-  }
-
-  const togglePlay = (on: boolean) => {
-    setPlay(on)
-    savePlayAlong(on)
-  }
-
-  /** "Surprise me": 5 random songs known to have synced lyrics and chords (none from the previous draw). */
-  const surprise = async () => {
-    const request = ++requestRef.current
-    setMissing(false)
-    const lang = i18n.language === 'en' ? 'en' : 'he'
-    const previous = state.name === 'done' && state.surprise ? state.results.map((r) => r.id) : []
-    setState({ name: 'loading' })
-    let results: SearchResult[]
-    let from: 'server' | 'local' = 'server'
-    try {
-      results = fetchSurprise ? await fetchSurprise({ lang, exclude: previous }) : []
-    } catch {
-      results = []
-    }
-    // Offline, server busy or its pool still small: the built-in list.
-    if (results.length < SURPRISE_COUNT) {
-      from = 'local'
-      results = pickSurprise(lang, SURPRISE_COUNT, new Set(previous))
-    }
-    if (request !== requestRef.current) return
-    recordEvent('surprise', { count: results.length, from })
-    setState({ name: 'done', results, fields: { title: '', artist: '' }, surprise: true })
-  }
 
   const sayIt = async () => {
     if (listening) {
@@ -308,10 +327,12 @@ export function SearchScreen({
         )}
       </form>
 
-      <button type="button" className="surprise-button" onClick={() => void surprise()}>
-        <span aria-hidden="true">🎲 </span>
-        {t('surpriseMe')}
-      </button>
+      {state.name === 'done' && state.surprise && (
+        <button type="button" className="surprise-button" onClick={() => void surprise()}>
+          <JackInBoxIcon size={24} />
+          {t('surpriseAgain')}
+        </button>
+      )}
 
       {message && (
         <p className="message" role="alert">

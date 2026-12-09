@@ -450,6 +450,23 @@ describe('App', () => {
     expect('song' in payload).toBe(false)
   })
 
+  it('the ? in the top bar opens the help page with every button explained; "Got it" returns home', async () => {
+    const api: Api = { recognize: vi.fn(async () => null), getSong: vi.fn(async () => demoSong) }
+    render(<App api={api} record={vi.fn<RecordFn>()} now={() => 0} debug={false} />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'עזרה' }))
+    const help = screen.getByRole('main', { name: 'איך משתמשים ב-ChordEar' })
+    for (const section of ['מסך הבית', 'מסך השיר', 'השורה העליונה']) {
+      expect(within(help).getByRole('heading', { name: section })).toBeInTheDocument()
+    }
+    for (const name of ['האזן', 'תפתיע אותי', 'ניגון השיר', 'לחיצה ארוכה על שורה', 'דיווח על בעיה', 'הערות והצעות']) {
+      expect(within(help).getByText(name)).toBeInTheDocument()
+    }
+    expect(screen.getByRole('button', { name: 'עזרה' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(help).getByRole('button', { name: 'הבנתי' }))
+    expect(await screen.findByRole('button', { name: 'האזן' })).toBeInTheDocument()
+  })
+
   it('reports a problem from any screen, comment optional, with the song shown and recent activity', async () => {
     localStorage.removeItem('chordear.events')
     const postFeedback = vi.fn<PostFeedback>(async () => 'ok')

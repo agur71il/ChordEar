@@ -88,16 +88,16 @@ describe('SearchScreen', () => {
     expect(second).toHaveTextContent('לא נמצאו מילים / אקורדים')
   })
 
-  it('"Surprise me" lists 5 random songs without searching, and draws different ones next time', async () => {
-    const { search, onOpen, user } = setup()
-    await user.click(screen.getByRole('button', { name: 'תפתיע אותי' }))
+  it('"Surprise me" (from the home screen) lists 5 random songs without searching, and draws different ones next time', async () => {
+    const { search, onOpen, user } = setup({ autoSurprise: true })
+    // Before a draw the search screen has no surprise button of its own: it lives on the home screen.
     expect(await screen.findByText(/5 שירים אקראיים/)).toBeInTheDocument()
     const first = within(screen.getByRole('list')).getAllByRole('button')
     expect(first).toHaveLength(5)
     const titles = first.map((b) => b.textContent)
     expect(screen.queryByRole('button', { name: 'לא ברשימה? חפש מילים ואקורדים' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'תפתיע אותי' }))
+    await user.click(screen.getByRole('button', { name: 'תפתיע אותי שוב' }))
     await waitFor(() => expect(within(screen.getByRole('list')).getAllByRole('button').map((b) => b.textContent)).not.toEqual(titles))
     const second = within(screen.getByRole('list')).getAllByRole('button').map((b) => b.textContent)
     expect(second.filter((t) => titles.includes(t))).toEqual([])
@@ -111,18 +111,16 @@ describe('SearchScreen', () => {
     const pool = (n: number) =>
       Array.from({ length: 5 }, (_, i) => ({ id: `surprise:k${n}${i}`, title: `Pool ${n}${i}`, artist: 'A', lang: 'en' as const, source: 'surprise' as const }))
     const fetchSurprise = vi.fn().mockResolvedValueOnce(pool(1)).mockResolvedValueOnce(pool(2))
-    const { user } = setup({ fetchSurprise })
-    await user.click(screen.getByRole('button', { name: 'תפתיע אותי' }))
+    const { user } = setup({ fetchSurprise, autoSurprise: true })
     expect(await screen.findByText('Pool 10')).toBeInTheDocument()
     expect(fetchSurprise).toHaveBeenLastCalledWith({ lang: 'he', exclude: [] })
-    await user.click(screen.getByRole('button', { name: 'תפתיע אותי' }))
+    await user.click(screen.getByRole('button', { name: 'תפתיע אותי שוב' }))
     expect(await screen.findByText('Pool 20')).toBeInTheDocument()
     expect(fetchSurprise).toHaveBeenLastCalledWith({ lang: 'he', exclude: pool(1).map((r) => r.id) })
   })
 
   it('"Surprise me" falls back to the built-in list when the server fails', async () => {
-    const { user } = setup({ fetchSurprise: vi.fn(async () => Promise.reject(new Error('offline'))) })
-    await user.click(screen.getByRole('button', { name: 'תפתיע אותי' }))
+    setup({ fetchSurprise: vi.fn(async () => Promise.reject(new Error('offline'))), autoSurprise: true })
     expect(await screen.findByText(/5 שירים אקראיים/)).toBeInTheDocument()
     expect(within(screen.getByRole('list')).getAllByRole('button')).toHaveLength(5)
   })
