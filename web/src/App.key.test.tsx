@@ -80,7 +80,7 @@ describe('App key matching', () => {
     expect(screen.getByText(/המיקרופון פועל – נא לשמור על שקט/)).toBeInTheDocument()
     await waitFor(() => expect(chordsOfLine(0).length).toBeGreaterThan(0))
     expect(chordsOfLine(0)[0]).toBe('Am')
-    expect(screen.getByText('מקור: אוטומטי (מהשמעה)')).toBeInTheDocument()
+    expect(screen.getByText('אקורדים: אוטומטי (מהשמעה)')).toBeInTheDocument()
     expect(screen.getByText(/נוצרו אוטומטית/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'הפסק ליצור אקורדים' }))

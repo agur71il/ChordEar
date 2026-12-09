@@ -136,8 +136,8 @@ test('song screen in landscape keeps the current line visible', async ({ page })
   // Lines start at 2s, 6s, 10s…; by line 3 an unscrolled landscape page would have lost it.
   await expect.poll(() => currentLineIndex(page), { timeout: 15_000 }).toBeGreaterThanOrEqual(2)
   await expect.poll(() => currentLineVisible(page), { timeout: 3_000 }).toBe(true)
-  // The topbar is hidden in landscape: the song header's own home button stays reachable.
-  await expectInViewport(page, await page.getByRole('button', { name: 'בית', exact: true }).boundingBox())
+  // One compact header row in landscape: the logo (home) stays reachable.
+  await expectInViewport(page, await page.getByRole('button', { name: he.home, exact: true }).boundingBox())
 })
 
 for (const orientation of ['portrait', 'landscape'] as const) {

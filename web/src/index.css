@@ -360,17 +360,70 @@ textarea {
 }
 
 /* Song */
+/* Top row: ChordEar logo (→ home) and the actions; right below it the title, artist and source credit. */
 .song-header {
-  display: flex;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'logo actions'
+    'title title';
   align-items: center;
-  /* Always reachable while the lyrics scroll: ← home, ❤️, ⋮. */
+  column-gap: 0.5rem;
+  row-gap: 0.2rem;
+  /* Always reachable while the lyrics scroll. */
   position: sticky;
   top: var(--safe-top);
   z-index: 5;
   background: var(--bg);
   padding-block: 0.25rem 0.5rem;
   border-bottom: 1px solid #2a2a2a;
+}
+
+/* The song page has no app top bar: its header starts below the notch. */
+.screen.song {
+  padding-block-start: calc(0.5rem + var(--safe-top));
+}
+
+.song-logo {
+  grid-area: logo;
+  font-size: 1.15rem;
+  font-weight: 700;
+  min-height: 2.75rem;
+}
+
+.song-header .song-title {
+  grid-area: title;
+}
+
+.song-actions {
+  grid-area: actions;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+/* Equal square buttons (≥ 40 px to tap), so the logo keeps its name on regular phones. */
+.song-actions > button,
+.song-actions > .menu-wrap > button {
+  width: 2.6rem;
+  min-width: 2.6rem;
+  height: 2.6rem;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+.song-logo .logo-text {
+  font-size: 1rem;
+}
+
+/* Narrow phones: the logo without its name, so the actions fit in one row. */
+@media (max-width: 373px) {
+  .song-logo .logo-text {
+    display: none;
+  }
 }
 
 /* Same look as the home screen's round 🎤 button: one tap takes you back to it. */
@@ -387,11 +440,6 @@ textarea {
   line-height: 1;
   background: radial-gradient(circle, #2b2b2b, #1a1a1a);
   border: 2px solid var(--accent);
-}
-
-/* The logo in the top bar already goes home; this one is only for short landscape (see the media query). */
-.song-header .landscape-home {
-  display: none;
 }
 
 .favorite-button {
@@ -462,6 +510,25 @@ textarea {
 
 .song-title .badge {
   flex: none;
+}
+
+/* Credit to the sites the chords and lyrics come from (the chords link to the sheet's page). */
+.song-title .song-credit {
+  margin-top: 0.1rem;
+  font-size: 0.78rem;
+  gap: 0.75rem;
+}
+
+.song-credit span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.song-credit a {
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.15em;
 }
 
 .badge {
@@ -759,11 +826,6 @@ html:has(.keycapo-popover) {
   .song-title h1 {
     font-size: 1.2rem;
   }
-
-  /* The source is also shown (checked) in the ⋮ menu; keep room for the sync status. */
-  .song-title .badge.source {
-    display: none;
-  }
 }
 
 /* Recent songs */
@@ -817,10 +879,6 @@ html:has(.keycapo-popover) {
 }
 
 /* Song extras */
-.song-header .song-title {
-  flex: 1;
-}
-
 .menu-wrap {
   position: relative;
 }
@@ -922,17 +980,17 @@ html:has(.keycapo-popover) {
 
 /* Phones in landscape: compact chrome so the lyrics get the height. */
 @media (orientation: landscape) and (max-height: 500px) {
-  /* The language toggle stays reachable from the home screen. */
-  .app:has(.song) .topbar {
+  /* One row: logo, title block, actions – the lyrics get the height. */
+  .song-header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'logo title actions';
+  }
+
+  .song-logo .logo-text {
     display: none;
   }
 
-  /* With the logo bar hidden, the song header gets its own way home. */
-  .song-header .landscape-home {
-    display: grid;
-  }
-
-  .app:has(.song) .screen {
+  .screen.song {
     padding-block-start: calc(0.25rem + var(--safe-top));
   }
 

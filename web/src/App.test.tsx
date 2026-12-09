@@ -339,7 +339,7 @@ describe('App', () => {
       durationMs: demoSong.durationMs,
       chordsSource: 'ultimate-guitar',
     })
-    expect(await screen.findByText('מקור: ultimate-guitar')).toBeInTheDocument()
+    expect(await screen.findByText('אקורדים: Ultimate Guitar')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'D' }).length).toBeGreaterThan(0)
     // Same clock: still on the line recognized at 6.5s.
     expect(screen.getAllByRole('listitem')[1]).toHaveAttribute('aria-current', 'true')
@@ -354,7 +354,7 @@ describe('App', () => {
     await user.click(screen.getByRole('menuitemradio', { name: 'Nagnu' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('לא נמצאו אקורדים ב-Nagnu')
-    expect(screen.getByText('מקור: demo')).toBeInTheDocument()
+    expect(screen.getByText('אקורדים: demo')).toBeInTheDocument()
   })
 
   it('saves favorites, lists them above recent songs, reopens and removes them', async () => {

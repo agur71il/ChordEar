@@ -20,9 +20,9 @@ import { WarningIcon } from '../components/WarningIcon'
 interface Props {
   song: SongData
   clock: SyncClock
-  /** Back to the home screen (a button shown only in short landscape, where the logo bar is hidden). */
+  /** Back to the home screen: the ChordEar logo at the start of the song header (the app's top bar is not shown here). */
   onBack?: () => void
-  /** "Report a problem" (shown only in short landscape, where the top bar with its ⚠️ is hidden). */
+  /** "Report a problem" (⚠️ at the end of the song header). */
   onReport?: () => void
   onResync?: () => void
   onChangeSource?: (sourceId: string) => void
@@ -251,180 +251,192 @@ export function SongScreen({
   }
 
   const syncLabel = !running ? t('paused') : song.synced ? t('synced') : t('autoScroll')
+  const chordsName =
+    song.sources.chords === 'generated'
+      ? t('generatedSource')
+      : (CHORD_SOURCES.find((s) => s.id === song.sources.chords)?.name ?? song.sources.chords)
+  const lyricsName = song.sources.lyrics === 'lrclib' ? 'LRCLIB' : song.sources.lyrics
 
   return (
     <main className="screen song">
       <header className="song-header">
         {onBack && (
-          // Only shown in short landscape, where the top bar (logo → home) is hidden; see index.css.
-          <button type="button" className="back-button landscape-home" onClick={onBack} aria-label={t('home')} title={t('home')}>
-            <span aria-hidden="true">🎤</span>
-          </button>
-        )}
-        {onReport && (
-          <button
-            type="button"
-            className="back-button landscape-home landscape-report"
-            onClick={onReport}
-            aria-label={t('reportProblem')}
-            title={t('reportProblem')}
-          >
-            <WarningIcon />
+          <button type="button" className="logo-button song-logo" onClick={onBack} aria-label={t('logoHome')} title={t('logoHome')}>
+            <img className="logo-icon" src="/pwa-icon.svg" width="32" height="32" alt="" />
+            <span className="logo-text">{t('appName')}</span>
           </button>
         )}
         <div className="song-title" dir={dir}>
           <h1 title={song.title}>{song.title}</h1>
-          <p>
+          <p className="song-byline">
             <span className="artist">{song.artist}</span>
-            {song.sources.chords && (
-              <span className="badge source">
-                {t('source', { name: song.sources.chords === 'generated' ? t('generatedSource') : song.sources.chords })}
-              </span>
-            )}
             <span className={`badge sync ${running ? 'on' : 'off'}`}>{syncLabel}</span>
           </p>
+          {(song.sources.chords || song.sources.lyrics) && (
+            <p className="song-credit">
+              {song.sources.chords && (
+                <span>
+                  {song.sources.chordsUrl ? (
+                    <a href={song.sources.chordsUrl} target="_blank" rel="noopener noreferrer">
+                      {t('creditChords', { name: chordsName })}
+                    </a>
+                  ) : (
+                    t('creditChords', { name: chordsName })
+                  )}
+                </span>
+              )}
+              {song.sources.lyrics && <span>{t('creditLyrics', { name: lyricsName })}</span>}
+            </p>
+          )}
         </div>
-        {onRate && (
-          <button
-            type="button"
-            className="rate-button"
-            aria-label={t('rateSong')}
-            aria-haspopup="dialog"
-            onClick={() => setRateOpen(true)}
-          >
-            <span aria-hidden="true">{rated ? '★' : '☆'}</span>
-          </button>
-        )}
-        {onToggleFavorite && (
-          <button
-            type="button"
-            className="favorite-button"
-            aria-label={t('favorite')}
-            aria-pressed={favorite}
-            onClick={onToggleFavorite}
-          >
-            <span aria-hidden="true">{favorite ? '❤️' : '🤍'}</span>
-          </button>
-        )}
-        {playAlong && (
-          <div className="menu-wrap" ref={playerMenuRef}>
+        <div className="song-actions">
+          {onRate && (
             <button
               type="button"
-              className={`player-button${playAlong.active ? ' playing' : ''}`}
-              aria-label={t('playerMenu')}
-              aria-haspopup="menu"
-              aria-expanded={playerMenuOpen}
-              onClick={() => setPlayerMenuOpen((v) => !v)}
-              onKeyDown={(e) => e.key === 'Escape' && setPlayerMenuOpen(false)}
+              className="rate-button"
+              aria-label={t('rateSong')}
+              aria-haspopup="dialog"
+              onClick={() => setRateOpen(true)}
             >
-              <VinylIcon />
+              <span aria-hidden="true">{rated ? '★' : '☆'}</span>
             </button>
-            {playerMenuOpen && (
-              <div
-                className="menu"
-                role="menu"
+          )}
+          {onToggleFavorite && (
+            <button
+              type="button"
+              className="favorite-button"
+              aria-label={t('favorite')}
+              aria-pressed={favorite}
+              onClick={onToggleFavorite}
+            >
+              <span aria-hidden="true">{favorite ? '❤️' : '🤍'}</span>
+            </button>
+          )}
+          {playAlong && (
+            <div className="menu-wrap" ref={playerMenuRef}>
+              <button
+                type="button"
+                className={`player-button${playAlong.active ? ' playing' : ''}`}
                 aria-label={t('playerMenu')}
+                aria-haspopup="menu"
+                aria-expanded={playerMenuOpen}
+                onClick={() => setPlayerMenuOpen((v) => !v)}
                 onKeyDown={(e) => e.key === 'Escape' && setPlayerMenuOpen(false)}
               >
-                <button
-                  type="button"
-                  role="menuitemcheckbox"
-                  aria-checked={playAlong.active}
-                  className="menu-play-along"
-                  disabled={playAlong.loading}
-                  onClick={() => {
-                    setPlayerMenuOpen(false)
-                    playAlong.onToggle()
-                  }}
+                <VinylIcon />
+              </button>
+              {playerMenuOpen && (
+                <div
+                  className="menu"
+                  role="menu"
+                  aria-label={t('playerMenu')}
+                  onKeyDown={(e) => e.key === 'Escape' && setPlayerMenuOpen(false)}
                 >
-                  <span aria-hidden="true">{playAlong.active ? '⏹ ' : '▶ '}</span>
-                  {playAlong.loading ? t('playAlongLoading') : playAlong.active ? t('stopPlayAlong') : t('playAlong')}
-                </button>
-                {playAlong.onChoose && (
                   <button
                     type="button"
-                    role="menuitem"
+                    role="menuitemcheckbox"
+                    aria-checked={playAlong.active}
                     className="menu-play-along"
+                    disabled={playAlong.loading}
                     onClick={() => {
                       setPlayerMenuOpen(false)
-                      playAlong.onChoose?.()
+                      playAlong.onToggle()
                     }}
                   >
-                    <span aria-hidden="true">🎬 </span>
-                    {t('chooseVideoMenu')}
+                    <span aria-hidden="true">{playAlong.active ? '⏹ ' : '▶ '}</span>
+                    {playAlong.loading ? t('playAlongLoading') : playAlong.active ? t('stopPlayAlong') : t('playAlong')}
                   </button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-        {(onChangeSource || onRate || onFindOther) && (
-          <div className="menu-wrap" ref={menuRef}>
-            <button
-              type="button"
-              className="menu-button"
-              aria-label={t('moreOptions')}
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((v) => !v)}
-              onKeyDown={(e) => e.key === 'Escape' && setMenuOpen(false)}
-            >
-              ⋮
-            </button>
-            {menuOpen && (
-              <div
-                className="menu"
-                role="menu"
-                aria-label={t('chordsSource')}
+                  {playAlong.onChoose && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-play-along"
+                      onClick={() => {
+                        setPlayerMenuOpen(false)
+                        playAlong.onChoose?.()
+                      }}
+                    >
+                      <span aria-hidden="true">🎬 </span>
+                      {t('chooseVideoMenu')}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {(onChangeSource || onRate || onFindOther) && (
+            <div className="menu-wrap" ref={menuRef}>
+              <button
+                type="button"
+                className="menu-button"
+                aria-label={t('moreOptions')}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}
                 onKeyDown={(e) => e.key === 'Escape' && setMenuOpen(false)}
               >
-                {onChangeSource && <p className="menu-title">{t('chordsSource')}</p>}
-                {onChangeSource && CHORD_SOURCES.map((source) => (
-                  <button
-                    key={source.id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={song.sources.chords === source.id}
-                    onClick={() => {
-                      setMenuOpen(false)
-                      onChangeSource(source.id)
-                    }}
-                  >
-                    {source.name}
-                  </button>
-                ))}
-                {onRate && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="menu-rate"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      setRateOpen(true)
-                    }}
-                  >
-                    <span aria-hidden="true">⭐ </span>
-                    {t('rate')}
-                  </button>
-                )}
-                {onFindOther && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="menu-rate menu-find-other"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      onFindOther()
-                    }}
-                  >
-                    <span aria-hidden="true">🔎 </span>
-                    {t('findOther')}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
+                ⋮
+              </button>
+              {menuOpen && (
+                <div
+                  className="menu"
+                  role="menu"
+                  aria-label={t('chordsSource')}
+                  onKeyDown={(e) => e.key === 'Escape' && setMenuOpen(false)}
+                >
+                  {onChangeSource && <p className="menu-title">{t('chordsSource')}</p>}
+                  {onChangeSource && CHORD_SOURCES.map((source) => (
+                    <button
+                      key={source.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={song.sources.chords === source.id}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        onChangeSource(source.id)
+                      }}
+                    >
+                      {source.name}
+                    </button>
+                  ))}
+                  {onRate && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-rate"
+                      onClick={() => {
+                        setMenuOpen(false)
+                        setRateOpen(true)
+                      }}
+                    >
+                      <span aria-hidden="true">⭐ </span>
+                      {t('rate')}
+                    </button>
+                  )}
+                  {onFindOther && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-rate menu-find-other"
+                      onClick={() => {
+                        setMenuOpen(false)
+                        onFindOther()
+                      }}
+                    >
+                      <span aria-hidden="true">🔎 </span>
+                      {t('findOther')}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {onReport && (
+            <button type="button" className="report-button" onClick={onReport} aria-label={t('reportProblem')} title={t('reportProblem')}>
+              <WarningIcon />
+            </button>
+          )}
+        </div>
       </header>
 
       {micOn && <MicOnBanner />}

@@ -111,12 +111,20 @@ test.describe('navigation', () => {
     await openApp(page)
   })
 
-  test('the logo returns home; the song header has no separate home button (portrait)', async ({ page }) => {
+  test('the logo in the song header returns home; there is no separate home button', async ({ page }) => {
     const icon = page.getByRole('button', { name: 'ChordEar – מסך הבית' }).locator('img')
     await expect(icon).toBeVisible()
     await expect.poll(() => icon.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
     await searchDemoSong(page)
-    await expect(page.getByRole('button', { name: 'בית', exact: true })).toBeHidden()
+    await expect(page.getByRole('button', { name: 'בית', exact: true })).toHaveCount(0)
+    // One header row: logo, rate, favorite, player, ⋮ and "report a problem"; title, artist and credit below it.
+    const header = page.locator('.song-header')
+    const top = async (name: string | RegExp) => Math.round((await header.getByRole('button', { name }).boundingBox())!.y)
+    const logoTop = await top(he.home)
+    for (const name of ['אפשרויות נוספות', 'דיווח על בעיה', 'שמור במועדפים']) expect(Math.abs((await top(name)) - logoTop)).toBeLessThan(6)
+    const titleBox = (await header.getByRole('heading', { name: DEMO_TITLE }).boundingBox())!
+    expect(titleBox.y).toBeGreaterThan(logoTop + 30)
+    await expect(header.getByText('אקורדים: demo')).toBeVisible()
     await page.getByRole('button', { name: he.home, exact: true }).click()
     await expect(page.getByRole('button', { name: he.listen })).toBeVisible()
     await expect(page).toHaveURL(/\?demo$/)

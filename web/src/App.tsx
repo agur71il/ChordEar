@@ -951,28 +951,31 @@ export default function App({
 
   return (
     <div className="app">
-      <nav className="topbar">
-        <h1 className="logo">
-          <button type="button" className="logo-button" onClick={goHome} aria-label={t('logoHome')}>
-            <img className="logo-icon" src="/pwa-icon.svg" width="32" height="32" alt="" />
-            {t('appName')}
-          </button>
-        </h1>
-        <div className="topbar-actions">
-          <button
-            type="button"
-            className="report-button"
-            onClick={openReport}
-            aria-label={t('reportProblem')}
-            title={t('reportProblem')}
-          >
-            <WarningIcon />
-          </button>
-          <button type="button" className="lang" onClick={toggleLanguage}>
-            {t('switchLanguage')}
-          </button>
-        </div>
-      </nav>
+      {/* The song page has its own header row with the logo, actions and ⚠️ (SongScreen). */}
+      {view.name !== 'song' && (
+        <nav className="topbar">
+          <h1 className="logo">
+            <button type="button" className="logo-button" onClick={goHome} aria-label={t('logoHome')}>
+              <img className="logo-icon" src="/pwa-icon.svg" width="32" height="32" alt="" />
+              {t('appName')}
+            </button>
+          </h1>
+          <div className="topbar-actions">
+            <button
+              type="button"
+              className="report-button"
+              onClick={openReport}
+              aria-label={t('reportProblem')}
+              title={t('reportProblem')}
+            >
+              <WarningIcon />
+            </button>
+            <button type="button" className="lang" onClick={toggleLanguage}>
+              {t('switchLanguage')}
+            </button>
+          </div>
+        </nav>
+      )}
       {body}
       {view.name === 'song' && view.video && view.clock instanceof PlayerClockBridge && (
         <MiniPlayer

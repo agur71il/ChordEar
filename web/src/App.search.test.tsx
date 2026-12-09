@@ -225,7 +225,7 @@ describe('App background playback', () => {
 
     await user.click(screen.getByRole('button', { name: 'צור אקורדים מהצליל של הלשונית (בלי מיקרופון)' }))
     expect(captureTab).toHaveBeenCalledTimes(1)
-    await waitFor(() => expect(screen.getByText('מקור: אוטומטי (מהשמעה)')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('אקורדים: אוטומטי (מהשמעה)')).toBeInTheDocument())
     expect(tab.record).toHaveBeenCalled()
     expect(record).not.toHaveBeenCalled()
     expect(screen.queryByText(/המיקרופון פועל/)).not.toBeInTheDocument()

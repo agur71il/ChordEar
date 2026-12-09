@@ -26,7 +26,10 @@ Personal, non-profit project. Free services only.
   level (RMS/peak) and the server's answer.
 
 ### Song screen
-- Round **🎤-styled back/home button**; the guitar-pick logo and the browser / Android **Back** also return home.
+- **Header:** one row with the ChordEar logo (→ home; the name is hidden below 374 px), ☆ rate, ❤️ favorite,
+  📀 play-along menu, ⋮ and ⚠️ report a problem; right under it the title, the artist with the sync status, and a
+  credit line for the chord site (linked to the sheet) and the lyrics source. Short landscape: all in one row. The
+  app's top bar (language toggle) is not shown on this screen. The browser / Android **Back** also returns home.
 - **❤️ Favorites** (also addable from the recent list with ♡) and **recent songs** (last 10) on the home screen.
 - **Long-press a line** (600 ms, vibration + toast) re-syncs the clock to that line; a tap never seeks.
   The **Re-sync** button records 5 s and re-anchors from the mic.
@@ -85,7 +88,7 @@ the device (★; rating again is allowed). If the request fails (offline, 5xx, 4
 queued in `localStorage` (`chordear.feedbackQueue`) and re-sent on the next app start or when the
 browser comes back online (`web/src/feedback/queue.ts`).
 
-**Report a problem (⚠️, every screen):** the top bar (in short landscape: the song header) has a ⚠️ button that
+**Report a problem (⚠️, every screen):** the top bar (on the song screen: its header row) has a ⚠️ button that
 sends a `report` with an optional comment plus the recent context: screen, message shown, the song on screen
 (sources, lines with chords, chord sheet URL, sites that didn't answer, how it was found), the last 20 app events,
 app version and device (`web/src/feedback/report.ts`). Reports are queued offline like ratings.
