@@ -79,6 +79,22 @@ describe('getSong', () => {
     expect(song!.sources).toEqual({ lyrics: 'lrclib', unavailable: ['tab4u'] });
   });
 
+  it('lyrics only: asks no chord site, reports nothing missing, but still serves a cached complete song', async () => {
+    const onIncomplete = vi.fn()
+    const cache = new MemoryCache<SongData>()
+    const { deps: d, tab4u, ug } = deps(LYRICS, CHORDS, { onIncomplete, cache })
+    const quick = await getSong({ ...query, lyricsOnly: true }, d)
+    expect(quick!.sources).toEqual({ lyrics: 'lrclib' })
+    expect(tab4u.fetch).not.toHaveBeenCalled()
+    expect(ug.fetch).not.toHaveBeenCalled()
+    expect(onIncomplete).not.toHaveBeenCalled()
+    expect(cache.entries.size).toBe(0)
+
+    await getSong(query, d)
+    expect(cache.entries.size).toBe(1)
+    expect((await getSong({ ...query, lyricsOnly: true }, d))!.sources).toMatchObject({ lyrics: 'lrclib', chords: 'tab4u' })
+  })
+
   it('returns plain lyric segments when no chords are found', async () => {
     const onIncomplete = vi.fn();
     const song = await getSong({ ...query, durationMs: 200_000 }, deps(LYRICS, null, { onIncomplete }).deps);

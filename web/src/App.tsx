@@ -109,6 +109,8 @@ type View =
       generating?: boolean
       /** What the chord creation listens to: the microphone or the tab's own sound. */
       generatingFrom?: 'mic' | 'tab'
+      /** Lyrics shown first; the chord sites are still being asked (the chords are added when found). */
+      chordsPending?: boolean
     }
 
 /** Where the helper ("fix the song") search applies the picked version. */
@@ -184,7 +186,13 @@ export default function App({
 
   const [helper, setHelper] = useState<HelperState | null>(null)
   const showSong = useCallback(
-    (song: SongData, clock: SyncClock, session: SongSession, extra: { video?: Video; notice?: string } = {}, autoHelper = true) => {
+    (
+      song: SongData,
+      clock: SyncClock,
+      session: SongSession,
+      extra: { video?: Video; notice?: string; chordsPending?: boolean } = {},
+      autoHelper = true,
+    ) => {
       addRecent(song)
       recordEvent('song', {
         origin: session.origin,
@@ -532,8 +540,58 @@ export default function App({
         if (!found) continue
         const { match, recording, info } = found
 
-        setView({ name: 'listening', phase: 'identifying', attempt })
-        const song = await api.getSong(match)
+        // Recognized: say which song, and look up lyrics and chords. A quick lyrics-only request runs alongside the
+        // full one, so the lyrics can start while the chord sites are still being asked.
+        setView({ name: 'loading', title: match.title, artist: match.artist })
+        const query: SongQuery = {
+          title: match.title,
+          artist: match.artist,
+          ...(match.durationMs ? { durationMs: match.durationMs } : {}),
+        }
+        const full = api.getSong(query)
+        full.catch(() => {})
+        const quick = api.getSong({ ...query, lyricsOnly: true }).catch(() => null)
+        const first = await Promise.race([
+          full.then(
+            (song) => ({ kind: 'full' as const, song }),
+            () => ({ kind: 'full' as const, song: undefined }),
+          ),
+          quick.then((song) => ({ kind: 'quick' as const, song })),
+        ])
+        if (abort.signal.aborted) return
+        const clock = new SyncClock(now)
+        clock.anchorFromRecognition(match.offsetMs, recording.startedAt)
+        // Calls made after the match (an in-flight snapshot) count too.
+        const session = newSession('mic', { ...info, recognizeCalls })
+        const lyricsFirst = first.kind === 'quick' ? first.song : null
+        if (lyricsFirst?.sources.lyrics && lyricsFirst.lines.length > 0 && !lyricsFirst.sources.chords) {
+          // Lyrics now; the chords are added to the playing song when the full request brings them.
+          showSong(lyricsFirst, clock, session, { chordsPending: true }, false)
+          recordEvent('chordsPending', { title: match.title })
+          void full
+            .catch(() => null)
+            .then((song) => {
+              const v = viewRef.current
+              // Only if the same song is still on screen as it was shown (not switched by the user meanwhile).
+              if (abort.signal.aborted || v.name !== 'song' || v.session !== session || v.song !== lyricsFirst) {
+                return
+              }
+              const withChords = song?.sources.chords && song.sources.lyrics ? song : null
+              recordEvent('chordsLater', { found: !!withChords, chords: song?.sources.chords })
+              setView((cur) =>
+                cur.name === 'song' && cur.session === session && cur.song === lyricsFirst
+                  ? { ...cur, song: withChords ?? song ?? cur.song, chordsPending: false }
+                  : cur,
+              )
+              if (withChords) {
+                addRecent(withChords)
+                runKeyMatch(session, withChords, 'auto', { recording, songStartMs: match.offsetMs, timed: true })
+              }
+            })
+          return
+        }
+        // A cached complete song comes back on the quick request too; otherwise wait for the full one.
+        const song = lyricsFirst?.sources.chords ? lyricsFirst : first.kind === 'full' && first.song !== undefined ? first.song : await full
         if (abort.signal.aborted) return
         if (!song) {
           recordEvent('listen', { outcome: 'no-song-data', title: match.title, artist: match.artist, snapshot: info.snapshot })
@@ -541,9 +599,6 @@ export default function App({
             return setView({ name: 'home', message: t('noSongData', { title: match.title, artist: match.artist }) })
           }
           // Keep the recognition's sync for whatever version the user picks in the helper search.
-          const clock = new SyncClock(now)
-          clock.anchorFromRecognition(match.offsetMs, recording.startedAt)
-          const session = newSession('mic', { ...info, recognizeCalls })
           setView({ name: 'home', message: t('noSongData', { title: match.title, artist: match.artist }) })
           return setHelper({
             query: helperQuery(match),
@@ -552,11 +607,8 @@ export default function App({
           })
         }
 
-        const clock = new SyncClock(now)
-        clock.anchorFromRecognition(match.offsetMs, recording.startedAt)
-        // Calls made after the match (an in-flight snapshot) count too.
-        const session = newSession('mic', { ...info, recognizeCalls })
-        showSong(song, clock, session)
+        // Straight to the song, even with lyrics or chords missing (the ⋮ menu offers the helper search).
+        showSong(song, clock, session, {}, false)
         // The clip that matched starts at match.offsetMs in the song: check the sheet's key against it.
         return runKeyMatch(session, song, 'auto', { recording, songStartMs: match.offsetMs, timed: true })
       }
@@ -934,7 +986,8 @@ export default function App({
             clock={view.clock}
             onBack={goHome}
             onReport={openReport}
-            notice={view.notice}
+            notice={view.notice}
+            chordsPending={view.chordsPending}
             onResync={() => void resync(view.song, view.clock, view.session)}
             onChangeSource={(id) => void changeSource(view.song, view.clock, view.session, id)}
             favorite={isFavorite(view.song)}

@@ -295,6 +295,14 @@ textarea {
   animation: toast-in 0.2s ease-out;
 }
 
+/* The same, as a screen of its own (song recognized by the mic, recent or favorite song). */
+.opening-song.inline {
+  position: static;
+  flex: 1;
+  background: none;
+  padding: 1rem 0;
+}
+
 .opening-artwork {
   width: 6rem;
   height: 6rem;
@@ -2350,4 +2358,29 @@ html:has(.mini-player:not(.collapsed)):not(:has(.keycapo-popover)) {
   .help-demo-line {
     animation-duration: 12s;
   }
+}
+
+/* Lyrics shown first: the chords are still being looked for (a small moving equalizer + text). */
+.chords-pending {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.4rem 0 0;
+  padding: 0.45rem 0.75rem;
+  border-radius: 0.6rem;
+  border: 1px solid rgb(46 196 182 / 40%);
+  background: rgb(46 196 182 / 10%);
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.equalizer.small {
+  height: 1.1rem;
+  margin: 0;
+  gap: 0.18rem;
+}
+
+.equalizer.small span {
+  width: 0.25rem;
 }

@@ -41,6 +41,8 @@ export interface SongQuery {
   chordsId?: string
   /** Exact lyrics picked in the helper search (`LyricsCandidate.id`). */
   lyricsId?: string
+  /** Quick first look: lyrics only, no chord site (the full request looks for the chords meanwhile). */
+  lyricsOnly?: boolean
 }
 
 /** `/api/search`: free text (`query`) and/or song `title` / `artist`. */

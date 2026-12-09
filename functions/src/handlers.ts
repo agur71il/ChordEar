@@ -148,7 +148,8 @@ export function parseSongRequest(body: unknown): SongRequest | null {
   const object = asObject(body);
   const names = object && parseSongNames(object);
   if (!object || !names) return null;
-  const { chordsSource, chordsId, lyricsId } = object;
+  const { chordsSource, chordsId, lyricsId, lyricsOnly } = object;
+  if (lyricsOnly !== undefined && typeof lyricsOnly !== 'boolean') return null;
   if (chordsSource !== undefined && !(CHORDS_SOURCE_IDS as readonly unknown[]).includes(chordsSource)) return null;
   if (chordsId !== undefined && (typeof chordsId !== 'string' || chordsId.length > MAX_CHORDS_ID_LENGTH || !decodeChordsId(chordsId))) {
     return null;
@@ -159,6 +160,7 @@ export function parseSongRequest(body: unknown): SongRequest | null {
     ...(chordsSource !== undefined ? { chordsSource: chordsSource as string } : {}),
     ...(chordsId !== undefined ? { chordsId: chordsId as string } : {}),
     ...(lyricsId !== undefined ? { lyricsId: lyricsId as string } : {}),
+    ...(lyricsOnly ? { lyricsOnly: true } : {}),
   };
 }
 
@@ -310,7 +312,9 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         // A song that was identified (title + artist) but is shown without lyrics or chords, or not at all, is reported
         // automatically. A source the user picked by hand (chordsSource / picked sheet or lyrics) is their own choice.
         const missing = !song ? 'both' : !song.sources.lyrics ? 'lyrics' : !song.sources.chords ? 'chords' : null;
-        if (missing && deps.onSongIncomplete && query.artist.trim() && !query.chordsSource && !query.chordsId && !query.lyricsId) {
+        // A lyrics-only request (the app's quick first look) never has chords: the full request is the one judged.
+        const picked = query.chordsSource || query.chordsId || query.lyricsId || query.lyricsOnly;
+        if (missing && deps.onSongIncomplete && query.artist.trim() && !picked) {
           await deps
             .onSongIncomplete({
               title: query.title,

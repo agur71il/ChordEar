@@ -75,6 +75,11 @@ export interface SongRequest {
   chordsId?: string;
   /** Exactly this LRCLIB track (decimal id); falls back to the automatic lookup if it fails. */
   lyricsId?: string;
+  /**
+   * The app's quick first look: lyrics only, no chord site is asked (a cached complete song is still returned).
+   * The app shows the lyrics at once while the full request looks for the chords.
+   */
+  lyricsOnly?: boolean;
 }
 
 export interface SongServiceDeps {
@@ -205,7 +210,11 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
   ]);
   const [lyricsHit, chordsHit] = await Promise.all([
     pinnedLyrics ? { result: pinnedLyrics, attempts: [] } : deps.lyrics.first(sourceQuery),
-    pinnedChords ? { result: pinnedChords, attempts: [] } : deps.chords.first(chordsQuery, query.chordsSource),
+    pinnedChords
+      ? { result: pinnedChords, attempts: [] }
+      : query.lyricsOnly
+        ? { result: null, attempts: [] }
+        : deps.chords.first(chordsQuery, query.chordsSource),
   ]);
 
   const resolved = chordsHit.result?.value;
@@ -248,14 +257,14 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
 
   const lyrics = lyricsResult && lyricsResult.value.lines.length > 0 ? lyricsResult : null;
   const chords = chordsHit.result;
-  if (!lyrics || !chords) {
+  if ((!lyrics || !chords) && !query.lyricsOnly) {
     deps.onIncomplete?.({ title: query.title, artist: query.artist, lyrics: lyricsHit.attempts, chords: chordsHit.attempts });
   }
   // A Hebrew song asked for by its transliterated names ("Yareach" / "Shlomo Artzi"): retry with the Hebrew names
   // when something is missing or the chords hardly fit the lyrics (a transliterated sheet against Hebrew lyrics).
   const latin = query.artist.trim() !== '' && !containsHebrew(`${query.title} ${query.artist}`);
   const tryHebrew = async (current: number): Promise<SongData | null> => {
-    if (!latin || !deps.findHebrewNames || pinnedLyrics || pinnedChords) return null;
+    if (!latin || !deps.findHebrewNames || pinnedLyrics || pinnedChords || query.lyricsOnly) return null;
     const hebrew = await deps.findHebrewNames(sourceQuery).catch(() => null);
     if (!hebrew) return null;
     const { findHebrewNames: _skip, ...rest } = deps;

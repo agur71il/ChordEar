@@ -14,8 +14,8 @@ Personal, non-profit project. Free services only.
 
 ### Home & top bar
 - **Top bar** (every screen except the song screen, which has its own header): the ChordEar logo (→ home),
-  💬 comments & suggestions, ❓ help, ⚠️ report a problem and the language toggle (EN / עב on phones).
-- **❓ Help** page: how to use the app, with every button of the home, song and top bar explained; a small
+  💬 comments & suggestions, ? help, ⚠️ report a problem and the language toggle (EN / עב on phones).
+- **? Help** page: how to use the app, with every button of the home, song and top bar explained; a small
   animated demo of a line lighting up with its chords, and items fading in one after another.
 - Home: 🎤 listen, 🔎 find a song, and **Surprise me** (jack-in-the-box icon that pops out of its box): opens the
   search screen with 5 random songs that have synced lyrics and chords; *Surprise me again* there draws 5 others.
@@ -26,6 +26,11 @@ Personal, non-profit project. Free services only.
 - **Progressive recognition:** snapshots at **4 s and 7 s** and the full **10 s** clip are sent one at a time;
   the first match stops the recording and opens the song. If the first 10 s window doesn't match, the app
   listens a **second window** before giving up.
+- **Lyrics first:** once recognized, the screen names the song ("finding lyrics and chords…") and two requests
+  run side by side: a quick `lyricsOnly` one (LRCLIB only, no chord site) and the full one. If the lyrics come
+  first, the song opens and plays at once with a "looking for the chords…" banner, and the chords are added to
+  the playing song (same sync) when the full request brings them. Nothing waits for a confirmation: a song with
+  lyrics or chords missing opens as is (the ⋮ menu has the helper search).
 - One **shared AudioContext** for the page, created and resumed inside the first tap (iOS Safari requirement)
   and resumed again when iOS suspends it.
 - **Silent-mic detection:** if every clip is near silence (RMS < 0.002) the app says "the mic heard almost

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
 import { ApiError } from './api/http'
-import type { Api, RecordFn, Recording } from './api/types'
+import type { Api, RecordFn, Recording, SongData } from './api/types'
 import { demoSong } from './api/demo'
 import { MicError } from './hooks/recorder'
 import { encodeWav16 } from './audio/wav'
@@ -175,7 +175,10 @@ describe('App', () => {
       const snapshot = new Blob(['4s'])
       ctl.snapshot(snapshot)
 
-      expect(await screen.findByText('מזהה…')).toBeInTheDocument()
+      // Recognized: the song is named while its lyrics and chords are looked up (no "identifying…" any more).
+      expect(await screen.findByText('מאתר מילים ואקורדים…')).toBeInTheDocument()
+      expect(screen.getByText(MATCH.title)).toBeInTheDocument()
+      expect(screen.queryByText('מזהה…')).not.toBeInTheDocument()
       expect(ctl.aborted).toBe(true)
       songLoaded(demoSong)
       expect(await screen.findByRole('heading', { name: demoSong.title })).toBeInTheDocument()
@@ -183,6 +186,58 @@ describe('App', () => {
       expect(api.recognize).toHaveBeenCalledWith(snapshot)
       expect(record).toHaveBeenCalledTimes(1)
       expect(record).toHaveBeenCalledWith(10_000, expect.any(AbortSignal), expect.objectContaining({ snapshotAtMs: [4_000, 7_000] }))
+      expect(currentLyric()).toBe('שורה שנייה כאן מודגשת')
+    })
+
+    const lyricsOnlySong: SongData = {
+      ...demoSong,
+      sources: { lyrics: 'lrclib' },
+      lines: demoSong.lines.map((l) => ({ ...l, segments: [{ text: l.text }], matched: false })),
+    }
+    const chordsOnScreen = () => document.querySelectorAll('.lyrics .chord-button').length
+
+    it('plays the lyrics at once while the chords are looked for, then adds the chords to the playing song', async () => {
+      const { ctl, record } = controllableRecord()
+      let fullLoaded: (song: SongData | null) => void = () => {}
+      const getSong = vi.fn<Api['getSong']>((q) =>
+        q.lyricsOnly ? Promise.resolve(lyricsOnlySong) : new Promise((resolve) => (fullLoaded = resolve)),
+      )
+      const { user } = setup({ recognize: vi.fn(async () => MATCH), getSong }, record)
+      await user.click(screen.getByRole('button', { name: 'האזן' }))
+      ctl.snapshot(new Blob(['4s']))
+
+      expect(await screen.findByText('מחפש אקורדים… הם יתווספו כאן ברגע שיימצאו')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: demoSong.title })).toBeInTheDocument()
+      expect(chordsOnScreen()).toBe(0)
+      expect(currentLyric()).toBe('שורה שנייה כאן מודגשת')
+      expect(screen.queryByText('לא נמצאו אקורדים לשיר הזה.')).not.toBeInTheDocument()
+      expect(getSong).toHaveBeenCalledWith({ title: MATCH.title, artist: MATCH.artist, lyricsOnly: true })
+      expect(getSong).toHaveBeenCalledWith({ title: MATCH.title, artist: MATCH.artist })
+
+      fullLoaded(demoSong)
+      await waitFor(() => expect(chordsOnScreen()).toBeGreaterThan(0))
+      expect(screen.queryByText(/מחפש אקורדים/)).not.toBeInTheDocument()
+      // Same song, same position: the chords joined the lyrics that were already playing.
+      expect(currentLyric()).toBe('שורה שנייה כאן מודגשת')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('says so when no chord site had the chords, without opening the helper search by itself', async () => {
+      const { ctl, record } = controllableRecord()
+      let fullLoaded: (song: SongData | null) => void = () => {}
+      const getSong = vi.fn<Api['getSong']>((q) =>
+        q.lyricsOnly ? Promise.resolve(lyricsOnlySong) : new Promise((resolve) => (fullLoaded = resolve)),
+      )
+      const candidates = vi.fn(async () => ({ lyrics: [], chords: [] }))
+      const { user } = setup({ recognize: vi.fn(async () => MATCH), getSong, candidates }, record)
+      await user.click(screen.getByRole('button', { name: 'האזן' }))
+      ctl.snapshot(new Blob(['4s']))
+      await screen.findByText(/מחפש אקורדים/)
+
+      fullLoaded(lyricsOnlySong)
+      expect(await screen.findByText('לא נמצאו אקורדים לשיר הזה.')).toBeInTheDocument()
+      expect(screen.queryByText(/מחפש אקורדים/)).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       expect(currentLyric()).toBe('שורה שנייה כאן מודגשת')
     })
 
@@ -311,7 +366,7 @@ describe('App', () => {
     getSong.mockImplementation(() => new Promise((r) => (resolve = r)))
 
     await user.click(within(screen.getByRole('region', { name: 'שירים אחרונים' })).getByRole('button', { name: /^Example Song/ }))
-    expect(await screen.findByText('מאתר את השיר…')).toBeInTheDocument()
+    expect(await screen.findByText('מאתר מילים ואקורדים…')).toBeInTheDocument()
     expect(screen.queryByText('מזהה…')).not.toBeInTheDocument()
     expect(screen.getByText('Artist B')).toBeInTheDocument()
     expect(getSong).toHaveBeenLastCalledWith({ title: 'Example Song', artist: 'Artist B', durationMs: englishSong.durationMs })

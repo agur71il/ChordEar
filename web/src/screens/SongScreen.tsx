@@ -28,6 +28,8 @@ interface Props {
   onChangeSource?: (sourceId: string) => void
   /** Transient message, e.g. when switching the chord source failed. */
   notice?: string
+  /** Lyrics shown first while the chord sites are still asked: a "looking for chords…" banner. */
+  chordsPending?: boolean
   favorite?: boolean
   onToggleFavorite?: () => void
   /** Sends a rating of this song together with the screen's state (position, transpose, …). */
@@ -76,6 +78,7 @@ export function SongScreen({
   onResync,
   onChangeSource,
   notice,
+  chordsPending = false,
   favorite = false,
   onToggleFavorite,
   onRate,
@@ -445,7 +448,17 @@ export function SongScreen({
           {notice}
         </p>
       )}
-      {!hasChords && (
+      {chordsPending && (
+        <p className="chords-pending" role="status">
+          <span className="equalizer small" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
+          {t('chordsPending')}
+        </p>
+      )}
+      {!hasChords && !chordsPending && (
         <p className="note">
           {song.sources.unavailable?.length
             ? t('chordSitesUnavailable', {

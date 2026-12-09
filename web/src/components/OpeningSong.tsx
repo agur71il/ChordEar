@@ -6,10 +6,12 @@ interface Props {
   artist: string
   artworkUrl?: string
   onCancel?: () => void
+  /** Covers the screen (search results stay underneath); false = the content of a screen of its own. */
+  overlay?: boolean
 }
 
-/** Covers the search screen while a picked song is looked up: which song, what is being done, and a moving sign. */
-export function OpeningSong({ title, artist, artworkUrl, onCancel }: Props) {
+/** Which song is being looked up, "finding lyrics and chords…" and a moving equalizer. */
+export function OpeningSong({ title, artist, artworkUrl, onCancel, overlay = true }: Props) {
   const { t } = useTranslation()
   const cancelRef = useRef<HTMLButtonElement>(null)
 
@@ -24,7 +26,7 @@ export function OpeningSong({ title, artist, artworkUrl, onCancel }: Props) {
   }, [onCancel])
 
   return (
-    <div className="opening-song" role="status" aria-live="polite">
+    <div className={`opening-song${overlay ? '' : ' inline'}`} role="status" aria-live="polite">
       {artworkUrl ? (
         <img className="opening-artwork" src={artworkUrl} alt="" width={96} height={96} />
       ) : (
