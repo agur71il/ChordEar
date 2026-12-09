@@ -1,6 +1,6 @@
 {
- "total": 898,
- "ok": 571,
+ "total": 900,
+ "ok": 573,
  "pending": 239,
  "rejected": 88,
  "songs": [
@@ -1938,6 +1938,13 @@
    "artist": "Israel Kamakawiwo'ole",
    "lang": "en",
    "origin": "seed",
+   "status": "ok"
+  },
+  {
+   "title": "At or With Me",
+   "artist": "Jack Johnson",
+   "lang": "en",
+   "origin": "played",
    "status": "ok"
   },
   {
@@ -5439,6 +5446,13 @@
    "lang": "he",
    "origin": "seed",
    "status": "pending"
+  },
+  {
+   "title": "מכה אפורה",
+   "artist": "מוניקה סקס",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok"
   },
   {
    "title": "בלוז ישראלי",
