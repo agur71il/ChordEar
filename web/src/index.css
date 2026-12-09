@@ -252,6 +252,107 @@ textarea {
   animation: pulse 1.2s ease-in-out infinite;
 }
 
+/* A picked search result is being looked up: the song, what is happening and a moving equalizer. */
+.opening-song {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: calc(1rem + var(--safe-top)) 1.5rem calc(1rem + var(--safe-bottom));
+  background: rgb(17 17 17 / 96%);
+  text-align: center;
+  animation: toast-in 0.2s ease-out;
+}
+
+.opening-artwork {
+  width: 6rem;
+  height: 6rem;
+  border-radius: 0.75rem;
+  object-fit: cover;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 50%);
+}
+
+.opening-artwork.placeholder {
+  display: grid;
+  place-items: center;
+  font-size: 3rem;
+  background: #222;
+}
+
+.opening-title {
+  margin: 0.4rem 0 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.opening-artist {
+  margin: 0;
+  color: var(--muted, #aaa);
+  font-size: 1.05rem;
+}
+
+.opening-status {
+  margin: 0 0 0.6rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.equalizer {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.3rem;
+  height: 2.5rem;
+  margin-top: 0.8rem;
+}
+
+.equalizer span {
+  width: 0.45rem;
+  height: 100%;
+  border-radius: 0.25rem;
+  background: var(--accent);
+  transform-origin: bottom;
+  animation: equalizer 0.9s ease-in-out infinite;
+}
+
+.equalizer span:nth-child(2) {
+  animation-delay: -0.6s;
+}
+
+.equalizer span:nth-child(3) {
+  animation-delay: -0.3s;
+}
+
+.equalizer span:nth-child(4) {
+  animation-delay: -0.75s;
+}
+
+.equalizer span:nth-child(5) {
+  animation-delay: -0.15s;
+}
+
+@keyframes equalizer {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Still moving (it says "working"), just slower. */
+  .equalizer span {
+    animation-duration: 2.4s;
+  }
+}
+
 @keyframes pulse {
   50% {
     box-shadow: 0 0 0 1.5rem rgb(46 196 182 / 15%);

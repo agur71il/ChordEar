@@ -13,6 +13,7 @@ import {
   type SpeechRecognitionCtor,
 } from '../speech'
 import { recordEvent } from '../feedback/events'
+import { OpeningSong } from '../components/OpeningSong'
 import { pickSurprise, SURPRISE_COUNT } from '../surprise'
 
 interface Props {
@@ -32,6 +33,8 @@ interface Props {
   message?: string
   /** Id of the result being opened (the list is disabled meanwhile). */
   opening?: string
+  /** Stops opening that result (the ✕ of the "finding lyrics and chords" overlay). */
+  onCancelOpen?: () => void
   /** Speech recognizer (injectable for tests); null hides the 🎙️ button. */
   speech?: SpeechRecognitionCtor | null
 }
@@ -59,6 +62,7 @@ export function SearchScreen({
   errorMessage,
   message,
   opening,
+  onCancelOpen,
   speech = getSpeechRecognition(),
 }: Props) {
   const { t, i18n } = useTranslation()
@@ -73,6 +77,8 @@ export function SearchScreen({
   const [speechTip, setSpeechTip] = useState(false)
   const [speechLang, setSpeechLang] = useState<SpeechLang>(() => loadSpeechLang(i18n.language))
   const [missing, setMissing] = useState(false)
+  const openingResult =
+    opening !== undefined && state.name === 'done' ? state.results.find((r) => r.id === opening) : undefined
   const titleRef = useRef<HTMLInputElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const requestRef = useRef(0)
@@ -396,6 +402,14 @@ export function SearchScreen({
           </button>
         )}
       </section>
+      {openingResult && (
+        <OpeningSong
+          title={openingResult.title}
+          artist={openingResult.artist}
+          {...(openingResult.artworkUrl ? { artworkUrl: openingResult.artworkUrl } : {})}
+          {...(onCancelOpen ? { onCancel: onCancelOpen } : {})}
+        />
+      )}
     </main>
   )
 }

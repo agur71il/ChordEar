@@ -54,6 +54,33 @@ describe('App search', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('shows the picked song and "finding lyrics and chords" until it opens; cancel goes back to the results', async () => {
+    let resolve: (song: SongData) => void = () => {}
+    const getSong = vi.fn<Api['getSong']>(() => new Promise((r) => (resolve = r)))
+    const { user } = setup({ getSong })
+    await user.click(screen.getByRole('button', { name: 'חיפוש שיר' }))
+    await user.type(await screen.findByRole('searchbox', { name: 'שיר' }), 'שיר{Enter}')
+    await user.click(await screen.findByRole('button', { name: new RegExp(result.title) }))
+
+    const status = (await screen.findByText('מאתר מילים ואקורדים…')).closest<HTMLElement>('[role="status"]')!
+    expect(status).toHaveTextContent(result.title)
+    expect(status).toHaveTextContent(result.artist)
+    expect(status).toHaveTextContent('מאתר מילים ואקורדים…')
+    await user.click(within(status).getByRole('button', { name: 'ביטול' }))
+    expect(screen.queryByText('מאתר מילים ואקורדים…')).not.toBeInTheDocument()
+    // The late answer of the cancelled lookup doesn't open the song.
+    resolve(demoSong)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(screen.getByRole('button', { name: new RegExp(result.title) })).toBeEnabled()
+    expect(screen.queryByRole('heading', { name: demoSong.title, level: 1 })).not.toBeInTheDocument()
+
+    // Opening again: the song shows, and the overlay is gone.
+    getSong.mockImplementation(async () => demoSong)
+    await user.click(screen.getByRole('button', { name: new RegExp(result.title) }))
+    expect(await screen.findByRole('heading', { name: demoSong.title, level: 1 })).toBeInTheDocument()
+    expect(screen.queryByText('מאתר מילים ואקורדים…')).not.toBeInTheDocument()
+  })
+
   it('opens the helper search by itself when the song has chords but no lyrics', async () => {
     const chordsOnly: SongData = { ...demoSong, sources: { chords: 'tab4u' } }
     const { user } = setup({ getSong: vi.fn(async () => chordsOnly) })

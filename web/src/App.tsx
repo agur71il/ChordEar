@@ -643,6 +643,11 @@ export default function App({
     [api, startSong, errorMessage],
   )
 
+  const cancelOpen = useCallback(() => {
+    abortRef.current?.abort()
+    setView((v) => (v.name === 'search' ? { ...v, opening: undefined } : v))
+  }, [])
+
   const closeHelper = useCallback(() => setHelper(null), [])
 
   const applyHelper = useCallback(
@@ -884,6 +889,7 @@ export default function App({
             initial={view.initial}
             autoRun={view.autoRun}
             opening={view.opening}
+            onCancelOpen={cancelOpen}
             message={view.message}
             onOpen={(result, play) => void openResult(result, play)}
             onHelper={
@@ -941,7 +947,7 @@ export default function App({
           />
         )
     }
-  }, [view, api, listen, search, goHome, resync, recent, openRecent, removeRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, sendGeneralFeedback, toggleGenerate, captureTab, openReport])
+  }, [view, api, listen, search, goHome, resync, recent, openRecent, removeRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, sendGeneralFeedback, toggleGenerate, captureTab, openReport, cancelOpen])
 
   return (
     <div className="app">
