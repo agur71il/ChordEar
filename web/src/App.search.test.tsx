@@ -64,6 +64,22 @@ describe('App search', () => {
     expect(screen.getByRole('button', { name: 'תפתיע אותי שוב' })).toBeInTheDocument()
   })
 
+  it('after playing a surprise song, the home screen reopens that surprise list without a new draw', async () => {
+    const pooled: SearchResult = { ...result, id: 'surprise:k1', source: 'surprise' }
+    const others = Array.from({ length: 4 }, (_, i) => ({ ...pooled, id: `surprise:o${i}`, title: `Other ${i}` }))
+    const { api, user } = setup({ surprise: vi.fn(async () => [pooled, ...others]) })
+    expect(screen.queryByRole('button', { name: '↩ ההפתעה הקודמת' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'תפתיע אותי' }))
+    await user.click(await screen.findByRole('button', { name: new RegExp(`^${result.title}`) }))
+    expect(await screen.findByRole('heading', { name: demoSong.title, level: 1 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'ChordEar – מסך הבית' }))
+
+    await user.click(await screen.findByRole('button', { name: '↩ ההפתעה הקודמת' }))
+    expect(screen.getByRole('button', { name: /^Other 3/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: new RegExp(`^${result.title}`) })).toHaveTextContent('ניגנת')
+    expect(api.surprise).toHaveBeenCalledTimes(1)
+  })
+
   it('shows the picked song and "finding lyrics and chords" until it opens; cancel goes back to the results', async () => {
     let resolve: (song: SongData) => void = () => {}
     const getSong = vi.fn<Api['getSong']>(() => new Promise((r) => (resolve = r)))

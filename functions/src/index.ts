@@ -13,7 +13,7 @@ import { createSearchService } from './searchService';
 import { createDefaultSongDeps } from './songService';
 import { createVideoListService, createVideoService } from './videoService';
 import { BlockList } from './blockedSites';
-import { addPlayed, addRating, poolKey, sampleSurprise } from './surprisePool';
+import { addPlayed, addRating, createSurpriseSampler, poolKey } from './surprisePool';
 import { FirestorePoolStore } from './surpriseStore';
 
 let handlers: Handlers | undefined;
@@ -35,6 +35,8 @@ function getHandlers(): Handlers {
     const songDeps = createDefaultSongDeps(cache, blockList);
     const poolStore = new FirestorePoolStore(db);
     const pooled = new Set<string>();
+    // The pool's song list is read once per instance (and every few hours), not on every draw.
+    const surprise = createSurpriseSampler({ store: poolStore });
     handlers = createHandlers({
       recognizer: createDefaultRecognitionChain(),
       song: {
@@ -58,7 +60,7 @@ function getHandlers(): Handlers {
         log: (message, data) => logger.warn(message, data),
       }),
       ...createDefaultLimiters(),
-      surprise: ({ lang, exclude }) => sampleSurprise({ store: poolStore }, lang, 5, exclude),
+      surprise: ({ lang, exclude }) => surprise(lang, 5, exclude),
       // Songs users play join the pool from the data they were served: no extra request to any site.
       onSongServed: async (song) => {
         const key = poolKey(song.title, song.artist);

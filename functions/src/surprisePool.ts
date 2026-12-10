@@ -38,6 +38,8 @@ export interface PoolStore {
   create(key: string, entry: PoolEntry): Promise<boolean>;
   /** Up to `limit` entries with `status` (and `lang`), in `rand` order starting at `from` (wrapping around). */
   query(filter: { status: PoolStatus; lang?: Lang }, from: number, limit: number): Promise<{ key: string; entry: PoolEntry }[]>;
+  /** All checked songs (names only): one read of the pool for "Surprise me". */
+  listOk(): Promise<PoolSong[]>;
   /** Read-modify-write of one entry (a transaction on Firestore). */
   update(key: string, change: (entry: PoolEntry | null) => PoolEntry | null): Promise<void>;
 }
@@ -101,39 +103,76 @@ export async function addRating(deps: PoolDeps, song: { title: string; artist: s
   await deps.store.update(poolKey(song.title, song.artist), (entry) => (entry ? applyRating(entry, ratings) : null));
 }
 
-const toResult = (key: string, e: PoolEntry): SearchResult => ({
-  id: `surprise:${key}`,
-  title: e.title,
-  artist: e.artist,
-  lang: e.lang,
+export interface PoolSong {
+  key: string;
+  title: string;
+  artist: string;
+  lang: Lang;
+}
+
+const toResult = (s: PoolSong): SearchResult => ({
+  id: `surprise:${s.key}`,
+  title: s.title,
+  artist: s.artist,
+  lang: s.lang,
   source: 'surprise',
   available: { chords: true, lyrics: 'synced' },
 });
 
-/**
- * `count` random checked songs, mostly in `lang` (3 of 5), skipping the previous draw (`exclude`: result ids).
- * Fewer when the pool is small.
- */
-export async function sampleSurprise(deps: PoolDeps, lang: Lang, count = 5, exclude: readonly string[] = []): Promise<SearchResult[]> {
-  const { random = Math.random } = deps;
-  const skip = new Set(exclude.map((id) => id.replace(/^surprise:/, '')));
-  const pick = async (l: Lang, n: number) => {
-    if (n <= 0) return [];
-    const rows = await deps.store.query({ status: 'ok', lang: l }, random(), n + skip.size);
-    return rows.filter((r) => !skip.has(r.key)).slice(0, n);
-  };
-  const ownCount = Math.ceil((count * 3) / 5);
-  const other: Lang = lang === 'he' ? 'en' : 'he';
-  const own = await pick(lang, ownCount);
-  const rest = await pick(other, count - own.length);
-  // Too few of the other language: fill up from the own one.
-  const more = own.length + rest.length < count ? (await pick(lang, count)).filter((r) => !own.some((o) => o.key === r.key)) : [];
-  const all = [...own, ...rest, ...more].slice(0, count);
-  for (let i = all.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [all[i], all[j]] = [all[j]!, all[i]!];
+/** `count` items picked at random (a partial Fisher–Yates shuffle). */
+function pickRandom<T>(items: readonly T[], count: number, random: () => number): T[] {
+  const out = [...items];
+  const n = Math.min(count, out.length);
+  for (let i = 0; i < n; i++) {
+    const j = i + Math.floor(random() * (out.length - i));
+    [out[i], out[j]] = [out[j]!, out[i]!];
   }
-  return all.map((r) => toResult(r.key, r.entry));
+  return out.slice(0, n);
+}
+
+/**
+ * `count` songs drawn at random from the whole list, mostly in `lang` (3 of 5), skipping `exclude` (result ids of
+ * earlier draws) while enough others are left. Fewer when the list is small.
+ */
+export function drawSurprise(
+  songs: readonly PoolSong[],
+  lang: Lang,
+  count = 5,
+  exclude: readonly string[] = [],
+  random: () => number = Math.random,
+): SearchResult[] {
+  const skip = new Set(exclude.map((id) => id.replace(/^surprise:/, '')));
+  const fresh = songs.filter((s) => !skip.has(s.key));
+  const pool = fresh.length >= count ? fresh : songs;
+  const ownCount = Math.ceil((count * 3) / 5);
+  const own = pickRandom(pool.filter((s) => s.lang === lang), ownCount, random);
+  const rest = pickRandom(pool.filter((s) => s.lang !== lang), count - own.length, random);
+  // Too few of the other language: fill up from the own one.
+  const more = pickRandom(pool.filter((s) => s.lang === lang && !own.includes(s)), count - own.length - rest.length, random);
+  return pickRandom([...own, ...rest, ...more], count, random).map(toResult);
+}
+
+/** How long a server instance keeps its copy of the pool (songs added or taken out show up after this). */
+export const POOL_LIST_TTL_MS = 6 * 60 * 60_000;
+
+/**
+ * "Surprise me" for one server instance: the checked songs are read once (one Firestore query) and kept in memory,
+ * so each draw picks from the whole pool without reading it again.
+ */
+export function createSurpriseSampler(deps: PoolDeps & { ttlMs?: number }) {
+  const { random = Math.random, now = Date.now, ttlMs = POOL_LIST_TTL_MS } = deps;
+  let cached: { at: number; songs: Promise<PoolSong[]> } | null = null;
+  return async (lang: Lang, count = 5, exclude: readonly string[] = []): Promise<SearchResult[]> => {
+    if (!cached || now() - cached.at > ttlMs) {
+      const entry = { at: now(), songs: deps.store.listOk() };
+      cached = entry;
+      // A failed read is not kept: the next draw tries again.
+      entry.songs.catch(() => {
+        if (cached === entry) cached = null;
+      });
+    }
+    return drawSurprise(await cached.songs, lang, count, exclude, random);
+  };
 }
 
 /** Adds seed songs that are not in the pool yet (existing entries, e.g. played or rated ones, are kept). */
@@ -218,6 +257,11 @@ export class MemoryPoolStore implements PoolStore {
     const start = rows.findIndex(([, e]) => e.rand >= from);
     const ordered = start < 0 ? rows : [...rows.slice(start), ...rows.slice(0, start)];
     return ordered.slice(0, limit).map(([key, entry]) => ({ key, entry }));
+  }
+  async listOk() {
+    return [...this.entries]
+      .filter(([, e]) => e.status === 'ok')
+      .map(([key, e]) => ({ key, title: e.title, artist: e.artist, lang: e.lang }));
   }
   async update(key: string, change: (entry: PoolEntry | null) => PoolEntry | null) {
     const next = change(this.entries.get(key) ?? null);

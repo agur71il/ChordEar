@@ -52,6 +52,14 @@ export class FirestorePoolStore implements PoolStore {
     return rows;
   }
 
+  async listOk() {
+    const snap = await this.col().where('status', '==', 'ok').select('title', 'artist', 'lang').get();
+    return snap.docs.map((d) => {
+      const { title, artist, lang } = d.data() as Pick<PoolEntry, 'title' | 'artist' | 'lang'>;
+      return { key: d.id, title, artist, lang };
+    });
+  }
+
   async update(key: string, change: (entry: PoolEntry | null) => PoolEntry | null) {
     const db = this.getDb();
     const ref = this.col().doc(docId(key));

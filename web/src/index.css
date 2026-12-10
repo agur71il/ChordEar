@@ -1539,6 +1539,26 @@ html:has(.keycapo-popover) {
   gap: 0.4rem;
 }
 
+/* "Surprise me again" and paging through the kept draws. */
+.surprise-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.surprise-nav {
+  min-height: var(--tap);
+}
+
+/* Home: "Previous surprise", a smaller button under "Surprise me". */
+.previous-surprise-button {
+  min-height: var(--tap);
+  margin-top: -0.4rem;
+  font-size: 0.9rem;
+}
+
 /* Home: "Surprise me" with a jack-in-the-box that pops out of its box. */
 .surprise-home-button {
   display: inline-flex;
@@ -1815,6 +1835,12 @@ html:has(.keycapo-popover) {
 
 .result-available .badge.off {
   color: var(--muted);
+}
+
+/* Opened before from this "Surprise me" list. */
+.result-available .badge.played {
+  color: #3ccf6e;
+  border-color: #3ccf6e;
 }
 
 .result-title {
@@ -2444,42 +2470,70 @@ html:has(.mini-player:not(.collapsed)):not(:has(.keycapo-popover)) {
   position: absolute;
   inset-inline: 0;
   top: 50%;
-  height: 0.5rem;
+  height: 0.6rem;
   transform: translateY(-50%);
   border-radius: 999px;
-  background: linear-gradient(90deg, #d9363e 0%, #f2b632 35%, #3ccf6e 45%, #3ccf6e 55%, #f2b632 65%, #d9363e 100%);
-  opacity: 0.55;
+  background: linear-gradient(90deg, #ff4d55 0%, #ffc23d 35%, #3ce07a 45%, #3ce07a 55%, #ffc23d 65%, #ff4d55 100%);
 }
 
-.tuner-center {
+.tuner-tick {
   position: absolute;
-  left: 50%;
-  top: 0.2rem;
-  bottom: 0.2rem;
+  top: 0.55rem;
+  bottom: 0.55rem;
   width: 2px;
   background: #e9e9e9;
   transform: translateX(-50%);
 }
 
-.tuner-needle {
+.tuner-center {
   position: absolute;
+  left: 50%;
   top: 0;
   bottom: 0;
-  width: 0.35rem;
-  border-radius: 999px;
+  width: 3px;
   background: #fff;
-  box-shadow: 0 0 10px rgb(255 255 255 / 60%);
   transform: translateX(-50%);
-  transition: inset-inline-start 0.15s ease-out, background-color 0.25s;
+}
+
+.tuner-flat,
+.tuner-sharp {
+  position: absolute;
+  top: -0.35rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #e9e9e9;
+}
+
+.tuner-flat {
+  left: 0;
+}
+
+.tuner-sharp {
+  right: 0;
+}
+
+/* A clear, solid needle that glides (the readings are also smoothed). */
+.tuner-needle {
+  position: absolute;
+  top: -0.15rem;
+  bottom: -0.15rem;
+  width: 0.55rem;
+  border-radius: 999px;
+  border: 2px solid #111;
+  background: #fff;
+  box-shadow: 0 0 8px rgb(255 255 255 / 70%);
+  transform: translateX(-50%);
+  transition: inset-inline-start 0.3s ease-out, background-color 0.25s;
 }
 
 .tuner-display.in-tune .tuner-needle {
-  background: #3ccf6e;
-  box-shadow: 0 0 14px rgb(60 207 110 / 80%);
+  background: #3ce07a;
+  box-shadow: 0 0 14px rgb(60 224 122 / 90%);
 }
 
-.tuner-display.idle .tuner-needle {
-  opacity: 0.25;
+.tuner-display.high .tuner-needle,
+.tuner-display.low .tuner-needle {
+  background: #ffc23d;
 }
 
 .tuner-hint {

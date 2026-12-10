@@ -5,9 +5,11 @@ import {
   addPlayed,
   addRating,
   checkNextSeed,
+  createSurpriseSampler,
+  drawSurprise,
   MemoryPoolStore,
+  POOL_LIST_TTL_MS,
   poolKey,
-  sampleSurprise,
   seedPool,
   type PoolEntry,
 } from './surprisePool';
@@ -55,25 +57,63 @@ describe('surprise pool', () => {
     expect(store.entries.size).toBe(1);
   });
 
-  it('samples 3 songs in the UI language and 2 in the other, only checked ones, skipping the previous draw', async () => {
+  it('draws 3 songs in the UI language and 2 in the other from the whole list, only checked ones, skipping earlier draws', async () => {
     const store = new MemoryPoolStore();
     for (let i = 0; i < 6; i++) await store.put(`he${i}`, entry({ title: `he${i}`, rand: i / 10 }));
     for (let i = 0; i < 6; i++) await store.put(`en${i}`, entry({ title: `en${i}`, lang: 'en', rand: i / 10 }));
     await store.put('heP', entry({ title: 'pending', status: 'pending' }));
-    const first = await sampleSurprise({ store, random }, 'he');
+    const songs = await store.listOk();
+    const first = drawSurprise(songs, 'he', 5, [], random);
     expect(first).toHaveLength(5);
     expect(first.filter((r) => r.lang === 'he')).toHaveLength(3);
     expect(first.every((r) => r.source === 'surprise' && r.title !== 'pending')).toBe(true);
-    const second = await sampleSurprise({ store, random }, 'he', 5, first.map((r) => r.id));
+    const second = drawSurprise(songs, 'he', 5, first.map((r) => r.id), random);
     expect(second.filter((r) => first.some((f) => f.id === r.id))).toEqual([]);
+    // Too few left after skipping: the whole list again.
+    expect(drawSurprise(songs, 'he', 5, [...first, ...second].map((r) => r.id), random)).toHaveLength(5);
   });
 
-  it('fills up from the other language when one is short', async () => {
-    const store = new MemoryPoolStore();
-    for (let i = 0; i < 6; i++) await store.put(`en${i}`, entry({ title: `en${i}`, lang: 'en', rand: i / 10 }));
-    expect(await sampleSurprise({ store, random }, 'en')).toHaveLength(5);
+  it('draws from the whole list, not the same neighbours each time', () => {
+    const songs = Array.from({ length: 200 }, (_, i) => ({ key: `en${i}`, title: `en${i}`, artist: 'a', lang: 'en' as const }));
+    const seen = new Set<string>();
+    let together = 0;
+    for (let i = 0; i < 100; i++) {
+      const ids = drawSurprise(songs, 'en', 5, [], random).map((r) => r.id);
+      ids.forEach((id) => seen.add(id));
+      if (ids.includes('surprise:en1') && ids.includes('surprise:en2')) together++;
+    }
+    expect(seen.size).toBeGreaterThan(150);
+    expect(together).toBeLessThan(3);
+  });
+
+  it('fills up from the other language when one is short', () => {
+    const songs = Array.from({ length: 6 }, (_, i) => ({ key: `en${i}`, title: `en${i}`, artist: 'a', lang: 'en' as const }));
+    expect(drawSurprise(songs, 'en', 5, [], random)).toHaveLength(5);
     // No Hebrew songs yet: all 5 come from English.
-    expect(await sampleSurprise({ store, random }, 'he')).toHaveLength(5);
+    expect(drawSurprise(songs, 'he', 5, [], random)).toHaveLength(5);
+  });
+
+  it('reads the pool once per instance and again after a few hours (or after a failed read)', async () => {
+    const store = new MemoryPoolStore();
+    for (let i = 0; i < 6; i++) await store.put(`en${i}`, entry({ title: `en${i}`, lang: 'en' }));
+    let reads = 0;
+    let fail = true;
+    const listOk = store.listOk.bind(store);
+    store.listOk = async () => {
+      reads++;
+      if (fail) throw new Error('firestore down');
+      return listOk();
+    };
+    let time = 0;
+    const surprise = createSurpriseSampler({ store, random, now: () => time });
+    await expect(surprise('en')).rejects.toThrow('firestore down');
+    fail = false;
+    expect(await surprise('en')).toHaveLength(5);
+    await surprise('he');
+    expect(reads).toBe(2);
+    time += POOL_LIST_TTL_MS + 1;
+    await surprise('en');
+    expect(reads).toBe(3);
   });
 
   it('checks a waiting seed song: accepted, retried while sites are busy, or given up', async () => {

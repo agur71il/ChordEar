@@ -60,7 +60,7 @@ function setup(props: Partial<Parameters<typeof SearchScreen>[0]> = {}) {
   const search = vi.fn(async () => [result])
   const onOpen = vi.fn()
   const onHelper = vi.fn()
-  render(
+  const { unmount } = render(
     <SearchScreen
       search={search}
       onOpen={onOpen}
@@ -71,7 +71,7 @@ function setup(props: Partial<Parameters<typeof SearchScreen>[0]> = {}) {
       {...props}
     />,
   )
-  return { search, onOpen, onHelper, user: userEvent.setup() }
+  return { search, onOpen, onHelper, unmount, user: userEvent.setup() }
 }
 
 describe('SearchScreen', () => {
@@ -123,6 +123,36 @@ describe('SearchScreen', () => {
     setup({ fetchSurprise: vi.fn(async () => Promise.reject(new Error('offline'))), autoSurprise: true })
     expect(await screen.findByText(/5 שירים אקראיים/)).toBeInTheDocument()
     expect(within(screen.getByRole('list')).getAllByRole('button')).toHaveLength(5)
+  })
+
+  it('keeps the last surprise lists on the device: page back to them, reopen the last one later without a request', async () => {
+    const pool = (n: number) =>
+      Array.from({ length: 5 }, (_, i) => ({ id: `surprise:k${n}${i}`, title: `Pool ${n}${i}`, artist: 'A', lang: 'en' as const, source: 'surprise' as const }))
+    const fetchSurprise = vi.fn().mockResolvedValueOnce(pool(1)).mockResolvedValueOnce(pool(2)).mockResolvedValueOnce(pool(3))
+    const { user, onOpen, unmount } = setup({ fetchSurprise, autoSurprise: true })
+    expect(await screen.findByText('Pool 10')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'ההפתעה הקודמת' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'תפתיע אותי שוב' }))
+    await user.click(await screen.findByText('Pool 21'))
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'surprise:k21' }), false)
+
+    await user.click(screen.getByRole('button', { name: 'ההפתעה הקודמת' }))
+    expect(screen.getByText('Pool 10')).toBeInTheDocument()
+    expect(screen.getByText('הפתעה קודמת – בחר עוד שיר')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'ההפתעה הבאה' }))
+    expect(screen.getByText('Pool 21').closest('button')).toHaveTextContent('ניגנת')
+    expect(screen.getByText('Pool 20').closest('button')).not.toHaveTextContent('ניגנת')
+    expect(fetchSurprise).toHaveBeenCalledTimes(2)
+
+    // Later (e.g. after playing a song): the home screen's "Previous surprise" shows the last list, no request.
+    unmount()
+    setup({ fetchSurprise, previousSurprise: true })
+    expect(screen.getByText('Pool 21').closest('button')).toHaveTextContent('ניגנת')
+    expect(fetchSurprise).toHaveBeenCalledTimes(2)
+    // A new draw skips the songs of the kept lists.
+    await user.click(screen.getByRole('button', { name: 'תפתיע אותי שוב' }))
+    expect(await screen.findByText('Pool 30')).toBeInTheDocument()
+    expect(fetchSurprise).toHaveBeenLastCalledWith({ lang: 'he', exclude: [...pool(2), ...pool(1)].map((r) => r.id) })
   })
 
   it('searches song + singer and opens a result, playing it when the toggle is on', async () => {

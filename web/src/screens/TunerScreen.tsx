@@ -11,14 +11,24 @@ interface Props {
 }
 
 /** Readings of the last moment are combined (median) so the needle doesn't jitter; older ones are dropped. */
-const SMOOTH_MS = 400
-const SMOOTH_COUNT = 5
+const SMOOTH_MS = 700
+const SMOOTH_COUNT = 7
+/** A new reading this far (cents) from the current one is another note: start over instead of averaging. */
+const NEW_NOTE_CENTS = 80
+/** The needle moves only part of the way to each new reading (≈15 a second), so it glides instead of jumping. */
+const GLIDE = 0.3
 /** After the string stops ringing, the last reading stays this long. */
 const HOLD_MS = 1500
 /** A string vibrates on screen while it is heard (and this long after). */
 const RINGING_MS = 300
-/** Readings in a row needed to call a string tuned (or no longer tuned), so a passing value doesn't flip it. */
+/** In-tune readings in a row needed to turn a string green. */
 const STEADY_FRAMES = 3
+/**
+ * A green string stays green when played again (the pluck's first moment is a bit sharp, small wobbles); only a clear
+ * drift – more than DRIFT_CENTS off for about a second – turns it grey.
+ */
+const DRIFT_CENTS = 15
+const DRIFT_FRAMES = 12
 
 interface Reading {
   hz: number
@@ -29,6 +39,8 @@ const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b)
   return sorted[Math.floor(sorted.length / 2)]!
 }
+
+const centsApart = (a: number, b: number) => Math.abs(1200 * Math.log2(a / b))
 
 const targetFor = (hz: number, locked: GuitarString | null) =>
   locked ? { string: locked, cents: centsBetween(hz, locked.hz) } : nearestString(hz)
@@ -48,8 +60,10 @@ export function TunerScreen({ input, onClose }: Props) {
   /** Strings whose last steady reading was in tune (green); others are grey. */
   const [tuned, setTuned] = useState<Record<number, boolean>>({})
   const recent = useRef<Reading[]>([])
+  /** The reading the needle shows: it glides towards the smoothed one. */
+  const shown = useRef<number | null>(null)
   const lastHeard = useRef(-Infinity)
-  const steady = useRef<{ string: number; inTune: boolean; frames: number } | null>(null)
+  const steady = useRef<{ string: number; inTune: number; drift: number } | null>(null)
   const lockedRef = useRef<GuitarString | null>(null)
   useEffect(() => {
     lockedRef.current = locked
@@ -64,25 +78,31 @@ export function TunerScreen({ input, onClose }: Props) {
       const pitch = detectPitch(samples, sampleRate)
       recent.current = recent.current.filter((r) => now - r.at < SMOOTH_MS)
       if (pitch && pitch.clarity > 0.7) {
+        const last = recent.current[recent.current.length - 1]
+        if (last && centsApart(pitch.hz, last.hz) > NEW_NOTE_CENTS) recent.current = []
         recent.current = [...recent.current, { hz: pitch.hz, at: now }].slice(-SMOOTH_COUNT)
         const hz = median(recent.current.map((r) => r.hz))
+        const before = shown.current
+        const glided = before === null || centsApart(hz, before) > NEW_NOTE_CENTS ? hz : before * (hz / before) ** GLIDE
+        shown.current = glided
         lastHeard.current = now
-        setReading({ hz, at: now })
+        setReading({ hz: glided, at: now })
         setRinging(true)
-        // A string turns green once it stays in tune for a few readings, and grey again once it stays off.
+        // Green after a few in-tune readings; grey again only after a clear, lasting drift.
         const target = targetFor(hz, lockedRef.current)
-        const inTune = Math.abs(target.cents) <= IN_TUNE_CENTS
-        const s = steady.current
-        steady.current =
-          s && s.string === target.string.number && s.inTune === inTune
-            ? { ...s, frames: s.frames + 1 }
-            : { string: target.string.number, inTune, frames: 1 }
-        if (steady.current.frames >= STEADY_FRAMES) {
-          const number = target.string.number
-          setTuned((prev) => (Boolean(prev[number]) === inTune ? prev : { ...prev, [number]: inTune }))
+        const number = target.string.number
+        const off = Math.abs(target.cents)
+        const s = steady.current?.string === number ? steady.current : { string: number, inTune: 0, drift: 0 }
+        steady.current = {
+          string: number,
+          inTune: off <= IN_TUNE_CENTS ? s.inTune + 1 : 0,
+          drift: off > DRIFT_CENTS ? s.drift + 1 : 0,
         }
+        if (steady.current.inTune >= STEADY_FRAMES) setTuned((prev) => (prev[number] ? prev : { ...prev, [number]: true }))
+        if (steady.current.drift >= DRIFT_FRAMES) setTuned((prev) => (prev[number] ? { ...prev, [number]: false } : prev))
       } else {
         if (now - lastHeard.current > RINGING_MS) setRinging(false)
+        if (now - lastHeard.current > HOLD_MS) shown.current = null
         setReading((r) => (r && now - r.at > HOLD_MS ? null : r))
       }
     })
@@ -152,7 +172,12 @@ export function TunerScreen({ input, onClose }: Props) {
             </p>
             <div className="tuner-gauge" aria-hidden="true">
               <span className="tuner-scale" />
+              {[-25, 25].map((c) => (
+                <span key={c} className="tuner-tick" style={{ left: `${50 + c}%` }} />
+              ))}
               <span className="tuner-center" />
+              <span className="tuner-flat">♭</span>
+              <span className="tuner-sharp">♯</span>
               <span className="tuner-needle" style={{ insetInlineStart: `${50 + needle}%` }} />
             </div>
             <p className="tuner-hint">
@@ -188,7 +213,8 @@ export function TunerScreen({ input, onClose }: Props) {
         </div>
         {[...STANDARD_TUNING].reverse().map((s) => {
           const active = ringing && target?.string === s
-          const state = active ? (inTune ? 'in-tune' : 'off') : tuned[s.number] ? 'tuned' : 'idle'
+          // A green string stays green while played again; the needle shows any small wobble.
+          const state = active ? (inTune || tuned[s.number] ? 'in-tune' : 'off') : tuned[s.number] ? 'tuned' : 'idle'
           return (
             <button
               key={s.number}

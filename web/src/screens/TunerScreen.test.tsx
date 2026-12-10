@@ -44,10 +44,12 @@ describe('TunerScreen', () => {
     expect(announced()).toHaveTextContent('גבוה מדי – מיתר 5 (A): לשחרר')
     expect(status()).not.toHaveAttribute('aria-live')
 
-    // Low E, a bit flat, then right on.
+    // Low E, a bit flat, then right on (the needle glides there over a moment).
     for (let i = 0; i < 5; i++) mic.send(pluck(80))
     expect(status()).toHaveTextContent(/נמוך ב-\d+ סנט – הדק מעט את המיתר/)
-    for (let i = 0; i < 5; i++) mic.send(pluck(82.41))
+    mic.send(pluck(82.41))
+    expect(status()).not.toHaveClass('in-tune')
+    for (let i = 0; i < 12; i++) mic.send(pluck(82.41))
     expect(status()).toHaveTextContent('מכוון ✓ (מיתר 6 – E)')
     expect(status()).toHaveClass('in-tune')
 
@@ -55,13 +57,13 @@ describe('TunerScreen', () => {
     expect(mic.stopped).toBe(true)
   })
 
-  it('strings start grey, turn green once tuned and stay so, and go grey again when they drift off', async () => {
+  it('strings start grey, turn green once tuned and stay green when played again, and go grey after a clear drift', async () => {
     const { mic, input } = fakeMic()
     render(<TunerScreen input={input} onClose={() => {}} />)
     await waitFor(() => expect(announced()).toHaveTextContent('נגן מיתר…'))
-    // Each string rings for a moment (the readings are smoothed over the last 5).
-    const play = (samples: Float32Array) => {
-      for (let i = 0; i < 6; i++) mic.send(samples)
+    // Each string rings for a moment (about 6 readings; a second is about 15).
+    const play = (samples: Float32Array, frames = 6) => {
+      for (let i = 0; i < frames; i++) mic.send(samples)
     }
     const row = (number: number, name: string) => screen.getByRole('button', { name: `מיתר ${number} – ${name}` })
     for (const [n, name] of [[6, 'E'], [5, 'A'], [1, 'E']] as const) expect(row(n, name)).toHaveClass('idle')
@@ -79,8 +81,17 @@ describe('TunerScreen', () => {
     play(pluck(196))
     expect(row(5, 'A')).toHaveClass('idle')
 
-    // The low E drifts flat: back to grey.
-    play(pluck(79))
+    // The tuned low E played again, a little sharp (as a fresh pluck is): it stays green.
+    play(pluck(82.41 * 2 ** (10 / 1200)), 20)
+    expect(row(6, 'E')).toHaveClass('in-tune', 'on')
+    play(pluck(196))
+    expect(row(6, 'E')).toHaveClass('tuned')
+
+    // Clearly flat for a short moment: still green; for about a second: back to grey.
+    play(pluck(79), 4)
+    play(pluck(196))
+    expect(row(6, 'E')).toHaveClass('tuned')
+    play(pluck(79), 15)
     play(pluck(196))
     expect(row(6, 'E')).toHaveClass('idle')
     expect(screen.queryByText('הגיטרה מכוונת 🎸')).not.toBeInTheDocument()

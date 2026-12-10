@@ -100,3 +100,53 @@ export function pickSurprise(
   }
   return shuffled(picked, random).map(toResult)
 }
+
+/** One "Surprise me" draw, kept on the device so the list can be opened again later (no new request). */
+export interface SurpriseDraw {
+  at: number
+  results: SearchResult[]
+  /** Ids of the songs opened from this list. */
+  played: string[]
+}
+
+export const SURPRISE_HISTORY_KEY = 'chordear.surpriseHistory'
+/** Draws kept (newest first); their songs are also skipped by the next draw. */
+export const MAX_SURPRISE_DRAWS = 4
+
+const isResult = (r: unknown): r is SearchResult =>
+  typeof r === 'object' && r !== null && typeof (r as SearchResult).id === 'string' && typeof (r as SearchResult).title === 'string'
+
+export function loadSurpriseHistory(): SurpriseDraw[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(SURPRISE_HISTORY_KEY) ?? '[]')
+    if (!Array.isArray(parsed)) return []
+    return parsed
+      .filter((d): d is SurpriseDraw => typeof d?.at === 'number' && Array.isArray(d.results) && d.results.every(isResult))
+      .map((d) => ({ at: d.at, results: d.results, played: Array.isArray(d.played) ? d.played.filter((id) => typeof id === 'string') : [] }))
+      .slice(0, MAX_SURPRISE_DRAWS)
+  } catch {
+    return []
+  }
+}
+
+function saveHistory(history: SurpriseDraw[]) {
+  try {
+    localStorage.setItem(SURPRISE_HISTORY_KEY, JSON.stringify(history.slice(0, MAX_SURPRISE_DRAWS)))
+  } catch {
+    // Storage full or blocked: the list is just not kept.
+  }
+}
+
+/** Keeps a new draw as the newest; returns the updated history. */
+export function addSurpriseDraw(results: SearchResult[], at = Date.now()): SurpriseDraw[] {
+  const history = [{ at, results, played: [] }, ...loadSurpriseHistory()].slice(0, MAX_SURPRISE_DRAWS)
+  saveHistory(history)
+  return history
+}
+
+/** Marks a song of a kept draw as opened (shown as "played" when the list is opened again). */
+export function markSurprisePlayed(at: number, id: string): SurpriseDraw[] {
+  const history = loadSurpriseHistory().map((d) => (d.at === at && !d.played.includes(id) ? { ...d, played: [...d.played, id] } : d))
+  saveHistory(history)
+  return history
+}

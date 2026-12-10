@@ -24,7 +24,7 @@ Live: **https://chordear.web.app** · Repo: https://github.com/agur71il/ChordEar
 🔍 Text search (song / artist, typed or spoken) ─► results (iTunes + LRCLIB + chord-site hits)
       └─► picked: overlay with the song's name, "finding lyrics and chords…" ─► song
       └─► optional: play the song (YouTube player) and sync chords to the player's time
-🃏 Surprise me (home) ─► 5 checked songs from the server pool ─► song
+🃏 Surprise me (home) ─► 5 random checked songs from the whole server pool (one request) ─► song
 🛠 Helper search (no lyrics / no chords / wrong sheet) ─► pick another sheet or lyrics version, keep sync
 🎚 No chords anywhere ─► create chords from the playing song (mic or tab audio, in the browser)
 🎸 Guitar tuner (home) ─► live mic → YIN pitch → note, cents needle, drawn neck (in the browser only)
@@ -133,7 +133,8 @@ addedAt }`), `chordear.recentSongs` (last 10, `{ title, artist, durationMs? }`),
 `chordear.deviceId`, `chordear.debug`, `chordear.feedbackQueue`, `chordear.ratedSongs`, `chordear.events` (last 20
 app events, sent with comments and reports), `chordear.songCache` (local copies for instant reopening),
 `chordear.videoChoice` (picked YouTube version per song), `chordear.speechLang`,
-`chordear.iosInstallHintDismissed`. `navigator.storage.persist()` is requested when installed or on the first
+`chordear.iosInstallHintDismissed`, `chordear.surpriseHistory` (last 4 "Surprise me" lists, newest first, with the
+ids of the songs opened from each). `navigator.storage.persist()` is requested when installed or on the first
 favorite. Export/import favorites + recent as JSON (About & your data). The iPhone home-screen app has storage
 separate from Safari; Android's installed app shares Chrome's.
 
@@ -157,8 +158,8 @@ almost nothing" when the clip is silent. Updates: banner "New version available 
 ### Screens
 0. **Top bar** (every screen except the song screen) – ChordEar logo (→ home), 💬 comments & suggestions,
    ? help, ⚠️ report a problem, language (EN / עב on phones).
-1. **Home** – big 🎤 button, 🔎 find a song, 🃏 Surprise me (jack-in-the-box icon), 🎸 guitar tuner (tuning-fork
-   icon), ❤️ favorites (remove ✕), recent songs (♡ to add to favorites, ✕ to remove), "About & your data"
+1. **Home** – big 🎤 button, 🔎 find a song, 🃏 Surprise me (jack-in-the-box icon) and under it ↩ previous surprise
+   (once there is one), 🎸 guitar tuner (tuning-fork icon), ❤️ favorites (remove ✕), recent songs (♡ to add to favorites, ✕ to remove), "About & your data"
    (version, check for updates, storage status, export/import songs).
 2. **Listening** – pulsing mic, countdown, "the mic is on – keep quiet" banner; "still listening…" on the second
    window; "not found" / "mic heard nothing" → retry / search.
@@ -166,7 +167,8 @@ almost nothing" when the clip is silent. Updates: banner "New version available 
    song's name and artist, "finding lyrics and chords…", a moving equalizer, cancel.
 4. **Search** – song + artist fields, 🎙️ say it (Web Speech API), "play the song in the background" toggle,
    results with artwork and what the sites have (chords / synced lyrics). Opening a result shows the same "finding
-   lyrics and chords" overlay (cancel → back to the results). From Surprise me: 5 random songs + "Surprise me again".
+   lyrics and chords" overlay (cancel → back to the results). From Surprise me: 5 random songs + "Surprise me again"
+   and previous / next surprise (the last 4 lists, kept on the device; songs already opened marked "played").
 5. **Song** – sticky header: one row with the ChordEar logo (home), ☆ rate, ❤️ favorite, 📀 player menu (play
    along / choose version), ⋮ and ⚠️ report; right below it the title, the artist with the sync status, and a
    credit line (chord site, linked to the sheet · lyrics source). "Looking for the chords…" banner while the lyrics
@@ -187,9 +189,10 @@ almost nothing" when the clip is silent. Updates: banner "New version available 
    device) is attached. **Comments & suggestions** (💬) – category + comment.
 10. **Help** (?) – how to use the app: a small animated synced-lyrics demo, then every button of the home, song
     and top bar with its icon and what it does.
-11. **Guitar tuner** – live mic (nothing sent), big note, cents needle (green within ±5), "too high – loosen" /
-    "too low – tighten", a drawn neck (frets, inlays, 6 strings): the played string vibrates (orange off / green
-    in tune); strings start grey, turn green (✓) once tuned, grey again if they drift; tap a string to lock it.
+11. **Guitar tuner** – live mic (nothing sent), big note, a solid gliding cents needle (median-smoothed, ♭/♯ and
+    ticks; green within ±5), "too high – loosen" / "too low – tighten", a drawn neck (frets, inlays, 6 strings): the
+    played string vibrates (orange off / green in tune); strings start grey and turn green (✓) once tuned; a green
+    string stays green when played again, grey only after > 15 cents off for ~1 s; tap a string to lock it.
 12. **Mini-player** (search with "play the song") – YouTube IFrame player above the footer, collapsible; at least
     200×200 px as YouTube requires, compact on landscape phones (≤ 500 px high); on iOS the first play needs a
     tap on the video ("Tap ▶ on the video").

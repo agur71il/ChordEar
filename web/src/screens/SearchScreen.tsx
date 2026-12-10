@@ -15,7 +15,7 @@ import {
 import { recordEvent } from '../feedback/events'
 import { OpeningSong } from '../components/OpeningSong'
 import { JackInBoxIcon } from '../components/JackInBoxIcon'
-import { pickSurprise, SURPRISE_COUNT } from '../surprise'
+import { addSurpriseDraw, loadSurpriseHistory, markSurprisePlayed, MAX_SURPRISE_DRAWS, pickSurprise, SURPRISE_COUNT } from '../surprise'
 
 interface Props {
   search: (query: SearchQuery) => Promise<SearchResult[]>
@@ -26,6 +26,8 @@ interface Props {
   autoRun?: boolean
   /** Opened from the home screen's "Surprise me": draws 5 songs right away. */
   autoSurprise?: boolean
+  /** Opened from the home screen's "Previous surprise": shows the last draw kept on the device (no request). */
+  previousSurprise?: boolean
   /** Opens a result; `play`: also play the song in the background. */
   onOpen: (result: SearchResult, play: boolean) => void
   /** "Find lyrics / chords anyway": the helper search for these names. */
@@ -50,7 +52,7 @@ function formatDuration(ms: number): string {
 type State =
   | { name: 'idle' }
   | { name: 'loading' }
-  | { name: 'done'; results: SearchResult[]; fields: SongFields; surprise?: boolean }
+  | { name: 'done'; results: SearchResult[]; fields: SongFields; surprise?: number }
   | { name: 'error'; message: string }
 
 /** New-song search: song and/or artist (typed or spoken), "play it too" toggle, and the results. */
@@ -60,6 +62,7 @@ export function SearchScreen({
   initial,
   autoRun = false,
   autoSurprise = false,
+  previousSurprise = false,
   onOpen,
   onHelper,
   onBack,
@@ -75,7 +78,13 @@ export function SearchScreen({
   const [artist, setArtist] = useState(initial?.artist ?? '')
   const [play, setPlay] = useState(loadPlayAlong)
   const [autoRan] = useState(() => autoRun && !!(initial?.title?.trim() || initial?.artist?.trim()))
-  const [state, setState] = useState<State>(() => (autoRan || autoSurprise ? { name: 'loading' } : { name: 'idle' }))
+  /** "Surprise me" draws kept on the device, newest first. */
+  const [history, setHistory] = useState(loadSurpriseHistory)
+  const [state, setState] = useState<State>(() => {
+    const last = previousSurprise ? history[0] : undefined
+    if (last) return { name: 'done', results: last.results, fields: { title: '', artist: '' }, surprise: last.at }
+    return autoRan || autoSurprise ? { name: 'loading' } : { name: 'idle' }
+  })
   const [listening, setListening] = useState(false)
   const [speechMessage, setSpeechMessage] = useState<string | null>(null)
   const [speechTip, setSpeechTip] = useState(false)
@@ -121,9 +130,16 @@ export function SearchScreen({
     savePlayAlong(on)
   }
 
-  /** Draws 5 random songs known to have synced lyrics and chords, skipping `previous`. */
-  const drawSurprise = async (previous: string[]): Promise<SearchResult[]> => {
+  const showDraw = (draw: { at: number; results: SearchResult[] }): State => ({
+    name: 'done',
+    results: draw.results,
+    fields: { title: '', artist: '' },
+    surprise: draw.at,
+  })
+  /** Draws 5 random songs known to have synced lyrics and chords, skipping the kept draws. */
+  const drawSurprise = async (): Promise<SearchResult[]> => {
     const lang = i18n.language === 'en' ? 'en' : 'he'
+    const previous = history.flatMap((d) => d.results.map((r) => r.id)).slice(0, SURPRISE_COUNT * MAX_SURPRISE_DRAWS)
     let results: SearchResult[]
     let from: 'server' | 'local' = 'server'
     try {
@@ -139,25 +155,48 @@ export function SearchScreen({
     recordEvent('surprise', { count: results.length, from })
     return results
   }
-  const surpriseDone = (results: SearchResult[]): State => ({ name: 'done', results, fields: { title: '', artist: '' }, surprise: true })
+  /** Shows a new draw and keeps it on the device. */
+  const keepDraw = (results: SearchResult[]) => {
+    const next = addSurpriseDraw(results)
+    setHistory(next)
+    setState(showDraw(next[0]!))
+  }
 
-  /** "Surprise me" (again): a new draw, none from the previous one. */
+  /** "Surprise me" (again): a new draw, none from the kept ones. */
   const surprise = async () => {
     const request = ++requestRef.current
     setMissing(false)
-    const previous = state.name === 'done' && state.surprise ? state.results.map((r) => r.id) : []
     setState({ name: 'loading' })
-    const results = await drawSurprise(previous)
-    if (request === requestRef.current) setState(surpriseDone(results))
+    const results = await drawSurprise()
+    if (request === requestRef.current) keepDraw(results)
+  }
+
+  /** Index of the shown draw in the history (older draws have higher indexes). */
+  const shownDraw = state.name === 'done' && state.surprise !== undefined ? history.findIndex((d) => d.at === state.surprise) : -1
+  const played = shownDraw >= 0 ? history[shownDraw]!.played : []
+  const goToDraw = (index: number) => {
+    const draw = history[index]
+    if (!draw) return
+    ++requestRef.current
+    setState(showDraw(draw))
+  }
+
+  const openResult = (result: SearchResult) => {
+    if (state.name === 'done' && state.surprise !== undefined) setHistory(markSurprisePlayed(state.surprise, result.id))
+    onOpen(result, play)
   }
 
   useEffect(() => {
+    if (previousSurprise && state.name === 'done') {
+      headingRef.current?.focus()
+      return
+    }
     if (autoSurprise) {
       // Drawing already (the state starts as 'loading'): keep the on-screen keyboard closed so the songs are visible.
       headingRef.current?.focus()
       const request = ++requestRef.current
-      void drawSurprise([]).then((results) => {
-        if (request === requestRef.current) setState(surpriseDone(results))
+      void drawSurprise().then((results) => {
+        if (request === requestRef.current) keepDraw(results)
       })
       return
     }
@@ -327,11 +366,23 @@ export function SearchScreen({
         )}
       </form>
 
-      {state.name === 'done' && state.surprise && (
-        <button type="button" className="surprise-button" onClick={() => void surprise()}>
-          <JackInBoxIcon size={24} />
-          {t('surpriseAgain')}
-        </button>
+      {state.name === 'done' && state.surprise !== undefined && (
+        <div className="surprise-actions">
+          <button type="button" className="surprise-button" onClick={() => void surprise()}>
+            <JackInBoxIcon size={24} />
+            {t('surpriseAgain')}
+          </button>
+          {shownDraw >= 0 && shownDraw < history.length - 1 && (
+            <button type="button" className="chip surprise-nav" onClick={() => goToDraw(shownDraw + 1)}>
+              {t('surprisePrevious')}
+            </button>
+          )}
+          {shownDraw > 0 && (
+            <button type="button" className="chip surprise-nav" onClick={() => goToDraw(shownDraw - 1)}>
+              {t('surpriseNewer')}
+            </button>
+          )}
+        </div>
       )}
 
       {message && (
@@ -346,7 +397,13 @@ export function SearchScreen({
         </h2>
         <p className="search-status" role="status">
           {state.name === 'loading' && t('searching')}
-          {state.name === 'done' && state.results.length > 0 && (state.surprise ? t('surpriseResults') : t('resultsCount', { count: state.results.length }))}
+          {state.name === 'done' &&
+            state.results.length > 0 &&
+            (state.surprise !== undefined
+              ? shownDraw > 0
+                ? t('surpriseEarlier')
+                : t('surpriseResults')
+              : t('resultsCount', { count: state.results.length }))}
         </p>
         {state.name === 'error' && (
           <p className="message" role="alert">
@@ -370,7 +427,7 @@ export function SearchScreen({
                 <button
                   type="button"
                   className="result-item"
-                  onClick={() => onOpen(result, play)}
+                  onClick={() => openResult(result)}
                   disabled={opening !== undefined}
                   aria-busy={opening === result.id || undefined}
                 >
@@ -389,15 +446,16 @@ export function SearchScreen({
                       {result.artist}
                       {result.album ? ` · ${result.album}` : ''}
                     </bdi>
-                    {result.available && (
+                    {(played.includes(result.id) || result.available) && (
                       <span className="result-available">
-                        {result.available.chords && <span className="badge on">🎸 {t('hasChords')}</span>}
-                        {result.available.lyrics && (
+                        {played.includes(result.id) && <span className="badge played">✓ {t('surprisePlayed')}</span>}
+                        {result.available?.chords && <span className="badge on">🎸 {t('hasChords')}</span>}
+                        {result.available?.lyrics && (
                           <span className="badge on">
                             📝 {result.available.lyrics === 'synced' ? t('hasSyncedLyrics') : t('hasLyrics')}
                           </span>
                         )}
-                        {!result.available.chords && !result.available.lyrics && (
+                        {result.available && !result.available.chords && !result.available.lyrics && (
                           <span className="badge off">{t('noChordsFound')}</span>
                         )}
                       </span>
@@ -417,7 +475,7 @@ export function SearchScreen({
             ))}
           </ul>
         )}
-        {state.name === 'done' && state.results.length > 0 && !state.surprise && onHelper && (
+        {state.name === 'done' && state.results.length > 0 && state.surprise === undefined && onHelper && (
           <button type="button" className="link-button" onClick={() => onHelper(state.fields, play)}>
             {t('notInList')}
           </button>

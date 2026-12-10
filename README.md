@@ -19,11 +19,18 @@ Personal, non-profit project. Free services only.
   animated demo of a line lighting up with its chords, and items fading in one after another.
 - Home: 🎤 listen, 🔎 find a song, and **Surprise me** (jack-in-the-box icon that pops out of its box): opens the
   search screen with 5 random songs that have synced lyrics and chords; *Surprise me again* there draws 5 others.
+  One request returns the 5 songs, drawn at random from the whole checked pool (the server keeps the pool's song
+  list in memory, read from Firestore at most every 6 hours per instance). The last 4 lists stay on the device
+  (`chordear.surpriseHistory`): *Previous / Next surprise* pages through them, the home screen's *↩ Previous
+  surprise* reopens the last one after playing a song (no request), songs already opened are marked *Played*, and a
+  new draw skips the songs of the kept lists.
 - **Guitar tuner** (tuning-fork button on the home screen): listens to the microphone in the browser (nothing is
   sent), YIN pitch detection (`web/src/audio/pitch.ts`) on ~15 frames a second, the nearest note and a cents
-  needle (green within ±5), "too high – loosen" / "too low – tighten", and a drawn guitar neck (frets, inlays,
+  needle (green within ±5; readings smoothed by a median of ~0.5 s and a gliding needle, solid colors, ♭/♯ and tick
+  marks), "too high – loosen" / "too low – tighten", and a drawn guitar neck (frets, inlays,
   6 strings, high E on top as in tabs): the played string vibrates (orange when off, green when in tune); strings
-  start grey, turn green (✓) once they stay in tune and grey again if they drift off; "the guitar is in tune" when
+  start grey and turn green (✓) once in tune; a green string stays green when played again (a fresh pluck is a bit
+  sharp) and goes grey only after more than 15 cents off for about a second; "the guitar is in tune" when
   all six are green. Tap a string to tune only it (Auto goes back to the nearest string).
 
 ### Recording & recognition
