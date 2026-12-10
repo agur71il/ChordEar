@@ -5,7 +5,7 @@ import { normalizeText, type Lang } from '@chordear/core';
  * songs that don't pass are dropped, so a wrong spelling only costs one check. `*` = already checked (2026-12-05).
  * One song per line: `title|artist`. Bump SEED_VERSION when adding songs so the next run imports them.
  */
-export const SEED_VERSION = 1;
+export const SEED_VERSION = 2;
 
 const HEBREW = `
 *אהבת נעוריי|אריק איינשטיין
@@ -293,6 +293,205 @@ const HEBREW = `
 אור כחול|אהוד בנאי
 אדם בתוך עצמו|שלום חנוך
 אל תלכי|שלמה ארצי
+ליל חניה|אריק איינשטיין
+כמה טוב שבאת הביתה|אריק איינשטיין
+פרק מיוחד|אריק איינשטיין
+מה איתי|אריק איינשטיין
+ימי בנימינה|אריק איינשטיין
+איך זה שכוכב|אריק איינשטיין
+הבלדה על יואל משה סלומון|אריק איינשטיין
+כשאת בוכה את לא יפה|אריק איינשטיין
+לאט לאט|אריק איינשטיין
+שיר אהבה סטנדרטי|שלמה ארצי
+חום יולי אוגוסט|שלמה ארצי
+את חירותי|שלמה ארצי
+תרגיע|שלמה ארצי
+שפוי|שלמה ארצי
+עוד מעט|שלמה ארצי
+מחכים למשיח|שלום חנוך
+ימים טובים|שלום חנוך
+רציתי שתדע|שלום חנוך
+לא יכול בלעדייך|שלום חנוך
+פרפר נחמד|כוורת
+שיר המכולת|כוורת
+גוליית|כוורת
+בנאדם|משינה
+אין מקום אחר|משינה
+יוצא לאור|אהוד בנאי
+יפה מכולן|אביתר בנאי
+אבא|אביתר בנאי
+אחת שיודעת|אביתר בנאי
+לך אלי|מאיר בנאי
+שמע קולי|מאיר בנאי
+בלאגן|הדג נחש
+זה קורה|הדג נחש
+לבד על המיטה|הדג נחש
+לפני שייגמר|עידן רייכל
+חלומות של אחרים|עידן רייכל
+סיבות|ישי ריבו
+עולם משוגע|ישי ריבו
+לבנות לך|ישי ריבו
+כולם מדברים|אייל גולן
+כוכב אחד|אייל גולן
+את לי|אייל גולן
+יום יבוא|אייל גולן
+תאמיני לי|אייל גולן
+ים של דמעות|אייל גולן
+אלינור|זוהר ארגוב
+יחידה שלי|זוהר ארגוב
+תפילה|עפרה חזה
+אם ננעלו|עפרה חזה
+גלגל|עפרה חזה
+באה מאהבה|יהודית רביץ
+לך איתה|יהודית רביץ
+שוב היא כאן|גידי גוב
+שירים פשוטים|גידי גוב
+מחכה|ריטה
+שמש|ריטה
+רחוב האגס 1|אריאל זילבר
+עיניים שלי|יהודה פוליקר
+טודו בום|סטטיק ובן אל תבורי
+דרמה קווין|סטטיק ובן אל תבורי
+כמו חלום|סטטיק ובן אל תבורי
+ירושלים של ברזל|מאיר אריאל
+טרמפ|מאיר אריאל
+תודה|עוזי חיטמן
+כמו צמח בר|חוה אלברשטיין
+מרי לו|צביקה פיק
+דיווה|דנה אינטרנשיונל
+הללויה|חלב ודבש
+אבניבי|יזהר כהן
+הייתי בגן עדן|ארקדי דוכין
+סלאם|מוש בן ארי
+יהיה טוב|דוד ברוזה
+סיגליות|דוד ברוזה
+האישה שאיתי|דוד ברוזה
+כמו סינדרלה|שרית חדד
+חגיגה|שרית חדד
+רק לך|עמיר בניון
+ירושלים|משה פרץ
+ערב של שושנים|יפה ירקוני
+הפינג'אן|התרנגולים
+שיר הרעות|הגשש החיוור
+אני גיטרה|יהורם גאון
+פרח|יהורם גאון
+בלדה לחובש|להקת פיקוד המרכז
+מה אברך|עפרה חזה
+אחרי הכל|אריאל זילבר
+ילדה שלי|שלמה ארצי
+הכל עובר חביבי|גידי גוב
+פתאום כשלא באת|שלמה ארצי
+תן לי יד|מאיר בנאי
+זמר נוגה|חוה אלברשטיין
+אמא שלי|זוהר ארגוב
+סוף העולם|שלום חנוך
+לילה לבן|שלמה ארצי
+בגלל הרוח|רמי קליינשטיין
+מאמי|עומר אדם
+סיגרייה|אביב גפן
+אנחנו דור מזוין|אביב גפן
+מה אתה עושה כשאתה עצוב|אביב גפן
+הלוואי|אביב גפן
+בדרך אלייך|שלמה ארצי
+אשליות|שלומי שבת
+הוא לא ידע|שלומי שבת
+ניגון עתיק|עידן רייכל
+שיר לשירה|שלמה גרוניך
+בלדה לעוזבת|יהודית רביץ
+דרך המשי|יהודית רביץ
+לילות|ריטה
+יש בי אהבה|מוש בן ארי
+אצלך בעולם|קרן פלס
+קחי אותי|קרן פלס
+שלושה דברים|קרן פלס
+דמעות של מלאכים|ששון איפרם שאולוב
+אמן|ששון איפרם שאולוב
+סוכר בדם|עדן חסון
+לא אמרתי די|עדן חסון
+מזל|עדן חסון
+קילר|נועה קירל
+תעשה לי ילד|נועה קירל
+מתוקה|נועה קירל
+פטפוטים|אודיה
+הייתי|אודיה
+בגללך|שלמה ארצי
+ניגון|ישי ריבו
+הנשמה שלי|אייל גולן
+לב שבור|אייל גולן
+חיים שלמים|עברי לידר
+זה מה שיש|עברי לידר
+כמה אני אוהב אותך|עברי לידר
+אהבה קטנה|רמי קליינשטיין
+פגישה לאין קץ|אריק לביא
+ימים של שקט|משינה
+שלכת|שלמה ארצי
+ממשלה|הדג נחש
+סנטה מריה|שלום חנוך
+אור גדול|שלמה ארצי
+כל הכבוד|ארקדי דוכין
+רסיסים|אביב גפן
+אני חוזר הביתה|ג'ירפות
+עדיין מחכה לך|שלומי שבת
+כמה אהבה|אהוד בנאי
+שיר ערש|מאיר אריאל
+עד סוף הקיץ|שלמה ארצי
+בואי נתחיל מחדש|מוקי
+מה שעובר עליי|שלמה ארצי
+אמא|דודו אהרון
+מותק|עדן בן זקן
+יש לי כנפיים|עברי לידר
+אדם|ישי ריבו
+רוח סתיו|חוה אלברשטיין
+הנני כאן|שולי נתן
+ירושלים של זהב|שולי נתן
+שיר השיירה|יפה ירקוני
+ליל סתיו|נתן אלתרמן
+אני מאמין|שלמה ארצי
+שומר החומות|ישי ריבו
+חלק ממני|נתן גושן
+לא נגמר|נתן גושן
+אהבה ראשונה|נתן גושן
+תוריד את הקצב|רביד פלוטניק
+טיפה של מזל|עומר אדם
+בית קטן|עומר אדם
+הלב שלי|הראל סקעת
+עכשיו|הראל סקעת
+אל תלכי|הראל מויאל
+שמחה|ששון איפרם שאולוב
+כאב של לב|אמיר דדון
+אני והיא|אמיר דדון
+לך|דודו טסה
+לאן הולכים|דודו טסה
+בואי הביתה|שלומי שבת
+אל תשאל|ריטה
+סבא שלי|אריק לביא
+תפוח חפוז|אריק לביא
+בלילות החורף הקרים|יהודית רביץ
+מכתב לאבא|אייל גולן
+לשמוע אותך|משה פרץ
+מגיע לך|משה פרץ
+אוויר|קובי אוז
+תמונה|קובי אוז
+אהבה קטנה|נתן גושן
+לב של זהב|עדן בן זקן
+יפה שלי|עדן בן זקן
+פרפרים|יהורם גאון
+מכתב|אביב גפן
+בואי|ריטה
+אל תדאגי|עמיר בניון
+אין לי אהבה|זוהר ארגוב
+אני אוהב|ארקדי דוכין
+יש לי חלום|שלמה גרוניך
+מעיין|הראל סקעת
+שיר לאהובתי|שמוליק קראוס
+סוף|שמוליק קראוס
+הכל יכול לקרות|דני סנדרסון
+שיר הבטלן|דני סנדרסון
+גשם|דני סנדרסון
+ציפורים|יהודית רביץ
+עננים|יהודה פוליקר
+פרח הלילך|אהוד בנאי
+מה נשאר|גידי גוב
 `;
 
 const ENGLISH = `
@@ -914,6 +1113,397 @@ Ne me quitte pas|Jacques Brel
 Con te partirò|Andrea Bocelli
 Time to Say Goodbye|Andrea Bocelli
 Caruso|Lucio Dalla
+Penny Lane|The Beatles
+Don't Let Me Down|The Beatles
+Across the Universe|The Beatles
+Love Me Do|The Beatles
+Strawberry Fields Forever|The Beatles
+Hymn for the Weekend|Coldplay
+Adventure of a Lifetime|Coldplay
+Something Just Like This|Coldplay
+Trouble|Coldplay
+The Show Must Go On|Queen
+SOS|ABBA
+I Have a Dream|ABBA
+Wildest Dreams|Taylor Swift
+Style|Taylor Swift
+Earth Song|Michael Jackson
+You Are Not Alone|Michael Jackson
+Where Did You Sleep Last Night|Nirvana
+It's Time|Imagine Dragons
+Bones|Imagine Dragons
+Enemy|Imagine Dragons
+(I Can't Get No) Satisfaction|The Rolling Stones
+Sympathy for the Devil|The Rolling Stones
+Sorry Seems to Be the Hardest Word|Elton John
+Daniel|Elton John
+Street Spirit (Fade Out)|Radiohead
+When the Party's Over|Billie Eilish
+Lay Me Down|Sam Smith
+The First Cut Is the Deepest|Cat Stevens
+Tequila Sunrise|Eagles
+Changes|David Bowie
+We Didn't Start the Fire|Billy Joel
+Always on My Mind|Elvis Presley
+Stop This Train|John Mayer
+Free Fallin'|John Mayer
+The One That Got Away|Katy Perry
+Just My Imagination|The Cranberries
+If Everyone Cared|Nickelback
+Good Life|OneRepublic
+Fade to Black|Metallica
+There's Nothing Holdin' Me Back|Shawn Mendes
+In My Blood|Shawn Mendes
+You & I|One Direction
+Elastic Heart|Sia
+Marry Me|Train
+Girlfriend|Avril Lavigne
+Falling|Harry Styles
+Fine Line|Harry Styles
+Down on the Corner|Creedence Clearwater Revival
+To Love Somebody|Bee Gees
+Words|Bee Gees
+Happier|Olivia Rodrigo
+Flake|Jack Johnson
+Malibu|Miley Cyrus
+Just Breathe|Pearl Jam
+Even Flow|Pearl Jam
+Uninvited|Alanis Morissette
+One Kiss|Dua Lipa
+Baby|Justin Bieber
+Live Forever|Oasis
+Stand by Me|Oasis
+I'll Be Over You|Toto
+Layla|Eric Clapton
+Nightswimming|R.E.M.
+Shiny Happy People|R.E.M.
+Die For You|The Weeknd
+Train Wreck|James Arthur
+Burn|Ellie Goulding
+Cleopatra|The Lumineers
+Hey You|Pink Floyd
+Going Under|Evanescence
+We Found Love|Rihanna
+When You Were Young|The Killers
+Closer|Kings of Leon
+You Shook Me All Night Long|AC/DC
+Mess Is Mine|Vance Joy
+Georgia|Vance Joy
+Frozen|Madonna
+Coffee & TV|Blur
+The Universal|Blur
+I Fall Apart|Post Malone
+Work Song|Hozier
+Folsom Prison Blues|Johnny Cash
+Simple Man|Lynyrd Skynyrd
+So Long, Marianne|Leonard Cohen
+Dance Me to the End of Love|Leonard Cohen
+Can't Take My Eyes Off You|Frankie Valli
+My Way|Frank Sinatra
+Fly Me to the Moon|Frank Sinatra
+Strangers in the Night|Frank Sinatra
+Sweet Caroline|Neil Diamond
+Lover, You Should've Come Over|Jeff Buckley
+Learning to Fly|Tom Petty
+I Won't Back Down|Tom Petty
+Woman|John Lennon
+Sexual Healing|Marvin Gaye
+Hit the Road Jack|Ray Charles
+Georgia on My Mind|Ray Charles
+Unchained Melody|The Righteous Brothers
+Yesterday Once More|Carpenters
+Close to You|Carpenters
+Top of the World|Carpenters
+Do You Believe in Magic|The Lovin' Spoonful
+California Dreamin'|The Mamas & the Papas
+Mr. Tambourine Man|The Byrds
+Turn! Turn! Turn!|The Byrds
+Good Vibrations|The Beach Boys
+God Only Knows|The Beach Boys
+Wouldn't It Be Nice|The Beach Boys
+Kokomo|The Beach Boys
+Happy Together|The Turtles
+Daydream Believer|The Monkees
+I'm a Believer|The Monkees
+Brown Sugar|The Rolling Stones
+All Along the Watchtower|Jimi Hendrix
+Little Wing|Jimi Hendrix
+Hey Joe|Jimi Hendrix
+Light My Fire|The Doors
+Riders on the Storm|The Doors
+Break On Through (To the Other Side)|The Doors
+People Are Strange|The Doors
+White Rabbit|Jefferson Airplane
+Somebody to Love|Jefferson Airplane
+Piece of My Heart|Janis Joplin
+Me and Bobby McGee|Janis Joplin
+Born to Be Wild|Steppenwolf
+Year of the Cat|Al Stewart
+Baker Street|Gerry Rafferty
+More Than a Feeling|Boston
+Don't Fear the Reaper|Blue Öyster Cult
+Sultans of Swing|Dire Straits
+Money for Nothing|Dire Straits
+Walk of Life|Dire Straits
+Romeo and Juliet|Dire Straits
+Brothers in Arms|Dire Straits
+Carry On Wayward Son|Kansas
+Dream On|Aerosmith
+I Don't Want to Miss a Thing|Aerosmith
+Crazy|Aerosmith
+Cryin'|Aerosmith
+Walk This Way|Aerosmith
+Pour Some Sugar on Me|Def Leppard
+Love Bites|Def Leppard
+Final Countdown|Europe
+Carrie|Europe
+Jump|Van Halen
+Panama|Van Halen
+Here I Am|Bryan Adams
+18 and Life|Skid Row
+I Remember You|Skid Row
+Home Sweet Home|Mötley Crüe
+Alone|Heart
+What About Love|Heart
+The Look|Roxette
+It Must Have Been Love|Roxette
+Listen to Your Heart|Roxette
+Joyride|Roxette
+Africa|Weezer
+Buddy Holly|Weezer
+Say It Ain't So|Weezer
+Island in the Sun|Weezer
+All the Small Things|Blink-182
+I Miss You|Blink-182
+What's My Age Again?|Blink-182
+Fat Lip|Sum 41
+In Too Deep|Sum 41
+The Middle|Jimmy Eat World
+Semi-Charmed Life|Third Eye Blind
+Jumper|Third Eye Blind
+Kiss Me|Sixpence None the Richer
+Bitch|Meredith Brooks
+One of Us|Joan Osborne
+Run-Around|Blues Traveler
+Hook|Blues Traveler
+Hold My Hand|Hootie & the Blowfish
+Only Wanna Be with You|Hootie & the Blowfish
+Let Her Cry|Hootie & the Blowfish
+Two Princes|Spin Doctors
+Mr. Jones|Counting Crows
+Accidentally in Love|Counting Crows
+Round Here|Counting Crows
+Big Yellow Taxi|Counting Crows
+Push|Matchbox Twenty
+3AM|Matchbox Twenty
+Unwell|Matchbox Twenty
+Bent|Matchbox Twenty
+Smooth|Santana
+Maria Maria|Santana
+Black Magic Woman|Santana
+Fell on Black Days|Soundgarden
+Man in the Box|Alice in Chains
+Rooster|Alice in Chains
+Down in a Hole|Alice in Chains
+Glycerine|Bush
+Machinehead|Bush
+Zombie|Bad Wolves
+Outside|Staind
+The Sound of Silence|Disturbed
+Be Like That|3 Doors Down
+Higher|Creed
+With Arms Wide Open|Creed
+My Sacrifice|Creed
+Behind Blue Eyes|Limp Bizkit
+Behind Blue Eyes|The Who
+Baba O'Riley|The Who
+Pinball Wizard|The Who
+My Generation|The Who
+You Really Got Me|The Kinks
+Waterloo Sunset|The Kinks
+Lola|The Kinks
+Mr. Blue Sky|Electric Light Orchestra
+Don't Bring Me Down|Electric Light Orchestra
+Bohemian Like You|The Dandy Warhols
+Last Nite|The Strokes
+Someday|The Strokes
+Reptilia|The Strokes
+Take Me Out|Franz Ferdinand
+Do I Wanna Know?|Arctic Monkeys
+505|Arctic Monkeys
+I Bet You Look Good on the Dancefloor|Arctic Monkeys
+Why'd You Only Call Me When You're High?|Arctic Monkeys
+Chasing Pavements|Adele
+1985|Bowling for Soup
+Wherever You Will Go|The Calling
+Drive|Incubus
+Wish You Were Here|Incubus
+Somewhere Only We Know|Keane
+Everybody's Changing|Keane
+Bad Day|Daniel Powter
+Pumped Up Kicks|Foster the People
+Sit Next to Me|Foster the People
+Young Folks|Peter Bjorn and John
+Home|Phillip Phillips
+Gone, Gone, Gone|Phillip Phillips
+Somebody That I Used to Know|Gotye
+We Are Young|fun.
+Some Nights|fun.
+Carry On|fun.
+Rude|Magic!
+Señorita|Camila Cabello
+Havana|Camila Cabello
+Never Be the Same|Camila Cabello
+Attention|Charlie Puth
+See You Again|Charlie Puth
+We Don't Talk Anymore|Charlie Puth
+One Call Away|Charlie Puth
+Memories|Maroon 5
+Sugar|Maroon 5
+She Will Be Loved|Maroon 5
+This Love|Maroon 5
+Moves like Jagger|Maroon 5
+Girls Like You|Maroon 5
+Payphone|Maroon 5
+Sunday Morning|Maroon 5
+Animals|Maroon 5
+Love Somebody|Maroon 5
+Golden Hour|JVKE
+Glimpse of Us|Joji
+Sweater Weather|The Neighbourhood
+Daddy Issues|The Neighbourhood
+Heat Waves|Glass Animals
+Snooze|SZA
+Kill Bill|SZA
+Espresso|Sabrina Carpenter
+Please Please Please|Sabrina Carpenter
+Good Luck, Babe!|Chappell Roan
+Pink Pony Club|Chappell Roan
+Lose Control|Teddy Swims
+Beautiful Things|Benson Boone
+Slow It Down|Benson Boone
+APT.|Rosé
+I Had Some Help|Post Malone
+A Bar Song (Tipsy)|Shaboozey
+Fortnight|Taylor Swift
+Cruel Summer|Taylor Swift
+Lover|Taylor Swift
+Exile|Taylor Swift
+August|Taylor Swift
+Betty|Taylor Swift
+Delicate|Taylor Swift
+Enchanted|Taylor Swift
+Mine|Taylor Swift
+Back to December|Taylor Swift
+Tennessee Whiskey|Chris Stapleton
+Starting Over|Chris Stapleton
+Die a Happy Man|Thomas Rhett
+Something in the Orange|Zach Bryan
+Fast Car|Luke Combs
+Beautiful Crazy|Luke Combs
+Need You Now|Lady A
+Before He Cheats|Carrie Underwood
+Wagon Wheel|Darius Rucker
+Friends in Low Places|Garth Brooks
+The Dance|Garth Brooks
+The Gambler|Kenny Rogers
+Islands in the Stream|Kenny Rogers
+Coat of Many Colors|Dolly Parton
+Mamas Don't Let Your Babies Grow Up to Be Cowboys|Willie Nelson
+Always on My Mind|Willie Nelson
+On the Road Again|Willie Nelson
+You Are My Sunshine|Johnny Cash
+I Will Follow You into the Dark|Death Cab for Cutie
+Transatlanticism|Death Cab for Cutie
+Such Great Heights|The Postal Service
+Such Great Heights|Iron & Wine
+Naked as We Came|Iron & Wine
+The Night We Met|Lord Huron
+Ends of the Earth|Lord Huron
+Rivers and Roads|The Head and the Heart
+Lost in My Mind|The Head and the Heart
+Re: Stacks|Bon Iver
+Mykonos|Fleet Foxes
+White Winter Hymnal|Fleet Foxes
+Into the Mystic|Van Morrison
+Moondance|Van Morrison
+Sweet Baby James|James Taylor
+Our House|Crosby, Stills, Nash & Young
+Helplessly Hoping|Crosby, Stills & Nash
+Suite: Judy Blue Eyes|Crosby, Stills & Nash
+A Horse with No Name|America
+Sister Golden Hair|America
+Ventura Highway|America
+Lights|Journey
+Rhiannon|Fleetwood Mac
+Songbird|Fleetwood Mac
+Never Going Back Again|Fleetwood Mac
+Edge of Seventeen|Stevie Nicks
+Landslide|The Smashing Pumpkins
+1979|The Smashing Pumpkins
+Today|The Smashing Pumpkins
+Tonight, Tonight|The Smashing Pumpkins
+Disarm|The Smashing Pumpkins
+Dirty Paws|Of Monsters and Men
+Thinking of You|Katy Perry
+Unwritten|Natasha Bedingfield
+Pocketful of Sunshine|Natasha Bedingfield
+Breakaway|Kelly Clarkson
+Because of You|Kelly Clarkson
+Since U Been Gone|Kelly Clarkson
+Stronger (What Doesn't Kill You)|Kelly Clarkson
+Bleeding Love|Leona Lewis
+Run|Leona Lewis
+Fallin'|Alicia Keys
+No One|Alicia Keys
+If I Ain't Got You|Alicia Keys
+Hallelujah|Pentatonix
+Thank You|Dido
+White Flag|Dido
+Here with Me|Dido
+Big Girls Don't Cry|Fergie
+Beautiful|Christina Aguilera
+Hurt|Christina Aguilera
+Say Something|A Great Big World
+Breathe Me|Sia
+Never Enough|Loren Allred
+This Is Me|Keala Settle
+A Million Dreams|Ziv Zaifman
+City of Stars|Ryan Gosling
+Let It Go|Idina Menzel
+How Far I'll Go|Auli'i Cravalho
+Remember Me|Miguel
+Circle of Life|Elton John
+You've Got a Friend in Me|Randy Newman
+Hakuna Matata|Nathan Lane
+Part of Your World|Jodi Benson
+Under the Sea|Samuel E. Wright
+Beauty and the Beast|Celine Dion
+My Heart Will Go On|Celine Dion
+Because You Loved Me|Celine Dion
+The Power of Love|Celine Dion
+I'm Alive|Celine Dion
+All by Myself|Celine Dion
+Greatest Love of All|Whitney Houston
+I Wanna Dance with Somebody|Whitney Houston
+I Have Nothing|Whitney Houston
+Hero|Mariah Carey
+Without You|Mariah Carey
+We Belong Together|Mariah Carey
+Vision of Love|Mariah Carey
+Everybody (Backstreet's Back)|Backstreet Boys
+I Want It That Way|Backstreet Boys
+Show Me the Meaning of Being Lonely|Backstreet Boys
+As Long as You Love Me|Backstreet Boys
+Shape of My Heart|Backstreet Boys
+Bye Bye Bye|NSYNC
+This I Promise You|NSYNC
+Flying Without Wings|Westlife
+My Love|Westlife
+You Raise Me Up|Westlife
+Swear It Again|Westlife
+Uptown Girl|Westlife
+Angels|Robbie Williams
 `;
 
 export interface SeedSong {

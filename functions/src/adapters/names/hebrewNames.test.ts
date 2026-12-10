@@ -13,6 +13,19 @@ describe('pickHebrewTitle', () => {
     expect(pickHebrewTitle(listing, 'Yareach', 'שלמה ארצי')).toEqual({ title: 'ירח', artist: 'שלמה ארצי' });
     expect(pickHebrewTitle(listing, 'Tarzan', 'שלמה ארצי')).toBeNull();
   });
+
+  it('takes a translated title ("Beautiful Days" = "ימים יפים") only when the lyrics are the same song', () => {
+    const words = ['שורה ראשונה של השיר', 'ושורה שנייה בא', 'שורה שלישית כאן', 'ורביעית'];
+    const songs = [
+      { title: 'שיר אחר', artist: 'שלמה ארצי', lines: ['משהו אחר לגמרי', 'גם זה לא', 'וגם לא זה'] },
+      { title: 'ימים יפים', artist: 'שלמה ארצי', lines: ['שורה ראשונה של השיר', 'ושורה שניה בא', 'שורה שלישית כאן!', 'ורביעית'] },
+      { title: 'ימים יפים', artist: 'זמר אחר לגמרי', lines: words },
+    ];
+    expect(pickHebrewTitle(songs, 'Beautiful Days', 'שלמה ארצי', words)).toEqual({ title: 'ימים יפים', artist: 'שלמה ארצי' });
+    // Without the words a translated title can't be told.
+    expect(pickHebrewTitle(songs, 'Beautiful Days', 'שלמה ארצי')).toBeNull();
+    expect(pickHebrewTitle(songs, 'Beautiful Days', 'שלמה ארצי', ['שורה ראשונה של השיר', 'אבל המשך שונה', 'לגמרי שונה', 'ממש'])).toBeNull();
+  });
 });
 
 describe('createHebrewNameFinder', () => {
@@ -25,6 +38,10 @@ describe('createHebrewNameFinder', () => {
     expect(findArtist).toHaveBeenCalledTimes(1);
     expect(await find({ ...yareach, title: 'ירח' })).toBeNull();
     expect(await createHebrewNameFinder({ listSongs: [async () => listing], findArtist: async () => null })(yareach)).toBeNull();
+    // The words found for the asked names reach the listing check (translated title).
+    const lines = ['א ב ג ד', 'ה ו ז ח', 'ט י כ ל'];
+    const withWords = createHebrewNameFinder({ listSongs: [async () => [{ title: 'ימים יפים', artist: 'שלמה ארצי', lines }]], findArtist });
+    expect(await withWords({ ...yareach, title: 'Beautiful Days' }, lines)).toEqual({ title: 'ימים יפים', artist: 'שלמה ארצי' });
   });
 });
 

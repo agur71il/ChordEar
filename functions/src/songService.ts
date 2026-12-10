@@ -142,7 +142,13 @@ export function createDefaultSongDeps(cache?: SongCache, blockList?: BlockList):
           findHebrewNames: createHebrewNameFinder({
             listSongs: [
               (q) => tab4u.searchCandidates(q),
-              async (q) => (await searchLrclib({ q })).map((t) => ({ title: cleanLrclibTitle(t.trackName, t.artistName), artist: t.artistName })),
+              // With the words: a translated title ("Beautiful Days" / "ימים יפים") is matched by its lyrics.
+              async (q) =>
+                (await searchLrclib({ q })).map((t) => ({
+                  title: cleanLrclibTitle(t.trackName, t.artistName),
+                  artist: t.artistName,
+                  lines: toLyricsResult(t)?.lines.map((l) => l.text) ?? [],
+                })),
             ],
           }),
         }
@@ -265,7 +271,8 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
   const latin = query.artist.trim() !== '' && !containsHebrew(`${query.title} ${query.artist}`);
   const tryHebrew = async (current: number): Promise<SongData | null> => {
     if (!latin || !deps.findHebrewNames || pinnedLyrics || pinnedChords || query.lyricsOnly) return null;
-    const hebrew = await deps.findHebrewNames(sourceQuery).catch(() => null);
+    const words = lyrics?.value.lines.map((l) => l.text);
+    const hebrew = await deps.findHebrewNames(sourceQuery, words).catch(() => null);
     if (!hebrew) return null;
     const { findHebrewNames: _skip, ...rest } = deps;
     const retry = await getSong({ ...query, title: hebrew.title, artist: hebrew.artist }, rest);

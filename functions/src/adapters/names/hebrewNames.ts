@@ -1,4 +1,4 @@
-import { containsHebrew, normalizeText, soundSimilarity, type SongAlias, type SongQuery } from '@chordear/core';
+import { containsHebrew, normalizeText, similarity, soundSimilarity, type SongAlias, type SongQuery } from '@chordear/core';
 import { artistMatches, nameSimilarity } from '../chords/match';
 import type { ChordsSearchHit } from '../chords/types';
 import { getJson, type HttpOptions } from '../../http';
@@ -7,7 +7,12 @@ import { getJson, type HttpOptions } from '../../http';
  * Hebrew names of a song asked for in Latin letters ("Yareach" / "Shlomo Artzi" → "ירח" / "שלמה ארצי"), or null.
  * Recognition services and stores often transliterate Israeli songs, but Hebrew chord sites only know the Hebrew names.
  */
-export type HebrewNameFinder = (query: SongQuery) => Promise<SongAlias | null>;
+export type HebrewNameFinder = (query: SongQuery, lyrics?: readonly string[]) => Promise<SongAlias | null>;
+
+/** A song listing hit; `lines` = its lyrics, when the listing has them (LRCLIB). */
+export interface ListedSong extends SongAlias {
+  lines?: readonly string[];
+}
 
 const WIKIDATA_API = 'https://www.wikidata.org/w/api.php';
 /** Wikimedia asks API clients to identify themselves. */
@@ -51,15 +56,37 @@ export async function wikidataHebrewArtist(artist: string, http: HttpOptions = {
   return null;
 }
 
-/** The artist's song (from song listings of the artist) whose title sounds like the transliterated title. */
-export function pickHebrewTitle(hits: readonly SongAlias[], title: string, hebrewArtist: string): SongAlias | null {
+/** Lyric lines compared to tell a translated title's song ("Beautiful Days" = "ימים יפים"): the first few. */
+const LYRICS_PROBE_LINES = 4;
+const MIN_LINE_SIMILARITY = 0.8;
+
+const probe = (lines: readonly string[]) => lines.map(normalizeText).filter(Boolean).slice(0, LYRICS_PROBE_LINES);
+
+/** Same song by its words: most of the first lines of `known` appear among the first lines of `other`. */
+export function sameLyrics(known: readonly string[], other: readonly string[]): boolean {
+  const a = probe(known);
+  const b = probe(other).slice(0, LYRICS_PROBE_LINES + 2);
+  if (a.length < 2 || b.length < 2) return false;
+  const found = a.filter((line) => b.some((o) => o === line || similarity(o, line) >= MIN_LINE_SIMILARITY)).length;
+  return found >= Math.min(3, a.length);
+}
+
+/**
+ * The artist's song (from song listings of the artist) whose title sounds like the transliterated title. A title may
+ * also be a translation ("Beautiful Days" for "ימים יפים"), which no comparison of names can tell: then the song whose
+ * lyrics match `lyrics` (the words already found for the asked names) is taken. Artist names are never translated,
+ * so the artist must match by sound either way.
+ */
+export function pickHebrewTitle(hits: readonly ListedSong[], title: string, hebrewArtist: string, lyrics?: readonly string[]): SongAlias | null {
   let best: { hit: SongAlias; score: number } | null = null;
-  for (const hit of hits) {
-    if (!containsHebrew(hit.title) || !artistMatches(hit.artist, hebrewArtist)) continue;
+  const candidates = hits.filter((hit) => containsHebrew(hit.title) && artistMatches(hit.artist, hebrewArtist));
+  for (const hit of candidates) {
     const score = nameSimilarity(hit.title, title);
     if (score >= MIN_TITLE_SOUND && (!best || score > best.score)) best = { hit, score };
   }
-  return best ? { title: best.hit.title.trim(), artist: best.hit.artist.trim() } : null;
+  const translated = !best && lyrics?.length ? candidates.find((hit) => hit.lines && sameLyrics(lyrics, hit.lines)) : undefined;
+  const hit = best?.hit ?? translated;
+  return hit ? { title: hit.title.trim(), artist: hit.artist.trim() } : null;
 }
 
 export interface HebrewNameFinderOptions {
@@ -67,7 +94,7 @@ export interface HebrewNameFinderOptions {
    * Song listings searched by the Hebrew artist name (Tab4U lists 30 songs of the artist; LRCLIB others).
    * Failures of one listing are ignored.
    */
-  listSongs: ((query: string) => Promise<ChordsSearchHit[] | SongAlias[]>)[];
+  listSongs: ((query: string) => Promise<ChordsSearchHit[] | ListedSong[]>)[];
   findArtist?: (artist: string) => Promise<string | null>;
   now?: () => number;
 }
@@ -76,7 +103,7 @@ export interface HebrewNameFinderOptions {
 export function createHebrewNameFinder(options: HebrewNameFinderOptions): HebrewNameFinder {
   const { listSongs, findArtist = (a) => wikidataHebrewArtist(a), now = Date.now } = options;
   const artists = new Map<string, { at: number; name: string | null }>();
-  return async (query) => {
+  return async (query, lyrics) => {
     if (!query.artist.trim() || !query.title.trim() || containsHebrew(`${query.title} ${query.artist}`)) return null;
     try {
       const key = normalizeText(query.artist);
@@ -88,8 +115,8 @@ export function createHebrewNameFinder(options: HebrewNameFinderOptions): Hebrew
       }
       if (!cached.name) return null;
       const name = cached.name;
-      const lists = await Promise.all(listSongs.map((list) => list(name).catch((): SongAlias[] => [])));
-      return pickHebrewTitle(lists.flat(), query.title, name);
+      const lists = await Promise.all(listSongs.map((list) => list(name).catch((): ListedSong[] => [])));
+      return pickHebrewTitle(lists.flat(), query.title, name, lyrics);
     } catch {
       return null;
     }
