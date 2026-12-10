@@ -2,6 +2,7 @@
 // Status of every site songs come from: songs served from it (song cache) and whether it is marked as blocking us.
 //
 //   npm run sites:status
+//   npm run sites:status -- --quick   # marks only: skips reading the song cache (a few reads, for frequent reports)
 //
 // Marks live in Firestore `blockedSites/{id}`; delete a document there to let the server try that site again.
 // Auth: see tools/firestore.mjs.
@@ -20,7 +21,8 @@ const SITES = [
 
 const project = defaultProject();
 const token = await accessToken();
-const [cached, blocked] = await Promise.all([readCollection(project, token, 'songs'), readCollection(project, token, 'blockedSites')]);
+const quick = process.argv.includes('--quick');
+const [cached, blocked] = await Promise.all([quick ? [] : readCollection(project, token, 'songs'), readCollection(project, token, 'blockedSites')]);
 const songs = cached.map((d) => {
   try {
     return { ...JSON.parse(d.json), updatedAt: d.updatedAt };
@@ -38,11 +40,10 @@ const rows = SITES.map(([id, name, kind]) => {
   return {
     site: name,
     kind,
-    songs: served.length,
-    lastSong: date(last),
+    ...(quick ? {} : { songs: served.length, lastSong: date(last) }),
     status: mark ? `BLOCKED since ${date(mark.at)}` : 'active',
     ...(mark ? { reason: mark.reason } : {}),
   };
 });
-console.log(`Song cache: ${songs.length} songs`);
+if (!quick) console.log(`Song cache: ${songs.length} songs`);
 console.table(rows);

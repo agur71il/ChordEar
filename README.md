@@ -179,7 +179,7 @@ checked lately: `npm run surprise:status` (`-- --hours 6` for a longer window; c
 
 ### Sites status and blocked sites
 `npm run sites:status` lists every site songs come from: songs served from it (song cache), the last one, and
-whether it is marked as blocking our server. A chord site that keeps refusing or timing out is marked in Firestore
+whether it is marked as blocking our server (`-- --quick`: the marks only, without reading the song cache). A chord site that keeps refusing or timing out is marked in Firestore
 `blockedSites/{id}` (automatically by the circuit breaker, or by hand) and is no longer requested by any server
 instance; delete its document to try it again (running instances re-read the marks every 5 minutes).
 
