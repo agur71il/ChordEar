@@ -174,7 +174,8 @@ chord site; songs without synced lyrics are given up before any chord site is as
 sites in priority order, one per round, and is given up after the last one without a good fit. Songs users play
 still join the pool, judged on the data they were served, with no extra request to any site.
 A copy is kept in git as `data/surprise-pool.json`: the **Surprise pool backup** workflow runs daily and commits the
-file whenever it changes. By hand: `npm run surprise:export`.
+file whenever it changes. By hand: `npm run surprise:export`. Counts per language and status, and how many songs were
+checked lately: `npm run surprise:status` (`-- --hours 6` for a longer window; count queries, a few reads).
 
 ### Sites status and blocked sites
 `npm run sites:status` lists every site songs come from: songs served from it (song cache), the last one, and
