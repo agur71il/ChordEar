@@ -68,13 +68,13 @@ describe('App search', () => {
     const pooled: SearchResult = { ...result, id: 'surprise:k1', source: 'surprise' }
     const others = Array.from({ length: 4 }, (_, i) => ({ ...pooled, id: `surprise:o${i}`, title: `Other ${i}` }))
     const { api, user } = setup({ surprise: vi.fn(async () => [pooled, ...others]) })
-    expect(screen.queryByRole('button', { name: '↩ ההפתעה הקודמת' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '↩ הפתעות קודמות' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'תפתיע אותי' }))
     await user.click(await screen.findByRole('button', { name: new RegExp(`^${result.title}`) }))
     expect(await screen.findByRole('heading', { name: demoSong.title, level: 1 })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'ChordEar – מסך הבית' }))
 
-    await user.click(await screen.findByRole('button', { name: '↩ ההפתעה הקודמת' }))
+    await user.click(await screen.findByRole('button', { name: '↩ הפתעות קודמות' }))
     expect(screen.getByRole('button', { name: /^Other 3/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: new RegExp(`^${result.title}`) })).toHaveTextContent('ניגנת')
     expect(api.surprise).toHaveBeenCalledTimes(1)

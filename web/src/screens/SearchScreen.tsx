@@ -174,6 +174,8 @@ export function SearchScreen({
   /** Index of the shown draw in the history (older draws have higher indexes). */
   const shownDraw = state.name === 'done' && state.surprise !== undefined ? history.findIndex((d) => d.at === state.surprise) : -1
   const played = shownDraw >= 0 ? history[shownDraw]!.played : []
+  /** Arrows point the way pages turn: in Hebrew older surprises are to the left. */
+  const rtl = i18n.dir() === 'rtl'
   const goToDraw = (index: number) => {
     const draw = history[index]
     if (!draw) return
@@ -372,15 +374,33 @@ export function SearchScreen({
             <JackInBoxIcon size={24} />
             {t('surpriseAgain')}
           </button>
-          {shownDraw >= 0 && shownDraw < history.length - 1 && (
-            <button type="button" className="chip surprise-nav" onClick={() => goToDraw(shownDraw + 1)}>
-              {t('surprisePrevious')}
-            </button>
-          )}
-          {shownDraw > 0 && (
-            <button type="button" className="chip surprise-nav" onClick={() => goToDraw(shownDraw - 1)}>
-              {t('surpriseNewer')}
-            </button>
+          {shownDraw >= 0 && history.length > 1 && (
+            <div className="surprise-pager" role="group" aria-label={t('surprisePrevious')}>
+              <button
+                type="button"
+                className="chip pager-arrow"
+                onClick={() => goToDraw(shownDraw - 1)}
+                disabled={shownDraw === 0}
+                aria-label={t('surpriseNewer')}
+              >
+                <span aria-hidden="true">{rtl ? '→' : '←'}</span>
+              </button>
+              <span className="pager-label">
+                {t('surprisePrevious')}{' '}
+                <bdi dir="ltr">
+                  {shownDraw + 1}/{history.length}
+                </bdi>
+              </span>
+              <button
+                type="button"
+                className="chip pager-arrow"
+                onClick={() => goToDraw(shownDraw + 1)}
+                disabled={shownDraw === history.length - 1}
+                aria-label={t('surpriseOlder')}
+              >
+                <span aria-hidden="true">{rtl ? '←' : '→'}</span>
+              </button>
+            </div>
           )}
         </div>
       )}

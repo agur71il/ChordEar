@@ -1548,8 +1548,27 @@ html:has(.keycapo-popover) {
   gap: 0.5rem;
 }
 
-.surprise-nav {
+.surprise-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pager-arrow {
+  min-width: var(--tap);
   min-height: var(--tap);
+  padding: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.pager-arrow:disabled {
+  opacity: 0.35;
+}
+
+.pager-label {
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 /* Home: "Previous surprise", a smaller button under "Surprise me". */

@@ -110,8 +110,8 @@ export interface SurpriseDraw {
 }
 
 export const SURPRISE_HISTORY_KEY = 'chordear.surpriseHistory'
-/** Draws kept (newest first); their songs are also skipped by the next draw. */
-export const MAX_SURPRISE_DRAWS = 4
+/** Draws kept (newest first); a new draw drops the oldest. Their songs are also skipped by the next draw. */
+export const MAX_SURPRISE_DRAWS = 5
 
 const isResult = (r: unknown): r is SearchResult =>
   typeof r === 'object' && r !== null && typeof (r as SearchResult).id === 'string' && typeof (r as SearchResult).title === 'string'

@@ -134,7 +134,7 @@ addedAt }`), `chordear.recentSongs` (last 10, `{ title, artist, durationMs? }`),
 `chordear.deviceId`, `chordear.debug`, `chordear.feedbackQueue`, `chordear.ratedSongs`, `chordear.events` (last 20
 app events, sent with comments and reports), `chordear.songCache` (local copies for instant reopening),
 `chordear.videoChoice` (picked YouTube version per song), `chordear.speechLang`,
-`chordear.iosInstallHintDismissed`, `chordear.surpriseHistory` (last 4 "Surprise me" lists, newest first, with the
+`chordear.iosInstallHintDismissed`, `chordear.surpriseHistory` (last 5 "Surprise me" lists, newest first – a new one drops the oldest – with the
 ids of the songs opened from each). `navigator.storage.persist()` is requested when installed or on the first
 favorite. Export/import favorites + recent as JSON (About & your data). The iPhone home-screen app has storage
 separate from Safari; Android's installed app shares Chrome's.
@@ -159,7 +159,7 @@ almost nothing" when the clip is silent. Updates: banner "New version available 
 ### Screens
 0. **Top bar** (every screen except the song screen) – ChordEar logo (→ home), 💬 comments & suggestions,
    ? help, ⚠️ report a problem, language (EN / עב on phones).
-1. **Home** – big 🎤 button, 🔎 find a song, 🃏 Surprise me (jack-in-the-box icon) and under it ↩ previous surprise
+1. **Home** – big 🎤 button, 🔎 find a song, 🃏 Surprise me (jack-in-the-box icon) and under it ↩ previous surprises
    (once there is one), 🎸 guitar tuner (tuning-fork icon), ❤️ favorites (remove ✕), recent songs (♡ to add to favorites, ✕ to remove), "About & your data"
    (version, check for updates, storage status, export/import songs).
 2. **Listening** – pulsing mic, countdown, "the mic is on – keep quiet" banner; "still listening…" on the second
@@ -169,7 +169,7 @@ almost nothing" when the clip is silent. Updates: banner "New version available 
 4. **Search** – song + artist fields, 🎙️ say it (Web Speech API), "play the song in the background" toggle,
    results with artwork and what the sites have (chords / synced lyrics). Opening a result shows the same "finding
    lyrics and chords" overlay (cancel → back to the results). From Surprise me: 5 random songs + "Surprise me again"
-   and previous / next surprise (the last 4 lists, kept on the device; songs already opened marked "played").
+   and "previous surprises" with ← → arrows and "1/5" (the last 5 lists, kept on the device; songs already opened marked "played").
 5. **Song** – sticky header: one row with the ChordEar logo (home), ☆ rate, ❤️ favorite, 📀 player menu (play
    along / choose version), ⋮ and ⚠️ report; right below it the title, the artist with the sync status, and a
    credit line (chord site, linked to the sheet · lyrics source). "Looking for the chords…" banner while the lyrics

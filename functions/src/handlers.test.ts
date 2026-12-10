@@ -455,7 +455,7 @@ describe('POST /api/surprise', () => {
     expect(await handlers.surprise(songReq({ lang: 'he', exclude: ['surprise:x|y'] }))).toEqual({ status: 200, json: { results } });
     expect(surprise).toHaveBeenCalledWith({ lang: 'he', exclude: ['surprise:x|y'] });
     expect(await handlers.surprise(songReq({ lang: 'he' }))).toEqual({ status: 200, json: { results } });
-    for (const bad of [{}, { lang: 'fr' }, { lang: 'en', exclude: 'x' }, { lang: 'en', exclude: Array(21).fill('x') }]) {
+    for (const bad of [{}, { lang: 'fr' }, { lang: 'en', exclude: 'x' }, { lang: 'en', exclude: Array(31).fill('x') }]) {
       expect((await handlers.surprise(songReq(bad))).status).toBe(400);
     }
     expect((await setup().handlers.surprise(songReq({ lang: 'en' }))).status).toBe(501);

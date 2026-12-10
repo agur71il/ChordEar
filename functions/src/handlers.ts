@@ -189,12 +189,12 @@ export interface SurpriseRequest {
   exclude: string[];
 }
 
-/** `{ lang, exclude? }` (at most 20 short ids); null when invalid. */
+/** `{ lang, exclude? }` (at most 30 short ids: the songs of the draws the device keeps); null when invalid. */
 export function parseSurpriseRequest(body: unknown): SurpriseRequest | null {
   const object = asObject(body);
   if (!object || (object.lang !== 'he' && object.lang !== 'en')) return null;
   const exclude = object.exclude ?? [];
-  if (!Array.isArray(exclude) || exclude.length > 20 || !exclude.every((id) => typeof id === 'string' && id.length <= 400)) return null;
+  if (!Array.isArray(exclude) || exclude.length > 30 || !exclude.every((id) => typeof id === 'string' && id.length <= 400)) return null;
   return { lang: object.lang, exclude: exclude as string[] };
 }
 

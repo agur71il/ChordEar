@@ -20,9 +20,10 @@ Personal, non-profit project. Free services only.
 - Home: 🎤 listen, 🔎 find a song, and **Surprise me** (jack-in-the-box icon that pops out of its box): opens the
   search screen with 5 random songs that have synced lyrics and chords; *Surprise me again* there draws 5 others.
   One request returns the 5 songs, drawn at random from the whole checked pool (the server keeps the pool's song
-  list in memory, read from Firestore at most every 6 hours per instance). The last 4 lists stay on the device
-  (`chordear.surpriseHistory`): *Previous / Next surprise* pages through them, the home screen's *↩ Previous
-  surprise* reopens the last one after playing a song (no request), songs already opened are marked *Played*, and a
+  list in memory, read from Firestore at most every 6 hours per instance). The last 5 lists stay on the device (a new one drops the oldest)
+  (`chordear.surpriseHistory`): *Previous surprises* with ← → arrows pages through them (with "1/5"), the home
+  screen's *↩ Previous surprises* reopens the last one after playing a song (no request), songs already opened are
+  marked *Played*, and a
   new draw skips the songs of the kept lists.
 - **Guitar tuner** (tuning-fork button on the home screen): listens to the microphone in the browser (nothing is
   sent), YIN pitch detection (`web/src/audio/pitch.ts`) on ~15 frames a second, the nearest note and a cents
@@ -205,7 +206,7 @@ All endpoints are `POST` (other methods → 405), rate-limited per IP (429 with 
 | `/api/search` | `{ query?, title?, artist?, lang?: 'he'\|'en' }` (query or title required) → `{ results: SearchResult[] }` (≤ 10) | 30/min · 400, 502 every provider failed |
 | `/api/candidates` | `{ title, artist, durationMs? }` → `{ lyrics: LyricsCandidate[] (≤ 8), chords: ChordsCandidate[] (≤ 12) }` | 20/min · 400 |
 | `/api/video` | `{ title, artist, durationMs? }` → `{ video: { provider: 'youtube', id, title, channel?, durationMs? } \| null }` | 20/min · 400, 502 YouTube blocked the request |
-| `/api/surprise` | `{ lang: 'he'\|'en', exclude?: string[] (≤ 20) }` → `{ results: SearchResult[] }` (5 checked songs: 3 in `lang`, 2 in the other) | 30/min · 400 |
+| `/api/surprise` | `{ lang: 'he'\|'en', exclude?: string[] (≤ 30) }` → `{ results: SearchResult[] }` (5 checked songs: 3 in `lang`, 2 in the other) | 30/min · 400 |
 | `/api/feedback` | `kind`: `song` (ratings), `general` (category + comment) or `report` (comment optional) + `context` → 201 `{ id }` | 10/min · 400 invalid, 413 body over 16 KB |
 
 Notes:
