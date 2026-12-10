@@ -16,8 +16,8 @@ Recognition: live checks by the recognition work stream (no 45-song microphone r
 
 ## Phase 2/3 routing decisions
 
-- **Hebrew:** recognizer → LRCLIB (recognizer metadata, then Hebrew title/artist, e.g. taken from the Tab4U page) → Tab4U → Nagnu.
-- **English:** recognizer → LRCLIB → Ultimate Guitar → Tab4U → E-Chords. E-Chords is last in the chain
+- **Hebrew:** recognizer → LRCLIB (recognizer metadata, then Hebrew title/artist, e.g. taken from the Tab4U page) → Tab4U → Tavim Lekulam → Unichord → Nagnu.
+- **English:** recognizer → LRCLIB → Ultimate Guitar → Tab4U → Tabs4Acoustic → E-Chords. E-Chords is last in the chain
   (`createDefaultChordSources` in `functions/src/songService.ts`); its HTTP 403 counts as rate-limited, so the
   router disables it for 10 minutes and it rarely answers in practice.
 - **KPIs vs. WORK_PLAN §3.7:** chords ≥ 80% he / ≥ 85% en → measured **100% / 100%** (after the artist-check fix). Synced lyrics ≥ 70% en → **100%**. Hebrew synced is **90%** with the double query, otherwise 40%.
@@ -40,6 +40,16 @@ Recognition: live checks by the recognition work stream (no 45-song microphone r
 | Playback | **YouTube IFrame player**, video found by scraping results (Data API v3 when `YOUTUBE_API_KEY` is set) | Free; the player's time drives the sync. |
 | Key / capo | Capo from the sheet + chroma-based key match in the browser (not Essentia) | Small, fast (~29 ms per 10 s clip in Node), no WASM download. |
 | Feedback | 1–5 ratings + diagnostics in Firestore `feedback`, report via `npm run feedback:report` | Measure real-world quality per source before tuning. |
+| More Hebrew chord sites (2026-12-06) | **Tavim Lekulam** (WordPress REST search, chords inside words) and **Unichord** (whole catalog from the home page, cached a day) – Go. negina (403), shironet (block page, robots disallow search), chordsil (terms forbid use), mustaki (one PDF) – No-Go | Checked lightly from one PC, then a live smoke of one song per site. |
+| More English chord sites (2026-12-06) | **Tabs4Acoustic** – Go (checked from the server itself: no block). Chordify / JustinGuitar (403), GuitarTuna (terms forbid scraping), Songsterr (tabs only), ChordCafe / All-Guitar-Chords (≈20 songs), guitarPlayerBox, Worship Together, teaching sites, apps – No-Go | Real chord-over-lyrics sheets for well-known songs; anything else adds little. |
+| Blocking sites | A chord site that keeps refusing (403 / block page) or timing out is **marked in Firestore `blockedSites`** and never requested again until the owner removes the mark (`npm run sites:status` shows the state). Nagnu and E-Chords are marked. | Repeated requests to a site that refuses us only make it worse; one mark is shared by every server instance. |
+| Tab4U timeouts (2026-12-07) | Not a block: song pages take ~10 s from the server (search ~0.5 s). Song pages get **20 s**, search stays 8 s; the mark was removed. | One request from the old region (Belgium) returned normally, just slowly. |
+| Request pace | User requests: per-host limits (`HOST_LIMITS_PER_MINUTE`). Automated requests: **0.5 a minute per site, never two within 60 s** (`PacedLimiter`). | Every site sees the whole app as one client. |
+| Surprise me | A server pool (`surprise`): ~900 seed songs checked once in the background (now stopped), plus songs users play (judged on what they were served – no extra request); low-rated songs leave it. Daily copy in git (`data/surprise-pool.json`). | Offers only songs known to have synced lyrics and chords. |
+| Opening speed | A quick `lyricsOnly` request runs beside the full one; the lyrics play at once and the chords join when they arrive. | The chord sites (Tab4U ~10 s) no longer hold the whole song. |
+| Chords from audio | When no site has chords: chroma + 24 triads + Viterbi in the browser, from the mic or the tab's sound (not Essentia). | Free, no download; basic chords, marked as automatic. |
+| Problem reports | ⚠️ on every screen (optional comment + recent context) and automatic reports of songs served without lyrics / chords (one per song per day). | Debug real failures without asking the user for details. |
+| Guitar tuner | YIN pitch detection in the browser on the live mic (AnalyserNode). | Accurate for guitar strings without octave errors; nothing leaves the device. |
 
 ## Caveats
 

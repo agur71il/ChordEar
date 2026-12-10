@@ -14,13 +14,20 @@ Live: **https://chordear.web.app** · Repo: https://github.com/agur71il/ChordEar
 🎤 Record (WAV, 16 kHz) ─► check at 4 s / 7 s / 10 s ─► Shazam match (title, artist, offset)
       │                                                    │ (second 10 s window if no match)
       ▼                                                    ▼
- song opens immediately ◄── lyrics (LRCLIB) + chords (UG / Tab4U / Nagnu) in parallel, aligned
-      │
+ "<song> – finding lyrics and chords…" ◄── two requests side by side:
+      │      quick: lyrics only (LRCLIB, no chord site)   full: lyrics ∥ chords (Tab4U / UG / …) → align
+      ├─► lyrics first → the song opens and plays at once, banner "looking for the chords…";
+      │     the chords join the playing song (same sync) when the full request brings them
+      ├─► full first / cached → the song opens complete (no confirmation, also with a part missing)
       └─► background: key detection from the same recording (0 ms added to opening)
 
-🔍 Text search (song / artist, typed or spoken) ─► results (iTunes + LRCLIB) ─► song
+🔍 Text search (song / artist, typed or spoken) ─► results (iTunes + LRCLIB + chord-site hits)
+      └─► picked: overlay with the song's name, "finding lyrics and chords…" ─► song
       └─► optional: play the song (YouTube player) and sync chords to the player's time
+🃏 Surprise me (home) ─► 5 checked songs from the server pool ─► song
 🛠 Helper search (no lyrics / no chords / wrong sheet) ─► pick another sheet or lyrics version, keep sync
+🎚 No chords anywhere ─► create chords from the playing song (mic or tab audio, in the browser)
+🎸 Guitar tuner (home) ─► live mic → YIN pitch → note, cents needle, drawn neck (in the browser only)
 ```
 
 ## Architecture (as built)
@@ -28,22 +35,29 @@ Live: **https://chordear.web.app** · Repo: https://github.com/agur71il/ChordEar
 ┌──────────────── PWA on Firebase Hosting (web/, Vite + React + TS) ────────────────┐
 │ AudioWorklet mic capture → WAV · progressive recognition · SyncClock (core)       │
 │ RTL/LTR chord renderer · transpose / capo · key detection (chroma + keymatch)     │
-│ favorites / recent (localStorage, export/import) · rating dialog · update banner  │
-│ YouTube IFrame player ↔ SyncClock bridge · Web Speech API (spoken search)         │
+│ chords from audio (chroma + triads + Viterbi) · guitar tuner (YIN, AnalyserNode)  │
+│ favorites / recent (localStorage, export/import) · rating · report a problem      │
+│ help page · update banner · YouTube IFrame player ↔ SyncClock · Web Speech API     │
 └──────────────────────────────────┬────────────────────────────────────────────────┘
                                    │ /api/** (Hosting rewrite, same origin)
 ┌──────────────────────────────────▼────────────────────────────────────────────────┐
 │ Cloud Functions v2 `api` (me-west1, 512 MiB, max 3 instances) – functions/        │
 │  /api/recognize  → Shazam (shazamio-core WASM) [→ AudD if token]                  │
 │  /api/song       → LRCLIB (+ Hebrew/Latin aliases) ∥ chords router → align        │
-│  /api/search     → iTunes Search + LRCLIB                                         │
+│                    (`lyricsOnly`: no chord site – the app's quick first look)     │
+│  /api/search     → iTunes Search + LRCLIB + chord-site hits (Tab4U, UG, Unichord) │
 │  /api/candidates → all chord sources + LRCLIB versions (helper search)            │
 │  /api/video      → YouTube (Data API v3 if key, else results page)                │
-│  /api/feedback   → validated ratings + metadata                                   │
-│ per-IP rate limits · SSRF-checked source URLs                                     │
+│  /api/surprise   → 5 random checked songs from the `surprise` pool                │
+│  /api/feedback   → ratings, comments, problem reports (validated) + metadata      │
+│ per-IP rate limits · SSRF-checked source URLs · per-host outbound limits ·        │
+│ chord-site circuit breaker → `blockedSites` marks (a blocking site is skipped)    │
+│ songs served without lyrics / chords → automatic `feedback` report                │
 └──────────────────────────────────┬────────────────────────────────────────────────┘
                                    ▼
-   Firestore: `songs` (30-day cache) · `videos` (30-day cache) · `feedback` (ratings). Clients: no access.
+   Firestore: `songs` (30-day cache) · `videos` (30-day cache) · `feedback` (ratings, comments, reports, auto
+   reports) · `surprise` + `surpriseMeta` (Surprise-me pool) · `blockedSites`. Clients: no access.
+   `checkSurpriseSongs` (scheduled pool check) is in the code but not deployed since the seed check finished.
 
 Optional (no Blaze): the same handlers bundled for Vercel (`functions/src/vercel.ts`), in-memory cache,
 feedback only logged; the web app then calls it via `VITE_API_BASE` (CORS allow-list).
@@ -55,6 +69,7 @@ Deploy: every push to `main` → GitHub Actions (`ci.yml`: `npm run check` + one
 `deploy.yml`: check, then deploy with the `github-deployer` service account). Mode: `BACKEND_ENABLED=true` →
 Firebase (in use); else `VERCEL_TOKEN` → Vercel backend; else demo-only site. Optional secrets
 `YOUTUBE_API_KEY` / `AUDD_API_TOKEN` → `functions/.env.chordear` at deploy. Blaze plan with a $1 budget alert.
+`surprise-backup.yml` (daily) commits the Surprise-me pool to `data/surprise-pool.json` when it changes.
 
 ## Sources (decided by `experiments/DECISIONS.md`)
 
@@ -62,13 +77,19 @@ Firebase (in use); else `VERCEL_TOKEN` → Vercel backend; else demo-only site. 
 |---|---|---|
 | Recognition | Shazam (shazamio-core WASM, unofficial, free) | AudD (only with own token) |
 | Lyrics | LRCLIB (free, synced) | Hebrew/Latin alias retry (chord-site names, iTunes IL) |
-| Chords – Hebrew | Tab4U | Tavim Lekulam (WordPress REST search), Unichord (catalog cached daily), Nagnu |
-| Chords – English | Ultimate Guitar | Tab4U, Tabs4Acoustic, E-Chords (blocked by Cloudflare) |
-| Song search | iTunes Search API | LRCLIB search |
+| Chords – Hebrew | Tab4U (song pages slow: 20 s limit) | Tavim Lekulam (WordPress REST search), Unichord (catalog cached daily), Nagnu (⛔ blocked: 403) |
+| Chords – English | Ultimate Guitar | Tab4U, Tabs4Acoustic, E-Chords (⛔ blocked: Cloudflare 403) |
+| Chords – none found | Created from the audio in the browser (mic or tab sound) | — |
+| Song search | iTunes Search API | LRCLIB search, chord-site hits |
 | Playback | YouTube IFrame player | — (normal clock) |
 
 Chord-site matches must agree on title **and** artist (same script). Sources without an API are scraped at low
-volume and cached; acceptable only for personal, non-public use.
+volume and cached; acceptable only for personal, non-public use. A site that keeps refusing or timing out is marked
+in `blockedSites` and not requested any more (`npm run sites:status`); only the owner removes a mark. User
+requests have per-host limits; automated requests are paced to 0.5 a minute per site (never two within 60 s).
+Sites checked and not used (Dec 2026): Chordify, JustinGuitar (403), GuitarTuna (terms forbid scraping),
+Songsterr (tabs, no chords over lyrics), negina, shironet (blocked / disallowed), chordsil (terms), and small or
+non-song sites.
 
 ## Sync
 - Mic: `position = matchOffset + (now − recordingStart)`; the match can come from the 4 s, 7 s or 10 s snapshot
@@ -92,16 +113,26 @@ volume and cached; acceptable only for personal, non-public use.
 ```
 SongData   { title, artist, lang, synced, durationMs?, capo?, key?,
              lines: [{ timeMs, text, segments: [{ chord?, text }], matched }],
-             sources: { lyrics?, chords?, chordsUrl?, lyricsId? } }
+             sources: { lyrics?, chords?, chordsUrl?, lyricsId?, unavailable? } }
+SongQuery  { title, artist, durationMs?, chordsSource?, chordsId?, lyricsId?, lyricsOnly? }
 Recognition{ title, artist, durationMs?, offsetMs, provider? }
-Feedback   { ratings { detection, lyrics, sync, key, chords: 1–5 }, comment?, song, context, deviceId, createdAt, ipHash }
+Feedback   kind 'song'    { ratings { detection, lyrics, sync, key, chords: 1–5 }, comment?, song, context }
+           kind 'general' { category (bug / idea / missing-song / other), comment, context }
+           kind 'report'  { comment?, song?, context { screen, message?, songState, events (last 20), app } }
+           kind 'auto'    (server only) { category (missing-lyrics / missing-chords / not-shown), song,
+                          context { attempts per source }, count } – one document per song per day
+           + deviceId, clientTs, createdAt, ipHash
+PoolEntry  { title, artist, lang, origin (seed / played), status (pending / ok / rejected), reason?, ratings?, rand }
 ```
 Server (Firestore, Admin SDK only): `songs/{key}` = SongData + `updatedAt`, `videos/{key}` = video info,
-`feedback/{id}` = Feedback + `server` (cached sources, if any).
+`feedback/{id}` = Feedback + `server` (cached sources, if any), `surprise/{key}` = PoolEntry,
+`blockedSites/{sourceId}` = `{ at, reason }`. Git keeps a daily copy of the pool in `data/surprise-pool.json`.
 
 On the device (localStorage, per origin, no account): `chordear.favorites` (`{ title, artist, durationMs?, lang?,
 addedAt }`), `chordear.recentSongs` (last 10, `{ title, artist, durationMs? }`), `chordear.playAlong`,
-`chordear.deviceId`, `chordear.debug`, `chordear.feedbackQueue`, `chordear.ratedSongs`,
+`chordear.deviceId`, `chordear.debug`, `chordear.feedbackQueue`, `chordear.ratedSongs`, `chordear.events` (last 20
+app events, sent with comments and reports), `chordear.songCache` (local copies for instant reopening),
+`chordear.videoChoice` (picked YouTube version per song), `chordear.speechLang`,
 `chordear.iosInstallHintDismissed`. `navigator.storage.persist()` is requested when installed or on the first
 favorite. Export/import favorites + recent as JSON (About & your data). The iPhone home-screen app has storage
 separate from Safari; Android's installed app shares Chrome's.
@@ -124,38 +155,56 @@ Mic help: HTTPS-required hint on insecure origins; iOS denied → Settings → S
 almost nothing" when the clip is silent. Updates: banner "New version available – Update" + "Check for updates".
 
 ### Screens
-1. **Home** – big 🎤 button, search entry, ❤️ favorites (remove ✕), recent songs (♡ to add to favorites),
-   "About & your data" (version, check for updates, storage status, export/import songs).
-2. **Listening** – pulsing mic, countdown; opens the song as soon as it matches; "still listening…" on the second
+0. **Top bar** (every screen except the song screen) – ChordEar logo (→ home), 💬 comments & suggestions,
+   ? help, ⚠️ report a problem, language (EN / עב on phones).
+1. **Home** – big 🎤 button, 🔎 find a song, 🃏 Surprise me (jack-in-the-box icon), 🎸 guitar tuner (tuning-fork
+   icon), ❤️ favorites (remove ✕), recent songs (♡ to add to favorites, ✕ to remove), "About & your data"
+   (version, check for updates, storage status, export/import songs).
+2. **Listening** – pulsing mic, countdown, "the mic is on – keep quiet" banner; "still listening…" on the second
    window; "not found" / "mic heard nothing" → retry / search.
-3. **Search** – song + artist fields, 🎙️ say it (Web Speech API), "play the song in the background" toggle,
-   results with artwork.
-4. **Song** – sticky header (round 🎤 home button, title, artist, source, sync status, ☆ rate, ❤️ favorite, ⋮),
-   lyrics with chords above, current line highlighted, past lines dimmed; sticky footer: play/pause, time,
-   key/capo button ("Am · Capo 2"), re-sync; optional YouTube mini-player above the footer.
+3. **Finding lyrics and chords** – after a match (and for recent / favorite songs not stored on the device): the
+   song's name and artist, "finding lyrics and chords…", a moving equalizer, cancel.
+4. **Search** – song + artist fields, 🎙️ say it (Web Speech API), "play the song in the background" toggle,
+   results with artwork and what the sites have (chords / synced lyrics). Opening a result shows the same "finding
+   lyrics and chords" overlay (cancel → back to the results). From Surprise me: 5 random songs + "Surprise me again".
+5. **Song** – sticky header: one row with the ChordEar logo (home), ☆ rate, ❤️ favorite, 📀 player menu (play
+   along / choose version), ⋮ and ⚠️ report; right below it the title, the artist with the sync status, and a
+   credit line (chord site, linked to the sheet · lyrics source). "Looking for the chords…" banner while the lyrics
+   play before the chords arrive. Lyrics with chords above, current line highlighted, past lines dimmed; sticky
+   footer: play/pause, time, key/capo button ("Am · Capo 2"), re-sync; optional YouTube mini-player above it.
    - **Key/capo popover** – transpose, capo, text size, 🎤 detect key; non-modal (stays open while playing).
    - **Long-press a line → sync** (fill while holding, vibration, toast). A tap never seeks.
    - **Scrolling** pauses auto-follow; "⤓ Back to current line" resumes it.
    - Tap a chord → fingering diagram.
-5. **⋮ Menu** – switch chord source, rate, "wrong lyrics/chords? find another" (helper search).
-6. **Helper search sheet** – opens from ⋮ or automatically when a song has only lyrics / only chords / nothing;
-   editable title/artist, chord-sheet list (source, rating) and lyrics versions (✓ synced); picking one reloads
-   with that exact `chordsId` / `lyricsId` and keeps the current sync.
-7. **Rating sheet** – 1–5 stars for detection, lyrics, sync, key, chords + comment; sent with diagnostic
+   - **No chords found** → "create chords from the playing song" (mic, or the tab's sound on desktop Chrome/Edge).
+6. **⋮ Menu** – switch chord source, rate, "wrong lyrics/chords? find another" (helper search).
+7. **Helper search sheet** – opens from ⋮, by itself for a search result with lyrics or chords missing, or after
+   a mic match that found nothing; editable title/artist, chord-sheet list (source, rating) and lyrics versions
+   (✓ synced); picking one reloads with that exact `chordsId` / `lyricsId` and keeps the current sync.
+8. **Rating sheet** – 1–5 stars for detection, lyrics, sync, key, chords + comment; sent with diagnostic
    metadata (sources, recognition timing/level, playback, settings, app version, platform); queued offline.
-8. **Mini-player** (search with "play the song") – YouTube IFrame player above the footer, collapsible; at least
-   200×200 px as YouTube requires, compact on landscape phones (≤ 500 px high); on iOS the first play needs a tap
-   on the video ("Tap ▶ on the video").
+9. **Report a problem** (⚠️) – optional comment; the recent context (screen, song and sources, last 20 app events,
+   device) is attached. **Comments & suggestions** (💬) – category + comment.
+10. **Help** (?) – how to use the app: a small animated synced-lyrics demo, then every button of the home, song
+    and top bar with its icon and what it does.
+11. **Guitar tuner** – live mic (nothing sent), big note, cents needle (green within ±5), "too high – loosen" /
+    "too low – tighten", a drawn neck (frets, inlays, 6 strings): the played string vibrates (orange off / green
+    in tune); strings start grey, turn green (✓) once tuned, grey again if they drift; tap a string to lock it.
+12. **Mini-player** (search with "play the song") – YouTube IFrame player above the footer, collapsible; at least
+    200×200 px as YouTube requires, compact on landscape phones (≤ 500 px high); on iOS the first play needs a
+    tap on the video ("Tap ▶ on the video").
 
-Navigation: the 🎸 logo and the song screen's round 🎤 button return home from any screen; browser / Android
-Back returns home (one history entry; `?demo` / `?debug` survive). `?debug` shows the last recordings with their
-level and the server's answer.
+Navigation: the ChordEar logo (top bar, or the song header) returns home from any screen; browser / Android Back
+returns home (one history entry; `?demo` / `?debug` survive). `?debug` shows the last recordings with their level
+and the server's answer.
 
 ### Song screen mock (Hebrew)
 ```
 ┌─────────────────────────────┐
-│ (🎤) שיר לדוגמה    ☆ ❤️  ⋮  │
-│      אמן א' · Tab4U 🔄 מסונכרן│
+│ 🎸ChordEar      ⚠️ ⋮ 📀 ❤️ ☆ │
+│ שיר לדוגמה                   │
+│ אמן א' · 🔄 מסונכרן           │
+│ אקורדים: Tab4U · מילים: LRCLIB│
 ├─────────────────────────────┤
 │            Am         F     │
 │    שורה ראשונה של השיר      │
@@ -168,7 +217,6 @@ level and the server's answer.
 │ ⏸  1:23/3:45  [Am · קאפו 2] 🎤 │
 └─────────────────────────────┘
 ```
-
 ### Style
 | Item | Choice |
 |---|---|

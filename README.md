@@ -55,8 +55,14 @@ Personal, non-profit project. Free services only.
 - **Follow-scroll:** the current line is kept in view until you scroll; **⤓ Back to current line** resumes it.
 - **Key & capo popover** (non-modal): transpose, capo, text size (14–40 px), 🎤 *Detect key*.
 - Tap a chord → **fingering diagram**. **⋮ menu**: switch chord source, rate, "find other lyrics/chords".
+- **No chord site has the chords** → *Create chords from the playing song*: while the song plays (mic, or ▶ in the
+  background), 8 s chunks are analysed in the browser (chroma vs 24 major/minor triads + Viterbi smoothing,
+  `packages/core/src/chordRecognition.ts`) and the chords are added to the lyrics as source *auto (from audio)*,
+  with a note that they are basic and may be wrong. Desktop Chrome / Edge can use **the tab's own sound** instead
+  of the mic ("Also share tab audio"). A "the mic is on – keep quiet" banner shows while the mic records.
 - **Rating dialog** and **key detection** — see below.
-- **Helper search sheet** (⋮ → find another, or automatically when lyrics/chords are missing): editable
+- **Helper search sheet** (⋮ → find another; opens by itself for a song from the search with lyrics or chords
+  missing, and after a mic match only when nothing at all was found – a partial song opens as is): editable
   title/artist, chord-sheet candidates from all sites (with rating/votes) and LRCLIB lyrics versions (✓ synced).
   Picking one reloads the song with that exact `chordsId` / `lyricsId` and keeps the current sync.
 
@@ -164,7 +170,16 @@ file whenever it changes. By hand: `npm run surprise:export`.
 `npm run sites:status` lists every site songs come from: songs served from it (song cache), the last one, and
 whether it is marked as blocking our server. A chord site that keeps refusing or timing out is marked in Firestore
 `blockedSites/{id}` (automatically by the circuit breaker, or by hand) and is no longer requested by any server
-instance; delete its document to try it again.
+instance; delete its document to try it again (running instances re-read the marks every 5 minutes).
+
+Current state (2026-12-07): Nagnu and E-Chords answer the server with HTTP 403 and are marked as blocked. Tab4U
+was marked after many timeouts, then unmarked: its song pages answer slowly (~10 s measured from the server), so
+song pages now get a 20 s limit (search pages stay at 8 s).
+
+**Request pacing:** user requests go through per-host limits (`HOST_LIMITS_PER_MINUTE` in
+`functions/src/hostLimiter.ts`, e.g. 12/min Tab4U, 6/min for the small sites). Automated / background requests
+(scheduled jobs, scripts) are paced to **0.5 a minute per site on average, never two within 60 s**
+(`PacedLimiter`).
 
 ## API
 
@@ -174,11 +189,12 @@ All endpoints are `POST` (other methods → 405), rate-limited per IP (429 with 
 | Endpoint | Request → response | Limit / errors |
 |---|---|---|
 | `/api/recognize` | raw audio body (`audio/*`, `video/webm\|mp4` or `application/octet-stream`, ≤ 2 MB) → `{ match: { title, artist, durationMs?, offsetMs, provider? } \| null }` | 40/min · 400 empty body, 413 too large, 415 wrong type or `unsupported-audio`, 502 all recognizers failed |
-| `/api/song` | `{ title, artist, durationMs?, chordsSource?, chordsId?, lyricsId? }` → `SongData` (with `capo?`, `key?`) | 60/min · 400 invalid, 404 `not-found` |
+| `/api/song` | `{ title, artist, durationMs?, chordsSource?, chordsId?, lyricsId?, lyricsOnly? }` → `SongData` (with `capo?`, `key?`) | 60/min · 400 invalid, 404 `not-found` |
 | `/api/search` | `{ query?, title?, artist?, lang?: 'he'\|'en' }` (query or title required) → `{ results: SearchResult[] }` (≤ 10) | 30/min · 400, 502 every provider failed |
 | `/api/candidates` | `{ title, artist, durationMs? }` → `{ lyrics: LyricsCandidate[] (≤ 8), chords: ChordsCandidate[] (≤ 12) }` | 20/min · 400 |
 | `/api/video` | `{ title, artist, durationMs? }` → `{ video: { provider: 'youtube', id, title, channel?, durationMs? } \| null }` | 20/min · 400, 502 YouTube blocked the request |
-| `/api/feedback` | rating JSON (see above) → 201 `{ id }` | 10/min · 400 invalid, 413 body over 16 KB |
+| `/api/surprise` | `{ lang: 'he'\|'en', exclude?: string[] (≤ 20) }` → `{ results: SearchResult[] }` (5 checked songs: 3 in `lang`, 2 in the other) | 30/min · 400 |
+| `/api/feedback` | `kind`: `song` (ratings), `general` (category + comment) or `report` (comment optional) + `context` → 201 `{ id }` | 10/min · 400 invalid, 413 body over 16 KB |
 
 Notes:
 - **Recognition**: Shazam (`shazamio-core` WASM fingerprint) reads the WAV directly; MP3/MP4-AAC are decoded by
@@ -189,7 +205,9 @@ Notes:
   as `title` with `artist: ''`. `chordsId` / `lyricsId` (from `/api/candidates`) pin that exact chord sheet /
   LRCLIB track; a failing pick falls back to the automatic lookup. A `chordsId` whose URL is not an https URL on
   its chord site's hosts is rejected with 400 (SSRF protection, `functions/src/adapters/chords/chordsId.ts`).
-  `sources` also carries `chordsUrl` and `lyricsId` when known. Types: [`web/src/api/types.ts`](web/src/api/types.ts).
+  `lyricsOnly: true` asks no chord site (the app's quick first look; a cached complete song is still returned, and the
+  request is never logged or reported as incomplete). `sources` also carries `chordsUrl`, `lyricsId` and `unavailable` (main chord
+  sites that did not answer) when known. Types: [`web/src/api/types.ts`](web/src/api/types.ts).
 - **Search**: iTunes Search API (Israeli store, plus the US store for Latin text) merged with LRCLIB, ranked by
   similarity; identical queries cached in memory for 10 minutes.
 - **Candidates**: LRCLIB tracks (also searched under the song's iTunes aliases) and chord sheets from all chord
@@ -198,7 +216,7 @@ Notes:
   (falling back to the scrape). Prefers matching duration and "- Topic"/VEVO/artist channels, skips
   live/cover/karaoke/lyrics versions. Hits cached 30 days (Firestore `videos`), misses 6 hours in memory.
 - Songs are cached 30 days in Firestore `songs`. Firestore rules deny all client access; only the function
-  (Admin SDK) reads/writes `songs`, `videos` and `feedback`.
+  (Admin SDK) reads/writes `songs`, `videos`, `feedback`, `surprise`, `surpriseMeta` and `blockedSites`.
 
 ## Deploy
 
@@ -291,7 +309,7 @@ AI agent verifies a change it splits the test work across several agents at once
 [.github/copilot-instructions.md](.github/copilot-instructions.md)). The E2E suite builds into `web/dist-e2e`
 on its own port, so it never clashes with `npm run build`.
 
-- **Unit tests:** 673 tests in 56 files (`core`, `web` with jsdom, `functions` with recorded HTML/JSON fixtures).
+- **Unit tests:** 840+ tests in 84 files (`core`, `web` with jsdom, `functions` with recorded HTML/JSON fixtures).
 - **Smoke tests** (`*.smoke.test.ts`): recognition, LRCLIB, Tab4U, Nagnu, Ultimate Guitar, E-Chords, Tabs4Acoustic,
   Tavim Lekulam / Unichord (`hebrewSites.smoke.test.ts`), search,
   candidates and YouTube against the live services.

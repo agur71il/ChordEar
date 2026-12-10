@@ -33,6 +33,8 @@ Politeness and safety built into `run.ts`:
 
 - At least 1.5 s between requests to the same host, a hard cap of 280 requests per run, and no retries.
 - Chord sources are chosen per language: Hebrew → Tab4U + Nagnu. English → UG, plus Tab4U on 8 songs and E-Chords on 3.
+  (This was the December 4 coverage run. Sites added and blocked since then are listed in
+  [`DECISIONS.md`](./DECISIONS.md#later-decisions-phases-24).)
 - A source is disabled for the rest of the run after 2 consecutive 403/429 responses.
 - Only booleans, counts, URLs and the matched title/artist are stored. No lyrics or chord text is written to disk.
 
