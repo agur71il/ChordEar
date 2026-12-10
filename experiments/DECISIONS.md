@@ -36,6 +36,7 @@ Recognition: live checks by the recognition work stream (no 45-song microphone r
 | Hosting / backend | **Firebase Blaze** (Functions v2 `europe-west1` + Firestore; moved to `me-west1` Tel Aviv on 2026-12-05 after Tab4U throttled the Belgian egress addresses), $1 budget alert | Stays in the free quota; same origin as Hosting. A Vercel backend mode is kept as a no-card alternative. |
 | Audio upload | **16 kHz mono WAV recorded in the browser** (AudioWorklet) | Shazam's WASM reads it directly on every browser, so the function needs no ffmpeg. |
 | Lyrics in Hebrew | **No Shironet** (EXP-06 not needed) | LRCLIB + alias retry reach 90% synced; the rest auto-scroll. |
+| Hebrew / Latin / mixed names | An Israeli song may be listed in Hebrew, in Latin letters or mixed ("ירח" by "Shlomo Artzi"): all are the same song. LRCLIB hits are compared by sound across scripts, and a Hebrew song without synced lyrics gets one more LRCLIB search by title only (artist checked by sound). Chord sites already compare across scripts. | Most Hebrew songs given up by the pool check were given up for their lyrics (53 of 60). |
 | Song search | **iTunes Search API** (IL + US stores) + LRCLIB | Free, no key, good Hebrew catalogue. |
 | Playback | **YouTube IFrame player**, video found by scraping results (Data API v3 when `YOUTUBE_API_KEY` is set) | Free; the player's time drives the sync. |
 | Key / capo | Capo from the sheet + chroma-based key match in the browser (not Essentia) | Small, fast (~29 ms per 10 s clip in Node), no WASM download. |

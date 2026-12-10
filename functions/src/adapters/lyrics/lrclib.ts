@@ -1,14 +1,15 @@
 import {
+  containsHebrew,
   estimateLineTimes,
   normalizeText,
   parseLrc,
-  similarity,
   type LyricLine,
   type SongAlias,
   type SongQuery,
   type Source,
 } from '@chordear/core';
 import { getJson, type HttpOptions } from '../../http';
+import { artistMatches, nameSimilarity } from '../chords/match';
 
 export interface LyricsResult {
   synced: boolean;
@@ -68,18 +69,18 @@ export function toLyricsResult(track: LrclibTrack): LyricsResult | null {
   return null;
 }
 
-/** Best search hit: duration must fit (when known); then prefer synced lyrics and title/artist similarity. */
-export function pickBest(tracks: LrclibTrack[], query: SongQuery): LrclibTrack | null {
+/**
+ * Best search hit: duration must fit (when known); then prefer synced lyrics and title/artist similarity. Names are
+ * compared across scripts too: an Israeli song may be listed in Hebrew, in Latin letters or mixed ("ירח" / "Shlomo
+ * Artzi"). `checkArtist`: the search was not narrowed by artist, so the hit's artist must match.
+ */
+export function pickBest(tracks: LrclibTrack[], query: SongQuery, checkArtist = false): LrclibTrack | null {
   const scored = tracks
     .filter((t) => !query.durationMs || Math.abs(t.duration - query.durationMs / 1000) <= DURATION_TOLERANCE_S)
-    .map((t) => ({
-      track: t,
-      score:
-        similarity(t.trackName, query.title) * 2 +
-        similarity(t.artistName, query.artist) +
-        (t.syncedLyrics ? 1 : 0),
-    }))
-    .filter((s) => similarity(s.track.trackName, query.title) >= 0.5)
+    .filter((t) => !checkArtist || artistMatches(t.artistName, query.artist))
+    .map((t) => ({ track: t, title: nameSimilarity(t.trackName, query.title) }))
+    .filter((s) => s.title >= 0.5)
+    .map((s) => ({ ...s, score: s.title * 2 + nameSimilarity(s.track.artistName, query.artist) + (s.track.syncedLyrics ? 1 : 0) }))
     .sort((a, b) => b.score - a.score);
   return scored[0]?.track ?? null;
 }
@@ -93,6 +94,8 @@ export function isFinalLyrics(result: LyricsResult | null): boolean {
 export function sameNames(a: SongAlias, b: SongAlias): boolean {
   return normalizeText(a.title) === normalizeText(b.title) && normalizeText(a.artist) === normalizeText(b.artist);
 }
+
+const isHebrewSong = (query: SongQuery) => query.lang === 'he' || containsHebrew(`${query.title} ${query.artist}`);
 
 export function createLrclibSource(http: HttpOptions = {}): Source<LyricsResult> {
   async function lookup(query: SongQuery): Promise<LyricsResult | null> {
@@ -116,7 +119,13 @@ export function createLrclibSource(http: HttpOptions = {}): Source<LyricsResult>
     const hits = await getJson<unknown>(`${BASE_URL}/search?${search}`, 'lrclib', http);
     const tracks = Array.isArray(hits) ? hits.filter(isTrack) : [];
     const best = pickBest(isTrack(exact) ? [exact, ...tracks] : tracks, query);
-    return best ? toLyricsResult(best) : null;
+    if (best?.syncedLyrics || best?.instrumental || !isHebrewSong(query)) return best ? toLyricsResult(best) : null;
+
+    // The artist may be listed in the other script ("ירח" by "Shlomo Artzi"): search by title only.
+    const byTitle = await getJson<unknown>(`${BASE_URL}/search?${new URLSearchParams({ track_name: query.title })}`, 'lrclib', http);
+    const other = pickBest(Array.isArray(byTitle) ? byTitle.filter(isTrack) : [], query, true);
+    const chosen = other?.syncedLyrics || !best ? other : best;
+    return chosen ? toLyricsResult(chosen) : null;
   }
 
   return {

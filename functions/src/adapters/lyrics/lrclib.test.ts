@@ -84,9 +84,33 @@ describe('lrclib aliases', () => {
     expect(result).toMatchObject({ synced: true });
     expect(fetchFn.mock.calls.map((c) => decodeURIComponent(String(c[0])))).toEqual([
       expect.stringContaining('/get?artist_name=שלמה+ארצי'),
-      expect.stringContaining('/search?track_name=ירח'),
+      expect.stringContaining('/search?track_name=ירח&artist_name='),
+      expect.stringMatching(/\/search\?track_name=ירח$/),
       expect.stringContaining('/get?artist_name=Shlomo+Artzi'),
     ]);
+  });
+
+  it('finds a song listed with mixed names (Hebrew title, Latin artist) by its title, checking the artist by sound', async () => {
+    const mixed = { ...synced, trackName: 'ירח', artistName: 'Shlomo Artzi', duration: 231 };
+    const otherArtist = { ...mixed, id: 2, artistName: 'Eyal Golan' };
+    const fetchFn = mockFetch([{ match: /\/search\?track_name=ירח$/, body: [otherArtist, mixed] }]);
+    const result = await createLrclibSource({ fetchFn }).fetch({ ...he, aliases: [] });
+    expect(result).toMatchObject({ synced: true, id: synced.id });
+    // Another artist with the same title is not taken.
+    const wrong = mockFetch([{ match: /\/search\?track_name=ירח$/, body: [otherArtist] }]);
+    expect(await createLrclibSource({ fetchFn: wrong }).fetch({ ...he, aliases: [] })).toBeNull();
+  });
+
+  it('accepts a Latin-named listing of a Hebrew song from a Latin alias and its title-only search', async () => {
+    const latinTitle = { ...synced, trackName: 'Yareach', artistName: 'שלמה ארצי', duration: 231 };
+    const fetchFn = mockFetch([{ match: /\/search\?track_name=Yareach$/, body: [latinTitle] }]);
+    expect(await createLrclibSource({ fetchFn }).fetch(he)).toMatchObject({ synced: true });
+  });
+
+  it('does not search by title only for English songs', async () => {
+    const fetchFn = mockFetch([{ match: /\/api\/search\?/, body: [] }]);
+    await createLrclibSource({ fetchFn }).fetch(yellow);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
   it('prefers synced lyrics from an alias over plain lyrics from the primary names', async () => {
@@ -104,7 +128,8 @@ describe('lrclib aliases', () => {
     const query = { ...he, aliases: [{ title: 'ירח', artist: 'שלמה ארצי' }, ...he.aliases!] };
     const result = await createLrclibSource({ fetchFn }).fetch(query);
     expect(result).toMatchObject({ synced: false, lines: [{ text: 'א' }, { text: 'ב' }] });
-    expect(fetchFn).toHaveBeenCalledTimes(4);
+    // Per name pair: /get, /search, /search by title (the duplicate alias is skipped).
+    expect(fetchFn).toHaveBeenCalledTimes(6);
   });
 
   it('does not query aliases when the primary names give synced lyrics', async () => {
@@ -131,5 +156,11 @@ describe('pickBest', () => {
     const query: SongQuery = { title: 'Song', artist: 'Artist', durationMs: 200_000, lang: 'en' };
     expect(pickBest([track({ duration: 210 })], query)).toBeNull();
     expect(pickBest([track({ trackName: 'Completely different' })], query)).toBeNull();
+  });
+
+  it('compares names across Hebrew and Latin letters by sound', () => {
+    const query: SongQuery = { title: 'ירח', artist: 'שלמה ארצי', lang: 'he' };
+    expect(pickBest([track({ trackName: 'Yareach', artistName: 'Shlomo Artzi' })], query)?.trackName).toBe('Yareach');
+    expect(pickBest([track({ trackName: 'Yareach', artistName: 'Eyal Golan' })], query, true)).toBeNull();
   });
 });
