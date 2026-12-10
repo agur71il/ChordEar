@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChatIcon, HelpIcon } from '../components/BubbleIcons'
 import { JackInBoxIcon } from '../components/JackInBoxIcon'
+import { TuningForkIcon } from '../components/TuningForkIcon'
 import { VinylIcon } from '../components/VinylIcon'
 import { WarningIcon } from '../components/WarningIcon'
 
@@ -25,6 +26,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { icon: emoji('🎤'), name: 'listen', text: 'helpListen' },
       { icon: emoji('🔎'), name: 'findSong', text: 'helpFindSong' },
       { icon: <JackInBoxIcon size={26} />, name: 'surpriseMe', text: 'helpSurprise' },
+      { icon: <TuningForkIcon />, name: 'tuner', text: 'helpTuner' },
       { icon: emoji('❤️'), name: 'favorites', text: 'helpFavorites' },
     ],
   },

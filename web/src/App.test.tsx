@@ -505,6 +505,21 @@ describe('App', () => {
     expect('song' in payload).toBe(false)
   })
 
+  it('the guitar tuner button on the home screen opens the tuner; closing it turns the microphone off', async () => {
+    const api: Api = { recognize: vi.fn(async () => null), getSong: vi.fn(async () => demoSong) }
+    const stop = vi.fn()
+    const liveInput = vi.fn(async () => stop)
+    render(<App api={api} record={vi.fn<RecordFn>()} now={() => 0} debug={false} liveInput={liveInput} />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'כיוון גיטרה' }))
+    expect(screen.getByRole('heading', { name: 'כיוון גיטרה' })).toBeInTheDocument()
+    expect((await screen.findAllByText('נגן מיתר…')).length).toBeGreaterThan(0)
+    expect(liveInput).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: 'סגור' }))
+    expect(await screen.findByRole('button', { name: 'האזן' })).toBeInTheDocument()
+    expect(stop).toHaveBeenCalledTimes(1)
+  })
+
   it('the ? in the top bar opens the help page with every button explained; "Got it" returns home', async () => {
     const api: Api = { recognize: vi.fn(async () => null), getSong: vi.fn(async () => demoSong) }
     render(<App api={api} record={vi.fn<RecordFn>()} now={() => 0} debug={false} />)

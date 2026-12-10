@@ -156,6 +156,87 @@ export const recordMicrophone: RecordFn = (durationMs, signal, options) => {
 
 export const DEFAULT_SNAPSHOT_AT_MS = [4_000, 7_000]
 
+/** Live microphone frames (the tuner): `onFrame` gets the latest samples about 15 times a second; resolves to a stop function. */
+export type LiveInput = (onFrame: (samples: Float32Array, sampleRate: number) => void) => Promise<() => void>
+
+const LIVE_FRAME_SIZE = 4096
+const LIVE_FRAME_MS = 66
+
+/** Creates / resumes the shared AudioContext. Call it synchronously from a tap before a live input starts (iOS). */
+export function primeAudioContext(): void {
+  const Ctor = audioContextCtor()
+  if (!Ctor) return
+  try {
+    void getContext(Ctor).resume().catch(() => {})
+  } catch {
+    // The live input reports the problem.
+  }
+}
+
+/** The microphone through an AnalyserNode on the shared AudioContext. Rejects with MicError. */
+export const liveMicrophone: LiveInput = async (onFrame) => {
+  const Ctor = audioContextCtor()
+  if (!Ctor || !navigator.mediaDevices?.getUserMedia || globalThis.isSecureContext === false) {
+    throw new MicError('unsupported')
+  }
+  let context: AudioContext
+  try {
+    context = getContext(Ctor)
+  } catch {
+    throw new MicError('unsupported')
+  }
+  const stream = await openMicrophone()
+  const resume = () => {
+    if (context.state !== 'running' && context.state !== 'closed') void context.resume().catch(() => {})
+  }
+  resume()
+  let source: MediaStreamAudioSourceNode | undefined
+  let analyser: AnalyserNode | undefined
+  let sink: GainNode | undefined
+  try {
+    source = context.createMediaStreamSource(stream)
+    analyser = context.createAnalyser()
+    analyser.fftSize = LIVE_FRAME_SIZE
+    // Nodes must reach the destination to be processed everywhere; a muted gain keeps the speaker silent.
+    sink = context.createGain()
+    sink.gain.value = 0
+    source.connect(analyser)
+    analyser.connect(sink)
+    sink.connect(context.destination)
+  } catch {
+    // E.g. Firefox refuses a microphone whose sample rate differs from the context's: don't leave the mic on.
+    source?.disconnect()
+    analyser?.disconnect()
+    sink?.disconnect()
+    stream.getTracks().forEach((t) => t.stop())
+    throw new MicError('unsupported')
+  }
+  const graph = { source: source!, analyser: analyser!, sink: sink! }
+  const frame = new Float32Array(graph.analyser.fftSize)
+  let stopped = false
+  let last = -Infinity
+  let raf = 0
+  const tick = (time: number) => {
+    if (stopped) return
+    if (time - last >= LIVE_FRAME_MS) {
+      last = time
+      resume()
+      graph.analyser.getFloatTimeDomainData(frame)
+      onFrame(frame, context.sampleRate)
+    }
+    raf = requestAnimationFrame(tick)
+  }
+  raf = requestAnimationFrame(tick)
+  return () => {
+    stopped = true
+    cancelAnimationFrame(raf)
+    graph.source.disconnect()
+    graph.analyser.disconnect()
+    graph.sink.disconnect()
+    stream.getTracks().forEach((t) => t.stop())
+  }
+}
+
 /** Why capturing the tab's sound failed: cancelled / refused, or the user shared without "Share tab audio". */
 export class TabCaptureError extends Error {
   readonly kind: 'denied' | 'no-audio' | 'unsupported'

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AboutSection } from '../components/AboutSection'
 import { JackInBoxIcon } from '../components/JackInBoxIcon'
+import { TuningForkIcon } from '../components/TuningForkIcon'
 import { InstallPrompt } from '../components/InstallPrompt'
 import { sameFavorite, type FavoriteSong, type SongRef } from '../hooks/useFavorites'
 import type { RecentSong } from '../hooks/useRecentSongs'
@@ -26,6 +27,8 @@ interface Props {
   onImportSongs?: (songs: SavedSongs) => void
   /** "Surprise me": 5 random songs with synced lyrics and chords (on the search screen). */
   onSurprise?: () => void
+  /** Opens the guitar tuner (called from the tap, so the audio can start on iOS). */
+  onTuner?: () => void
 }
 
 export function HomeScreen({
@@ -41,6 +44,7 @@ export function HomeScreen({
   onToggleFavorite,
   onImportSongs,
   onSurprise,
+  onTuner,
 }: Props) {
   const { t } = useTranslation()
   const [httpsHint] = useState(() => micContextHint())
@@ -65,6 +69,12 @@ export function HomeScreen({
         <button type="button" className="surprise-home-button" onClick={onSurprise}>
           <JackInBoxIcon />
           {t('surpriseMe')}
+        </button>
+      )}
+      {onTuner && (
+        <button type="button" className="surprise-home-button tuner-home-button" onClick={onTuner}>
+          <TuningForkIcon size={28} />
+          {t('tuner')}
         </button>
       )}
       {favorites.length > 0 && (

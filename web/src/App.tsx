@@ -30,7 +30,17 @@ import {
   submitFeedback,
   type PostFeedback,
 } from './feedback/queue'
-import { MicError, TabCaptureError, captureTabAudio, tabCaptureSupported, type TabCapture } from './hooks/recorder'
+import {
+  MicError,
+  TabCaptureError,
+  captureTabAudio,
+  liveMicrophone,
+  primeAudioContext,
+  tabCaptureSupported,
+  type LiveInput,
+  type TabCapture,
+} from './hooks/recorder'
+import { TunerScreen } from './screens/TunerScreen'
 import { recentEvents, recordEvent } from './feedback/events'
 import { browserState, buildGeneralFeedback, type GeneralCategory } from './feedback/general'
 import { buildProblemReport } from './feedback/report'
@@ -82,6 +92,8 @@ type View =
   | { name: 'loading'; title: string; artist: string }
   /** How to use the app (? in the top bar). */
   | { name: 'help' }
+  /** Guitar tuner (listens to the microphone). */
+  | { name: 'tuner' }
   | {
       name: 'search'
       initial?: Partial<SongFields>
@@ -141,6 +153,8 @@ interface Props {
   postFeedback?: PostFeedback
   /** Records this tab's own sound (desktop Chrome / Edge only; default: undefined elsewhere). */
   captureTab?: () => Promise<TabCapture>
+  /** Live microphone for the guitar tuner (injectable for tests). */
+  liveInput?: LiveInput
 }
 
 const defaultPostFeedback = createFeedbackPoster(import.meta.env.VITE_API_BASE ?? '')
@@ -152,6 +166,7 @@ export default function App({
   debug = isDebugEnabled(),
   postFeedback = defaultPostFeedback,
   captureTab = tabCaptureSupported() ? captureTabAudio : undefined,
+  liveInput = liveMicrophone,
 }: Props) {
   const { t, i18n } = useTranslation()
   const [view, setView] = useState<View>({ name: 'home' })
@@ -619,7 +634,7 @@ export default function App({
       recordEvent('listen', { outcome: 'error', error: errorKind(error) })
       setView({ name: 'home', message: errorMessage(error) })
     }
-  }, [api, record, now, t, showSong, errorMessage, debug, runKeyMatch])
+  }, [api, record, now, t, showSong, errorMessage, debug, runKeyMatch, addRecent])
 
   const resync = useCallback(
     async (song: SongData, clock: SyncClock, session: SongSession) => {
@@ -684,6 +699,13 @@ export default function App({
   const surpriseMe = useCallback(() => {
     abortRef.current?.abort()
     setView({ name: 'search', autoSurprise: true })
+  }, [])
+
+  const openTuner = useCallback(() => {
+    abortRef.current?.abort()
+    // Inside the tap: iOS only lets the audio start from a user gesture.
+    primeAudioContext()
+    setView({ name: 'tuner' })
   }, [])
 
   const openHelp = useCallback(() => {
@@ -941,6 +963,7 @@ export default function App({
             onToggleFavorite={toggleFavorite}
             onImportSongs={importSongs}
             onSurprise={surpriseMe}
+            onTuner={openTuner}
           />
         )
       case 'listening':
@@ -957,6 +980,8 @@ export default function App({
         return <LoadingScreen title={view.title} artist={view.artist} onCancel={goHome} />
       case 'help':
         return <HelpScreen onClose={goHome} />
+      case 'tuner':
+        return <TunerScreen input={liveInput} onClose={goHome} />
       case 'search':
         return (
           <SearchScreen
@@ -1026,7 +1051,7 @@ export default function App({
           />
         )
     }
-  }, [view, api, listen, search, goHome, resync, recent, openRecent, removeRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, toggleGenerate, captureTab, openReport, cancelOpen, surpriseMe])
+  }, [view, api, listen, search, goHome, resync, recent, openRecent, removeRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, toggleGenerate, captureTab, openReport, cancelOpen, surpriseMe, openTuner, liveInput])
 
   return (
     <div className="app">

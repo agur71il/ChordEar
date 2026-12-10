@@ -2384,3 +2384,303 @@ html:has(.mini-player:not(.collapsed)):not(:has(.keycapo-popover)) {
 .equalizer.small span {
   width: 0.25rem;
 }
+
+/* Guitar tuner */
+.screen.tuner {
+  width: min(100%, 32rem);
+  margin-inline: auto;
+  gap: 0.9rem;
+}
+
+.tuner-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1.25rem 1rem;
+  border-radius: 1rem;
+  border: 2px solid #2a2a2a;
+  background: #181818;
+  transition: border-color 0.25s;
+}
+
+.tuner-display.in-tune {
+  border-color: #3ccf6e;
+}
+
+.tuner-note {
+  margin: 0;
+  font-size: 4.5rem;
+  font-weight: 800;
+  line-height: 1;
+  min-height: 4.5rem;
+  transition: color 0.25s;
+}
+
+.tuner-note sub {
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.tuner-display.in-tune .tuner-note {
+  color: #3ccf6e;
+}
+
+.tuner-display.high .tuner-note,
+.tuner-display.low .tuner-note {
+  color: var(--chord);
+}
+
+/* −50 … 0 … +50 cents; the needle glides to the reading. Left (flat) to right (sharp) in both languages. */
+.tuner-gauge {
+  position: relative;
+  width: 100%;
+  height: 3rem;
+  direction: ltr;
+}
+
+.tuner-scale {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 0.5rem;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d9363e 0%, #f2b632 35%, #3ccf6e 45%, #3ccf6e 55%, #f2b632 65%, #d9363e 100%);
+  opacity: 0.55;
+}
+
+.tuner-center {
+  position: absolute;
+  left: 50%;
+  top: 0.2rem;
+  bottom: 0.2rem;
+  width: 2px;
+  background: #e9e9e9;
+  transform: translateX(-50%);
+}
+
+.tuner-needle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0.35rem;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 10px rgb(255 255 255 / 60%);
+  transform: translateX(-50%);
+  transition: inset-inline-start 0.15s ease-out, background-color 0.25s;
+}
+
+.tuner-display.in-tune .tuner-needle {
+  background: #3ccf6e;
+  box-shadow: 0 0 14px rgb(60 207 110 / 80%);
+}
+
+.tuner-display.idle .tuner-needle {
+  opacity: 0.25;
+}
+
+.tuner-hint {
+  margin: 0;
+  font-weight: 600;
+  text-align: center;
+}
+
+.tuner-hz {
+  margin: 0;
+  color: var(--muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem;
+}
+
+/* The neck: wood, frets with equal-tempered spacing, inlay dots; strings get thicker towards the low E. */
+.fretboard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding-block: 0.35rem;
+  border-radius: 0.75rem;
+  border: 1px solid #4a3626;
+  background: linear-gradient(180deg, #3d2b1f, #2a1d14);
+  overflow: hidden;
+}
+
+/* Frets and dots sit behind the strings, between the string names and the ✓ column. */
+.fretboard-inlay {
+  position: absolute;
+  inset-block: 0;
+  left: 3.4rem;
+  right: 1.7rem;
+}
+
+.fret {
+  position: absolute;
+  inset-block: 0;
+  width: 3px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #8f8f8f, #d6d6d6, #8f8f8f);
+  opacity: 0.55;
+}
+
+.fret.nut {
+  width: 7px;
+  transform: none;
+  background: #e8dfc7;
+  opacity: 0.85;
+}
+
+.fret-dot {
+  position: absolute;
+  top: 50%;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #d8cbb0;
+  opacity: 0.45;
+}
+
+.tuner-string {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 2.6rem;
+  padding: 0 0.3rem 0 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: #9a9a9a;
+}
+
+.tuner-string:hover {
+  background: rgb(255 255 255 / 4%);
+}
+
+.tuner-string:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.string-label {
+  flex: none;
+  width: 3.4rem;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.15rem;
+  font-size: 1.1rem;
+}
+
+.string-label small {
+  font-size: 0.7rem;
+  opacity: 0.8;
+}
+
+.tuner-string.locked .string-label b {
+  padding: 0 0.3rem;
+  border-radius: 0.35rem;
+  outline: 2px solid var(--accent);
+}
+
+.string-line {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 1.6rem;
+  overflow: visible;
+}
+
+.string-line path {
+  fill: none;
+  stroke: #8c8c8c;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  transition: stroke 0.25s;
+}
+
+.string-mark {
+  flex: none;
+  width: 1.4rem;
+  color: #3ccf6e;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+
+/* Grey until tuned; green once tuned (stays when not played; back to grey if it drifts off). */
+.tuner-string.tuned,
+.tuner-string.in-tune {
+  color: #3ccf6e;
+}
+
+.tuner-string.tuned .string-line path,
+.tuner-string.in-tune .string-line path {
+  stroke: #3ccf6e;
+}
+
+/* Played and off: orange. */
+.tuner-string.off {
+  color: var(--chord);
+}
+
+.tuner-string.off .string-line path {
+  stroke: var(--chord);
+}
+
+/* The played string vibrates: a standing wave swinging up and down, with a faster overtone on top. */
+.string-line .wave {
+  transform-origin: 150px 12px;
+  animation: string-vibrate 0.09s linear infinite alternate;
+}
+
+.string-line .wave-2 {
+  opacity: 0.45;
+  animation-duration: 0.055s;
+}
+
+@keyframes string-vibrate {
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(-1);
+  }
+}
+
+.tuner-all-tuned {
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+  color: #3ccf6e;
+  animation: toast-in 0.3s ease-out;
+}
+
+.tuner-auto {
+  align-self: center;
+  min-height: 2.75rem;
+  padding-inline: 1.25rem;
+}
+
+/* Home: the tuning fork's waves pulse gently. */
+.fork-waves {
+  animation: fork-waves 1.6s ease-in-out infinite;
+}
+
+@keyframes fork-waves {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fork-waves,
+  .tuner-needle,
+  .string-line .wave {
+    animation: none;
+    transition: none;
+  }
+}
