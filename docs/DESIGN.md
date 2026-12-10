@@ -56,7 +56,7 @@ Live: **https://chordear.web.app** · Repo: https://github.com/agur71il/ChordEar
 └──────────────────────────────────┬────────────────────────────────────────────────┘
                                    ▼
    Firestore: `songs` (30-day cache) · `videos` (30-day cache) · `feedback` (ratings, comments, reports, auto
-   reports) · `surprise` + `surpriseMeta` (Surprise-me pool) · `blockedSites`. Clients: no access.
+   reports) · `surprise` + `surpriseMeta` (Surprise-me pool; `surpriseMeta/songList` = the checked songs in one document, rebuilt daily) · `blockedSites`. Clients: no access.
    `checkSurpriseSongs` (scheduled, every 30 min): checks waiting pool songs, one song lookup per chord site per round.
 
 Optional (no Blaze): the same handlers bundled for Vercel (`functions/src/vercel.ts`), in-memory cache,

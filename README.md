@@ -19,8 +19,10 @@ Personal, non-profit project. Free services only.
   animated demo of a line lighting up with its chords, and items fading in one after another.
 - Home: 🎤 listen, 🔎 find a song, and **Surprise me** (jack-in-the-box icon that pops out of its box): opens the
   search screen with 5 random songs that have synced lyrics and chords; *Surprise me again* there draws 5 others.
-  One request returns the 5 songs, drawn at random from the whole checked pool (the server keeps the pool's song
-  list in memory, read from Firestore at most every 6 hours per instance). The last 5 lists stay on the device (a new one drops the oldest)
+  One request returns the 5 songs, drawn at random from the whole checked pool. To save Firestore reads (billed per
+  document) the song list is kept as one document, `surpriseMeta/songList`: a server instance reads it once (1 read)
+  and keeps it in memory for 6 hours, and it is rebuilt from the pool (a read per song) at most once a day, so new or
+  removed songs show up within a day. Previous surprises use no server at all. The last 5 lists stay on the device (a new one drops the oldest)
   (`chordear.surpriseHistory`): *Previous surprises* with ← → arrows pages through them (with "1/5"), the home
   screen's *↩ Previous surprises* reopens the last one after playing a song (no request), songs already opened are
   marked *Played*, and a

@@ -1,6 +1,6 @@
 import type { Lang } from '@chordear/core';
 import type { Firestore } from 'firebase-admin/firestore';
-import type { PoolEntry, PoolStatus, PoolStore } from './surprisePool';
+import type { PoolEntry, PoolStatus, PoolStore, SongList } from './surprisePool';
 
 /** Firestore doc ids may not contain '/'; pool keys are normalized text, so only this needs escaping. */
 const docId = (key: string) => key.replace(/\//g, '_');
@@ -58,6 +58,22 @@ export class FirestorePoolStore implements PoolStore {
       const { title, artist, lang } = d.data() as Pick<PoolEntry, 'title' | 'artist' | 'lang'>;
       return { key: d.id, title, artist, lang };
     });
+  }
+
+  /** `surpriseMeta/songList`: the checked songs in one document (short field names keep it small, ~100 KB for 1,500). */
+  private songListDoc() {
+    return this.getDb().collection('surpriseMeta').doc('songList');
+  }
+
+  async getSongList(): Promise<SongList | null> {
+    const snap = await this.songListDoc().get();
+    const data = snap.data() as { at?: number; songs?: { k: string; t: string; a: string; l: Lang }[] } | undefined;
+    if (typeof data?.at !== 'number' || !Array.isArray(data.songs)) return null;
+    return { at: data.at, songs: data.songs.map((s) => ({ key: s.k, title: s.t, artist: s.a, lang: s.l })) };
+  }
+
+  async putSongList(list: SongList) {
+    await this.songListDoc().set({ at: list.at, songs: list.songs.map((s) => ({ k: s.key, t: s.title, a: s.artist, l: s.lang })) });
   }
 
   async update(key: string, change: (entry: PoolEntry | null) => PoolEntry | null) {

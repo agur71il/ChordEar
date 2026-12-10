@@ -42,8 +42,11 @@ export interface PoolStore {
   create(key: string, entry: PoolEntry): Promise<boolean>;
   /** Up to `limit` entries with `status` (and `lang`), in `rand` order starting at `from` (wrapping around). */
   query(filter: { status: PoolStatus; lang?: Lang }, from: number, limit: number): Promise<{ key: string; entry: PoolEntry }[]>;
-  /** All checked songs (names only): one read of the pool for "Surprise me". */
+  /** All checked songs (names only): reads every checked song, so only used to rebuild the song list below. */
   listOk(): Promise<PoolSong[]>;
+  /** The checked songs saved as one document (one read for the whole list); null when not saved yet. */
+  getSongList(): Promise<SongList | null>;
+  putSongList(list: SongList): Promise<void>;
   /** Read-modify-write of one entry (a transaction on Firestore). */
   update(key: string, change: (entry: PoolEntry | null) => PoolEntry | null): Promise<void>;
 }
@@ -114,6 +117,11 @@ export interface PoolSong {
   lang: Lang;
 }
 
+export interface SongList {
+  at: number;
+  songs: PoolSong[];
+}
+
 const toResult = (s: PoolSong): SearchResult => ({
   id: `surprise:${s.key}`,
   title: s.title,
@@ -156,19 +164,35 @@ export function drawSurprise(
   return pickRandom([...own, ...rest, ...more], count, random).map(toResult);
 }
 
-/** How long a server instance keeps its copy of the pool (songs added or taken out show up after this). */
+/** How long a server instance keeps the song list in memory. */
 export const POOL_LIST_TTL_MS = 6 * 60 * 60_000;
+/** How old the saved song list may get before it is rebuilt from the pool (songs added or taken out show up then). */
+export const SONG_LIST_MAX_AGE_MS = 24 * 60 * 60_000;
 
 /**
- * "Surprise me" for one server instance: the checked songs are read once (one Firestore query) and kept in memory,
- * so each draw picks from the whole pool without reading it again.
+ * The checked songs for "Surprise me", read cheaply: Firestore bills each document read, so the list is kept as one
+ * document (one read when a server instance starts) and rebuilt from the whole pool (a read per song) at most once a
+ * day.
+ */
+async function loadSongList(store: PoolStore, now: number): Promise<PoolSong[]> {
+  const saved = await store.getSongList();
+  if (saved && now - saved.at <= SONG_LIST_MAX_AGE_MS) return saved.songs;
+  const songs = await store.listOk();
+  // Best effort: the next instance rebuilds it otherwise.
+  await store.putSongList({ at: now, songs }).catch(() => {});
+  return songs;
+}
+
+/**
+ * "Surprise me" for one server instance: the song list is loaded once (see loadSongList) and kept in memory, so each
+ * draw picks from the whole pool without reading Firestore again.
  */
 export function createSurpriseSampler(deps: PoolDeps & { ttlMs?: number }) {
   const { random = Math.random, now = Date.now, ttlMs = POOL_LIST_TTL_MS } = deps;
   let cached: { at: number; songs: Promise<PoolSong[]> } | null = null;
   return async (lang: Lang, count = 5, exclude: readonly string[] = []): Promise<SearchResult[]> => {
     if (!cached || now() - cached.at > ttlMs) {
-      const entry = { at: now(), songs: deps.store.listOk() };
+      const entry = { at: now(), songs: loadSongList(deps.store, now()) };
       cached = entry;
       // A failed read is not kept: the next draw tries again.
       entry.songs.catch(() => {
@@ -339,6 +363,13 @@ export class MemoryPoolStore implements PoolStore {
     return [...this.entries]
       .filter(([, e]) => e.status === 'ok')
       .map(([key, e]) => ({ key, title: e.title, artist: e.artist, lang: e.lang }));
+  }
+  songList: SongList | null = null;
+  async getSongList() {
+    return this.songList;
+  }
+  async putSongList(list: SongList) {
+    this.songList = list;
   }
   async update(key: string, change: (entry: PoolEntry | null) => PoolEntry | null) {
     const next = change(this.entries.get(key) ?? null);

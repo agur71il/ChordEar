@@ -13,6 +13,7 @@ import {
   POOL_LIST_TTL_MS,
   poolKey,
   seedPool,
+  SONG_LIST_MAX_AGE_MS,
   type PoolEntry,
   type SeedChecker,
 } from './surprisePool';
@@ -96,27 +97,47 @@ describe('surprise pool', () => {
     expect(drawSurprise(songs, 'he', 5, [], random)).toHaveLength(5);
   });
 
-  it('reads the pool once per instance and again after a few hours (or after a failed read)', async () => {
+  it('reads the whole pool at most once a day: instances share one saved song list (one read each)', async () => {
     const store = new MemoryPoolStore();
     for (let i = 0; i < 6; i++) await store.put(`en${i}`, entry({ title: `en${i}`, lang: 'en' }));
-    let reads = 0;
+    let fullReads = 0;
+    let listReads = 0;
     let fail = true;
     const listOk = store.listOk.bind(store);
+    const getSongList = store.getSongList.bind(store);
     store.listOk = async () => {
-      reads++;
+      fullReads++;
       if (fail) throw new Error('firestore down');
       return listOk();
     };
+    store.getSongList = async () => {
+      listReads++;
+      return getSongList();
+    };
     let time = 0;
-    const surprise = createSurpriseSampler({ store, random, now: () => time });
-    await expect(surprise('en')).rejects.toThrow('firestore down');
+    const instance = () => createSurpriseSampler({ store, random, now: () => time });
+    const first = instance();
+    await expect(first('en')).rejects.toThrow('firestore down');
     fail = false;
-    expect(await surprise('en')).toHaveLength(5);
-    await surprise('he');
-    expect(reads).toBe(2);
+    expect(await first('en')).toHaveLength(5);
+    await first('he');
+    expect(fullReads).toBe(2);
+    expect(store.songList?.songs).toHaveLength(6);
+
+    // Another instance (e.g. after a cold start) reads only the saved list.
+    expect(await instance()('en')).toHaveLength(5);
+    expect(fullReads).toBe(2);
+    expect(listReads).toBe(3);
+
+    // A song added later shows up once the saved list is a day old.
+    await store.put('en6', entry({ title: 'en6', lang: 'en' }));
     time += POOL_LIST_TTL_MS + 1;
-    await surprise('en');
-    expect(reads).toBe(3);
+    await first('en');
+    expect(fullReads).toBe(2);
+    time += SONG_LIST_MAX_AGE_MS;
+    await instance()('en');
+    expect(fullReads).toBe(3);
+    expect(store.songList?.songs).toHaveLength(7);
   });
 
   describe('background check round', () => {
