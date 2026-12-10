@@ -123,5 +123,6 @@ export const api = onRequest(
   },
 );
 
-// The background check of the "Surprise me" seed songs (surpriseJob.ts) is stopped: the seed check is finished (2026-12-07).
-// To resume, export checkSurpriseSongs from './surpriseJob' again (it paces every site to 0.5 requests a minute).
+// Background check of the waiting "Surprise me" seed songs (surpriseJob.ts): every 30 minutes, one song lookup per
+// chord site not marked as blocking us; lyrics are looked up first.
+export { checkSurpriseSongs } from './surpriseJob';

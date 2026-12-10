@@ -57,7 +57,7 @@ Live: **https://chordear.web.app** · Repo: https://github.com/agur71il/ChordEar
                                    ▼
    Firestore: `songs` (30-day cache) · `videos` (30-day cache) · `feedback` (ratings, comments, reports, auto
    reports) · `surprise` + `surpriseMeta` (Surprise-me pool) · `blockedSites`. Clients: no access.
-   `checkSurpriseSongs` (scheduled pool check) is in the code but not deployed since the seed check finished.
+   `checkSurpriseSongs` (scheduled, every 30 min): checks waiting pool songs, one song lookup per chord site per round.
 
 Optional (no Blaze): the same handlers bundled for Vercel (`functions/src/vercel.ts`), in-memory cache,
 feedback only logged; the web app then calls it via `VITE_API_BASE` (CORS allow-list).
@@ -86,7 +86,8 @@ Firebase (in use); else `VERCEL_TOKEN` → Vercel backend; else demo-only site. 
 Chord-site matches must agree on title **and** artist (same script). Sources without an API are scraped at low
 volume and cached; acceptable only for personal, non-public use. A site that keeps refusing or timing out is marked
 in `blockedSites` and not requested any more (`npm run sites:status`); only the owner removes a mark. User
-requests have per-host limits; automated requests are paced to 0.5 a minute per site (never two within 60 s).
+requests have per-host limits; automated requests are paced to 0.5 a minute per site (never two within 60 s), and
+the pool check asks each chord site for at most one song per 30 minutes (lyrics first, LRCLIB a bit more often).
 Sites checked and not used (Dec 2026): Chordify, JustinGuitar (403), GuitarTuna (terms forbid scraping),
 Songsterr (tabs, no chords over lyrics), negina, shironet (blocked / disallowed), chordsil (terms), and small or
 non-song sites.

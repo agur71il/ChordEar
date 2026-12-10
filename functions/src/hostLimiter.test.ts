@@ -60,6 +60,20 @@ describe('PacedLimiter (background jobs)', () => {
     expect(now).toBe(60_000);
   });
 
+  it('uses the gaps set for a host instead of the default ones', async () => {
+    let now = 0;
+    const sleep = async (ms: number) => {
+      now += ms;
+    };
+    const limiter = new PacedLimiter(10 * 60_000, () => now, () => 0.5, sleep, 60_000, 180_000, { 'lrclib.net': [10_000, 20_000] });
+    await limiter.acquire('https://lrclib.net/a');
+    await limiter.acquire('https://lrclib.net/b');
+    expect(now).toBe(15_000);
+    await limiter.acquire('https://www.tab4u.com/a');
+    await limiter.acquire('https://www.tab4u.com/b');
+    expect(now).toBe(135_000);
+  });
+
   it('fails at once when the turn is further away than the longest wait', async () => {
     let now = 0;
     const limiter = new PacedLimiter(30_000, () => now, () => 0, async () => {

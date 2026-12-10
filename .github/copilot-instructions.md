@@ -37,12 +37,14 @@ server for hours).
   make a test pass. Chord sites also have a circuit breaker (`adapters/chords/breaker.ts`).
 - **Automated / background requests** (scheduled jobs, scripts that pull songs): at most **0.5 requests a minute per
   site on average, never two within 60 s** (`PacedLimiter` in `hostLimiter.ts`). User-facing requests keep the
-  per-host limits above.
+  per-host limits above. The "Surprise me" pool check (`surpriseJob.ts`, every 30 minutes) asks **each chord site
+  for at most one song per round**; lyrics hosts (LRCLIB, iTunes) may be asked a bit more (10–20 s apart), only as
+  much as the chord lookups need (user's rule, 2026-12-10).
 - **Sites that block us are marked and not requested any more.** A chord site that keeps refusing (HTTP 403 / block
   page) or timing out is marked in Firestore `blockedSites/{id}` by the breaker (or by hand) and skipped by every
   server instance. Only the user decides to try it again (delete the document). Report the sites table
   (`npm run sites:status`: songs per site, blocked or active) in every status report.
-- **The "Surprise me" seed check is finished** (2026-12-07): the background check (`surpriseJob.ts`) is not deployed;
-  don't resume it without the user's approval. Songs users play still join the pool, from the data they were served
-  (`addPlayed`): never send extra requests to any site for the pool.
+- **The "Surprise me" seed check runs again** (2026-12-10, `checkSurpriseSongs`) at the pace above; don't make it
+  faster without the user's approval. Songs users play still join the pool, from the data they were served
+  (`addPlayed`): never send extra requests to any site for them.
 - Prefer caching (Firestore song cache, memory caches) over repeated lookups of the same thing.

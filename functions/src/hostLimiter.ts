@@ -90,10 +90,14 @@ export interface OutboundLimiter {
 export const PACED_MIN_GAP_MS = 60_000;
 export const PACED_MAX_GAP_MS = 180_000;
 
+/** Gap range (ms) between two background requests to one host. */
+export type PacedGap = readonly [minMs: number, maxMs: number];
+
 /**
  * Background-job pacing per host: after each request the next one may only go after a random gap between `minGapMs`
- * and `maxGapMs` (on average one request per 2 minutes, at least 60 s apart). A request waits for its turn up to
- * `maxWaitMs`, then fails with OutboundLimitError. Requests of one host are served one at a time, in order.
+ * and `maxGapMs` (on average one request per 2 minutes, at least 60 s apart); `hostGaps` sets other gaps for some hosts.
+ * A request waits for its turn up to `maxWaitMs`, then fails with OutboundLimitError. Requests of one host are served
+ * one at a time, in order.
  */
 export class PacedLimiter implements OutboundLimiter {
   private readonly nextAt = new Map<string, number>();
@@ -104,15 +108,17 @@ export class PacedLimiter implements OutboundLimiter {
     private readonly sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     private readonly minGapMs = PACED_MIN_GAP_MS,
     private readonly maxGapMs = PACED_MAX_GAP_MS,
+    private readonly hostGaps: Readonly<Record<string, PacedGap>> = {},
   ) {}
 
   async acquire(url: string): Promise<void> {
     const host = new URL(url).hostname;
+    const [minGap, maxGap] = this.hostGaps[host] ?? [this.minGapMs, this.maxGapMs];
     const t = this.now();
     const at = Math.max(t, this.nextAt.get(host) ?? 0);
     if (at - t > this.maxWaitMs) throw new OutboundLimitError(host);
     // Reserve the slot before waiting, so a later caller queues behind this one.
-    this.nextAt.set(host, at + this.minGapMs + this.random() * (this.maxGapMs - this.minGapMs));
+    this.nextAt.set(host, at + minGap + this.random() * (maxGap - minGap));
     if (at > t) await this.sleep(at - t);
   }
 }

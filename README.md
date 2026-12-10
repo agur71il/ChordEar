@@ -167,9 +167,12 @@ provider, version) to Cloud Logging. The Vercel backend has no database: it only
   Set `FIRESTORE_ACCESS_TOKEN` to use another token (e.g. `gcloud auth print-access-token`).
 
 ### "Surprise me" pool backup
-The live pool is the Firestore `surprise` collection (seeded from `functions/src/surpriseSeed.ts`). The seed check is
-finished since 2026-12-07 (the background check is not deployed; seed songs never checked stay `pending` and are not
-offered). Songs users play still join it, judged on the data they were served, with no extra request to any site.
+The live pool is the Firestore `surprise` collection (seeded from `functions/src/surpriseSeed.ts`). Waiting
+(`pending`) seed songs are checked by the scheduled `checkSurpriseSongs` (every 30 minutes): each round every chord
+site not marked as blocked gets **at most one song lookup**, and the songs' lyrics are looked up first (up to 2 per
+chord site; songs without synced lyrics are given up before any chord site is asked). A song tries its language's
+sites in priority order, one per round, and is given up after the last one without a good fit. Songs users play
+still join the pool, judged on the data they were served, with no extra request to any site.
 A copy is kept in git as `data/surprise-pool.json`: the **Surprise pool backup** workflow runs daily and commits the
 file whenever it changes. By hand: `npm run surprise:export`.
 
@@ -186,7 +189,8 @@ song pages now get a 20 s limit (search pages stay at 8 s).
 **Request pacing:** user requests go through per-host limits (`HOST_LIMITS_PER_MINUTE` in
 `functions/src/hostLimiter.ts`, e.g. 12/min Tab4U, 6/min for the small sites). Automated / background requests
 (scheduled jobs, scripts) are paced to **0.5 a minute per site on average, never two within 60 s**
-(`PacedLimiter`).
+(`PacedLimiter`). The pool check: each chord site at most one song lookup per 30-minute round; lyrics hosts
+(LRCLIB, iTunes) 10–20 s apart, only as many lookups as the chord sites need.
 
 ## API
 

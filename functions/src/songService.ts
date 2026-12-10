@@ -338,41 +338,6 @@ function isComplete(song: SongData): boolean {
 const POOR_MATCH = 0.3;
 
 /**
- * Tries the other chord sites of the song's language, against the same lyrics, when the sheet fits fewer than
- * `minShare` of the lines; returns the best fit (the song unchanged when none is better). Used by background jobs,
- * not user requests (it may add a request per chord site).
- */
-export async function withBestChords(
-  song: SongData,
-  deps: Pick<SongServiceDeps, 'chordSources' | 'lyricsById'>,
-  minShare: number,
-): Promise<SongData> {
-  const current = song.sources.chords;
-  if (!song.synced || !current || current === 'generated' || matchedShare(song) >= minShare || !deps.chordSources) return song;
-  const track = song.sources.lyricsId && deps.lyricsById ? await deps.lyricsById(song.sources.lyricsId).catch(() => null) : null;
-  // The aligned song may hold sheet lines inserted between the lyrics: prefer the original lyrics.
-  const lyrics = track?.lines.length ? track.lines : song.lines.map(({ timeMs, text }) => ({ timeMs, text }));
-  const query: SourceQuery = { title: cleanSongTitle(song.title), artist: cleanArtist(song.artist), lang: song.lang };
-  let best = song;
-  for (const source of deps.chordSources) {
-    if (source.id === current || !source.langs.includes(song.lang)) continue;
-    const sheet = await source.fetch(query).catch(() => null);
-    if (!sheet) continue;
-    const { capo: _capo, key: _key, ...rest } = song;
-    const candidate: SongData = {
-      ...rest,
-      lines: alignChordsToLyrics(lyrics, parseChordPro(sheet.chordPro)),
-      sources: { ...song.sources, chords: source.id, chordsUrl: sheet.url },
-      ...(sheet.capo ? { capo: sheet.capo } : {}),
-      ...(sheet.key ? { key: sheet.key } : {}),
-    };
-    if (matchedShare(candidate) > matchedShare(best)) best = candidate;
-    if (matchedShare(best) >= minShare) break;
-  }
-  return best;
-}
-
-/**
  * Main chord sites (Tab4U, Ultimate Guitar) that failed with timeouts / blocking: the chords may well exist there.
  * Nagnu / E-Chords often block the server, so they are left out (the message would always show).
  */

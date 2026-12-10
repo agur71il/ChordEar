@@ -4,14 +4,17 @@ import { seedSongs, MAX_SEED_SONGS } from './surpriseSeed';
 import {
   addPlayed,
   addRating,
-  checkNextSeed,
+  checkSeedRound,
   createSurpriseSampler,
   drawSurprise,
+  LYRICS_CHECKS_PER_SITE,
+  MAX_ATTEMPTS,
   MemoryPoolStore,
   POOL_LIST_TTL_MS,
   poolKey,
   seedPool,
   type PoolEntry,
+  type SeedChecker,
 } from './surprisePool';
 
 const song = (over: Partial<SongData> = {}): SongData => ({
@@ -116,54 +119,108 @@ describe('surprise pool', () => {
     expect(reads).toBe(3);
   });
 
-  it('checks a waiting seed song: accepted, retried while sites are busy, or given up', async () => {
-    const store = new MemoryPoolStore();
-    await seedPool({ store, random }, [{ title: 'ירח', artist: 'שלמה ארצי', lang: 'he' }]);
-    const key = poolKey('ירח', 'שלמה ארצי');
-    const noChords = song({ sources: { lyrics: 'lrclib' } });
-    const busy = async () => ({ song: noChords, chordAttempts: [{ sourceId: 'tab4u', outcome: 'transient' as const }] });
-    for (let i = 1; i <= 3; i++) {
-      expect(await checkNextSeed({ store, random }, busy)).toMatchObject({ key, status: 'pending', busy: ['tab4u'] });
-      expect(store.entries.get(key)!.attempts).toBe(i);
-    }
-    expect(await checkNextSeed({ store, random }, busy)).toMatchObject({ key, status: 'rejected' });
-    expect(store.entries.get(key)!.reason).toBe('sites busy');
+  describe('background check round', () => {
+    const he = (title: string, over: Partial<PoolEntry> = {}) => entry({ title, artist: 'x', status: 'pending', rand: Math.random(), ...over });
+    const sites = [
+      // Production order: English starts at Ultimate Guitar, Hebrew at Tab4U.
+      { id: 'ultimate-guitar', langs: ['en'] as const },
+      { id: 'tab4u', langs: ['he', 'en'] as const },
+      { id: 'tavimlekulam', langs: ['he'] as const },
+    ];
+    const lyricsOnly = song({ sources: { lyrics: 'lrclib', lyricsId: '7' }, lines: song().lines.map((l) => ({ ...l, matched: false })) });
+    const checker = (over: Partial<SeedChecker> = {}): SeedChecker & { asked: string[]; lyricsAsked: string[] } => {
+      const asked: string[] = [];
+      const lyricsAsked: string[] = [];
+      return {
+        asked,
+        lyricsAsked,
+        lyrics: async (q) => (lyricsAsked.push(q.title), { song: lyricsOnly, busy: false }),
+        chords: async (q, site) => (asked.push(`${site}:${q.title}`), { song: song({ title: q.title }), chordAttempts: [] }),
+        ...over,
+      };
+    };
 
-    await store.put(key, entry({ title: 'ירח', artist: 'שלמה ארצי', status: 'pending' }));
-    expect(await checkNextSeed({ store, random }, async () => ({ song: song(), chordAttempts: [] }))).toEqual({ key, status: 'ok' });
-    expect(await checkNextSeed({ store, random }, async () => ({ song: song(), chordAttempts: [] }))).toBeNull();
-  });
+    it('asks every chord site at most once, for a song of its language, after the lyrics', async () => {
+      const store = new MemoryPoolStore();
+      for (let i = 0; i < 4; i++) await store.put(`he${i}`, he(`he${i}`));
+      for (let i = 0; i < 4; i++) await store.put(`en${i}`, he(`en${i}`, { lang: 'en' }));
+      const c = checker();
+      const results = await checkSeedRound({ store, random }, sites, c);
+      expect(c.asked).toHaveLength(3);
+      expect(new Set(c.asked.map((a) => a.split(':')[0]))).toEqual(new Set(['tab4u', 'tavimlekulam', 'ultimate-guitar']));
+      expect(c.asked.find((a) => a.startsWith('ultimate-guitar'))).toMatch(/:en/);
+      expect(c.asked.find((a) => a.startsWith('tavimlekulam'))).toMatch(/:he/);
+      // Tab4U comes first for Hebrew songs, so it takes a Hebrew one.
+      expect(c.asked.find((a) => a.startsWith('tab4u'))).toMatch(/:he/);
+      expect(c.lyricsAsked).toHaveLength(3);
+      expect(results.every((r) => r.status === 'ok')).toBe(true);
+      expect([...store.entries.values()].filter((e) => e.status === 'pending')).toHaveLength(5);
+    });
 
-  it('does not retry when the lyrics are missing or a site always blocks the server', async () => {
-    const store = new MemoryPoolStore();
-    const key = poolKey('ירח', 'שלמה ארצי');
-    const pending = () => store.put(key, entry({ title: 'ירח', artist: 'שלמה ארצי', status: 'pending' }));
-    const tab4uDown = [{ sourceId: 'tab4u', outcome: 'transient' as const }];
+    it('gives up songs without synced lyrics before asking a chord site, within the lyrics budget', async () => {
+      const store = new MemoryPoolStore();
+      for (let i = 0; i < 10; i++) await store.put(`he${i}`, he(`he${i}`));
+      const c = checker({ lyrics: async (q) => (c.lyricsAsked.push(q.title), { song: null, busy: false }) });
+      const results = await checkSeedRound({ store, random }, [sites[1]!], c);
+      expect(c.asked).toEqual([]);
+      expect(c.lyricsAsked).toHaveLength(LYRICS_CHECKS_PER_SITE);
+      expect(results.map((r) => [r.status, r.reason])).toEqual(Array(LYRICS_CHECKS_PER_SITE).fill(['rejected', 'not found']));
+    });
 
-    await pending();
-    const unsynced = song({ synced: false, sources: { lyrics: 'lrclib' } });
-    expect(await checkNextSeed({ store, random }, async () => ({ song: unsynced, chordAttempts: tab4uDown }))).toMatchObject({ status: 'rejected' });
-    expect(store.entries.get(key)!.reason).toBe('no chords');
+    it('tries the next site of the language in the next round, and gives up after the last one', async () => {
+      const store = new MemoryPoolStore();
+      await store.put('k', he('ירח'));
+      const poor = song({ lines: song().lines.map((l, i) => ({ ...l, matched: i < 3 })) });
+      const c = checker({ chords: async (_q, site) => (c.asked.push(site), { song: poor, chordAttempts: [] }) });
+      await checkSeedRound({ store, random }, sites, c);
+      expect(store.entries.get('k')).toMatchObject({ status: 'pending', tried: ['tab4u'], lyricsId: '7' });
+      await checkSeedRound({ store, random }, sites, c);
+      expect(store.entries.get('k')).toMatchObject({ status: 'rejected', reason: 'few lines with chords', tried: ['tab4u', 'tavimlekulam'] });
+      expect(c.asked).toEqual(['tab4u', 'tavimlekulam']);
+      // The lyrics were looked up once; the next round used the track found then.
+      expect(c.lyricsAsked).toHaveLength(1);
+    });
 
-    await pending();
-    expect(await checkNextSeed({ store, random }, async () => ({ song: null, chordAttempts: tab4uDown }))).toMatchObject({ status: 'rejected' });
-    expect(store.entries.get(key)!.reason).toBe('not found');
+    it('keeps a song waiting while its site is busy (a blocked site does not count), up to the attempt limit', async () => {
+      const store = new MemoryPoolStore();
+      await store.put('k', he('ירח'));
+      const busy = [{ sourceId: 'tab4u', outcome: 'transient' as const, detail: 'tab4u: timed out' }];
+      const c = checker({ chords: async () => ({ song: lyricsOnly, chordAttempts: busy }) });
+      const one = [sites[1]!];
+      expect(await checkSeedRound({ store, random }, one, c)).toEqual([
+        { key: 'k', status: 'pending', site: 'tab4u', reason: 'no chords', busy: ['tab4u: timed out'] },
+      ]);
+      for (let i = 2; i < MAX_ATTEMPTS; i++) await checkSeedRound({ store, random }, one, c);
+      expect(store.entries.get('k')).toMatchObject({ status: 'pending', attempts: MAX_ATTEMPTS - 1 });
+      await checkSeedRound({ store, random }, one, c);
+      expect(store.entries.get('k')).toMatchObject({ status: 'rejected', reason: 'sites busy' });
 
-    await pending();
-    const nagnuMarked = [{ sourceId: 'nagnu', outcome: 'rate-limited' as const, detail: 'nagnu: marked as blocking our server' }];
-    const noChords = song({ sources: { lyrics: 'lrclib' } });
-    expect(await checkNextSeed({ store, random }, async () => ({ song: noChords, chordAttempts: nagnuMarked }))).toMatchObject({ status: 'rejected' });
-    expect(store.entries.get(key)!.reason).toBe('no chords');
+      await store.put('k', he('ירח'));
+      const marked = [{ sourceId: 'tab4u', outcome: 'rate-limited' as const, detail: 'tab4u: marked as blocking our server' }];
+      await checkSeedRound({ store, random }, one, checker({ chords: async () => ({ song: lyricsOnly, chordAttempts: marked }) }));
+      expect(store.entries.get('k')).toMatchObject({ status: 'rejected', reason: 'no chords' });
+    });
 
-    // Lyrics that failed for a moment (e.g. our own pace limit) are tried again, not reported as missing.
-    await pending();
-    const lrclibBusy = [{ sourceId: 'lrclib', outcome: 'transient' as const, detail: 'lrclib.net: outbound limit reached' }];
-    expect(await checkNextSeed({ store, random }, async () => ({ song: null, chordAttempts: tab4uDown, lyricsAttempts: lrclibBusy }))).toMatchObject({
-      status: 'pending',
-      busy: ['lrclib.net: outbound limit reached', 'tab4u'],
+    it('accepts a song users already opened complete (from the cache) without a chord site, and stops at the deadline', async () => {
+      const store = new MemoryPoolStore();
+      await store.put('k', he('ירח'));
+      const accepted: string[] = [];
+      const c = checker({ lyrics: async () => ({ song: song(), busy: false }), accepted: async (s) => void accepted.push(s.title) });
+      expect(await checkSeedRound({ store, random }, sites, c)).toEqual([{ key: 'k', status: 'ok', site: '' }]);
+      expect(c.asked).toEqual([]);
+
+      await store.put('k', he('ירח'));
+      expect(await checkSeedRound({ store, random, now: () => 10, deadline: 5 }, sites, c)).toEqual([]);
+      expect(store.entries.get('k')!.status).toBe('pending');
+    });
+
+    it('retries songs whose lyrics failed for a moment', async () => {
+      const store = new MemoryPoolStore();
+      await store.put('k', he('ירח'));
+      await checkSeedRound({ store, random }, sites, checker({ lyrics: async () => ({ song: null, busy: true }) }));
+      expect(store.entries.get('k')).toMatchObject({ status: 'pending', attempts: 1 });
     });
   });
-
   it('seeds without touching existing entries; the seed list is within the limit and has no duplicates', async () => {
     const store = new MemoryPoolStore();
     await store.put(poolKey('ירח', 'שלמה ארצי'), entry({ status: 'rejected' }));

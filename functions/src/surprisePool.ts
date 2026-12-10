@@ -6,7 +6,7 @@ import type { SongData } from './songService';
 
 /**
  * "Surprise me" song pool (Firestore `surprise/{key}`): well-known seed songs, checked in the background at a slow,
- * random pace, plus every song users open that came out well. Songs rated badly by users are taken out.
+ * paced rate (checkSeedRound), plus every song users open that came out well. Songs rated badly by users are taken out.
  */
 
 export type PoolStatus = 'pending' | 'ok' | 'rejected';
@@ -26,6 +26,10 @@ export interface PoolEntry {
   rand: number;
   /** Background checks that could not finish (site busy / our own pace limit). */
   attempts?: number;
+  /** Chord sites the background check asked without a good fit. */
+  tried?: string[];
+  /** LRCLIB track with the song's synced lyrics, found by the background check. */
+  lyricsId?: string;
   reason?: string;
   checkedAt?: number;
   ratings?: { lyrics?: RatingStat; chords?: RatingStat };
@@ -194,46 +198,119 @@ export async function seedPool(deps: PoolDeps, songs: readonly { title: string; 
   return added;
 }
 
-export type CheckSong = (
-  query: { title: string; artist: string },
-) => Promise<{ song: SongData | null; chordAttempts: Attempt[]; lyricsAttempts?: Attempt[] }>;
+/** A chord site the background check may ask (not marked as blocking us), in priority order. */
+export interface ChordSite {
+  id: string;
+  langs: readonly Lang[];
+}
+
+export interface SeedChecker {
+  /** Lyrics only (a complete cached song is returned as is); `busy` = the lyrics source failed for a moment. */
+  lyrics(query: { title: string; artist: string }): Promise<{ song: SongData | null; busy: boolean }>;
+  /** The song with chords from `siteId` only, against the LRCLIB track `lyricsId` when known. */
+  chords(query: { title: string; artist: string; lyricsId?: string }, siteId: string): Promise<{ song: SongData | null; chordAttempts: Attempt[] }>;
+  /** A song that passed the check (asked for as `query`): kept in the song cache for users. */
+  accepted?(song: SongData, query: { title: string; artist: string }): Promise<void>;
+}
+
+/** Lyrics lookups per chord site in one round: songs without synced lyrics are given up before any chord site is asked. */
+export const LYRICS_CHECKS_PER_SITE = 2;
+/** Waiting songs read per round to share among the chord sites. */
+export const ROUND_CANDIDATES = 60;
+
+export interface RoundResult {
+  key: string;
+  status: PoolStatus;
+  /** The chord site asked ('' when the song was settled by its lyrics or the cache). */
+  site: string;
+  reason?: string;
+  busy?: string[];
+}
 
 const failedNow = (attempts: Attempt[]) =>
-  attempts.filter((a) => (a.outcome === 'transient' || a.outcome === 'rate-limited') && !a.detail?.includes(BLOCKED_DETAIL));
+  attempts.filter(
+    (a) => (a.outcome === 'transient' || a.outcome === 'rate-limited' || a.outcome === 'skipped') && !a.detail?.includes(BLOCKED_DETAIL),
+  );
 
 /**
- * Checks one waiting seed song with the normal song lookup (which also fills the song cache). Busy / paced-out sites
- * leave it waiting (it is moved to a random new place in the queue); after MAX_ATTEMPTS it is given up. A retry is only
- * made when the busy site could change the outcome: the lyrics source for a song without synced lyrics, a chord site
- * for a song with synced lyrics.
+ * One round of the background check of waiting seed songs: each chord site gets at most one song lookup, and the
+ * songs' lyrics are looked up first (at most LYRICS_CHECKS_PER_SITE per site). A song tries its language's sites in
+ * priority order, one per round; it is given up when it has no synced lyrics or every site was tried without a good
+ * fit. Busy sites leave it waiting; after MAX_ATTEMPTS busy answers it is given up.
  */
-export async function checkNextSeed(
-  deps: PoolDeps,
-  check: CheckSong,
-): Promise<{ key: string; status: PoolStatus; reason?: string; busy?: string[] } | null> {
-  const { random = Math.random, now = Date.now } = deps;
-  const [next] = await deps.store.query({ status: 'pending' }, random(), 1);
-  if (!next) return null;
-  const { song, chordAttempts, lyricsAttempts = [] } = await check({ title: next.entry.title, artist: next.entry.artist });
-  const busyChords = failedNow(chordAttempts);
-  const busyLyrics = failedNow(lyricsAttempts);
-  const reason = !song ? 'not found' : !song.sources.chords ? 'no chords' : !song.synced ? 'not synced' : 'few lines with chords';
-  const retryHelps = song?.synced ? busyChords.length > 0 : busyLyrics.length > 0;
-  let entry: PoolEntry;
-  if (song && isGoodForSurprise(song)) entry = { ...next.entry, status: 'ok', checkedAt: now() };
-  else if (retryHelps && (next.entry.attempts ?? 0) + 1 < MAX_ATTEMPTS) {
-    entry = { ...next.entry, attempts: (next.entry.attempts ?? 0) + 1, rand: random(), checkedAt: now() };
-  } else {
-    entry = { ...next.entry, status: 'rejected', reason: retryHelps ? 'sites busy' : reason, checkedAt: now() };
-  }
-  await deps.store.put(next.key, entry);
-  const busy = [...busyLyrics, ...busyChords].map((a) => a.detail ?? a.sourceId);
-  return {
-    key: next.key,
-    status: entry.status,
-    ...(entry.status === 'ok' ? {} : { reason }),
-    ...(busy.length ? { busy } : {}),
+export async function checkSeedRound(
+  deps: PoolDeps & { deadline?: number },
+  sites: readonly ChordSite[],
+  checker: SeedChecker,
+): Promise<RoundResult[]> {
+  const { random = Math.random, now = Date.now, deadline = Infinity } = deps;
+  if (sites.length === 0) return [];
+  const pending = await deps.store.query({ status: 'pending' }, random(), ROUND_CANDIDATES);
+  const claimed = new Set<string>();
+  const results: RoundResult[] = [];
+  let lyricsLeft = LYRICS_CHECKS_PER_SITE * sites.length;
+  const untried = (e: PoolEntry) => sites.filter((s) => s.langs.includes(e.lang) && !e.tried?.includes(s.id));
+
+  // A song whose next site (in its language's order) is this one comes first; any other untried song after that.
+  const pick = (site: ChordSite) => {
+    const open = pending.filter(
+      (p) => !claimed.has(p.key) && (p.entry.lyricsId || lyricsLeft > 0) && untried(p.entry).some((s) => s.id === site.id),
+    );
+    const next = open.find((p) => untried(p.entry)[0]?.id === site.id) ?? open[0];
+    if (next) claimed.add(next.key);
+    return next;
   };
+
+  const save = async (key: string, entry: PoolEntry, site: string, reason?: string, busy?: string[]) => {
+    await deps.store.put(key, entry);
+    results.push({ key, status: entry.status, site, ...(reason ? { reason } : {}), ...(busy?.length ? { busy } : {}) });
+  };
+  const busyAgain = (entry: PoolEntry): PoolEntry =>
+    (entry.attempts ?? 0) + 1 < MAX_ATTEMPTS
+      ? { ...entry, attempts: (entry.attempts ?? 0) + 1, checkedAt: now() }
+      : { ...entry, status: 'rejected', reason: 'sites busy', checkedAt: now() };
+
+  await Promise.all(
+    sites.map(async (site) => {
+      while (now() < deadline) {
+        const next = pick(site);
+        if (!next) return;
+        const query = { title: next.entry.title, artist: next.entry.artist };
+        let entry = next.entry;
+        if (!entry.lyricsId) {
+          lyricsLeft--;
+          const { song, busy } = await checker.lyrics(query);
+          if (song && isGoodForSurprise(song)) {
+            await save(next.key, { ...entry, status: 'ok', checkedAt: now() }, '');
+            continue;
+          }
+          if (!song?.sources.lyrics || !song.synced) {
+            const reason = song?.sources.lyrics ? 'not synced' : 'not found';
+            await save(next.key, busy ? busyAgain(entry) : { ...entry, status: 'rejected', reason, checkedAt: now() }, '', reason, busy ? ['lyrics'] : []);
+            continue;
+          }
+          if (song.sources.lyricsId) entry = { ...entry, lyricsId: song.sources.lyricsId };
+        }
+
+        const { song, chordAttempts } = await checker.chords({ ...query, ...(entry.lyricsId ? { lyricsId: entry.lyricsId } : {}) }, site.id);
+        const reason = !song ? 'not found' : !song.sources.chords ? 'no chords' : !song.synced ? 'not synced' : 'few lines with chords';
+        const busy = failedNow(chordAttempts.filter((a) => a.sourceId === site.id)).map((a) => a.detail ?? a.sourceId);
+        if (song && isGoodForSurprise(song)) {
+          await checker.accepted?.(song, query);
+          await save(next.key, { ...entry, status: 'ok', checkedAt: now() }, site.id);
+        } else if (busy.length) {
+          await save(next.key, busyAgain(entry), site.id, reason, busy);
+        } else {
+          const tried = [...(entry.tried ?? []), site.id];
+          const done = untried({ ...entry, tried }).length === 0;
+          await save(next.key, done ? { ...entry, tried, status: 'rejected', reason, checkedAt: now() } : { ...entry, tried, checkedAt: now() }, site.id, reason);
+        }
+        // One chord-site lookup per site per round.
+        return;
+      }
+    }),
+  );
+  return results;
 }
 
 /** In-memory store for tests and local runs. */
