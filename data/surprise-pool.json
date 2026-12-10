@@ -1,6 +1,6 @@
 {
- "total": 900,
- "ok": 573,
+ "total": 910,
+ "ok": 583,
  "pending": 239,
  "rejected": 88,
  "songs": [
@@ -3063,6 +3063,13 @@
    "status": "ok"
   },
   {
+   "title": "Better Now",
+   "artist": "Post Malone",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok"
+  },
+  {
    "title": "Circles",
    "artist": "Post Malone",
    "lang": "en",
@@ -3939,6 +3946,13 @@
    "status": "ok"
   },
   {
+   "title": "Shine On",
+   "artist": "The House of Love",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok"
+  },
+  {
    "title": "Stay",
    "artist": "The Kid LAROI",
    "lang": "en",
@@ -4307,6 +4321,13 @@
    "artist": "Zac Efron",
    "lang": "en",
    "origin": "seed",
+   "status": "ok"
+  },
+  {
+   "title": "נשל הנחש",
+   "artist": "מאיר אריאל",
+   "lang": "en",
+   "origin": "played",
    "status": "ok"
   },
   {
@@ -4833,6 +4854,13 @@
    "status": "pending"
   },
   {
+   "title": "זה קורה",
+   "artist": "אריק לביא",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok"
+  },
+  {
    "title": "פרחים בקנה",
    "artist": "אריק לביא",
    "lang": "he",
@@ -4894,6 +4922,13 @@
    "lang": "he",
    "origin": "seed",
    "status": "pending"
+  },
+  {
+   "title": "איך אפשר",
+   "artist": "ג'יין בורדו",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok"
   },
   {
    "title": "אחרי עשרים שנה",
@@ -5024,6 +5059,13 @@
    "status": "pending"
   },
   {
+   "title": "כל הדברים היפים באמת",
+   "artist": "דניאלה ספקטור",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok"
+  },
+  {
    "title": "ארץ ישראל שלי",
    "artist": "דתיה בן דור",
    "lang": "he",
@@ -5115,6 +5157,13 @@
    "lang": "he",
    "origin": "seed",
    "status": "pending"
+  },
+  {
+   "title": "את תלכי בשדה",
+   "artist": "חוה אלברשטיין",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok"
   },
   {
    "title": "בכל זאת יש בה משהו",
@@ -5924,6 +5973,13 @@
    "status": "pending"
   },
   {
+   "title": "זן נדיר (Remastered)",
+   "artist": "קורין אלאל",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok"
+  },
+  {
    "title": "כמו רקדנית",
    "artist": "קורין אלאל",
    "lang": "he",
@@ -6131,6 +6187,13 @@
    "lang": "he",
    "origin": "seed",
    "status": "pending"
+  },
+  {
+   "title": "אריק",
+   "artist": "שלומי שבן",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok"
   },
   {
    "title": "החלום",
@@ -6391,6 +6454,13 @@
    "origin": "seed",
    "status": "rejected",
    "reason": "not found"
+  },
+  {
+   "title": "יש לך אותי",
+   "artist": "תיסלם",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok"
   }
  ]
 }
