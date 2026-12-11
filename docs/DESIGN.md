@@ -141,7 +141,7 @@ addedAt }`), `chordear.recentSongs` (last 10, `{ title, artist, durationMs? }`),
 `chordear.deviceId`, `chordear.debug`, `chordear.feedbackQueue`, `chordear.ratedSongs`, `chordear.events` (last 20
 app events, sent with comments and reports), `chordear.songCache` (local copies for instant reopening),
 `chordear.videoChoice` (picked YouTube version per song), `chordear.speechLang`,
-`chordear.iosInstallHintDismissed`, `chordear.surpriseHistory` (last 5 "Surprise me" lists, newest first – a new one drops the oldest – with the
+`chordear.iosInstallHintDismissed` (install steps dismissed, any browser), `chordear.surpriseHistory` (last 5 "Surprise me" lists, newest first – a new one drops the oldest – with the
 ids of the songs opened from each). `navigator.storage.persist()` is requested when installed or on the first
 favorite. Export/import favorites + recent as JSON (About & your data). The iPhone home-screen app has storage
 separate from Safari; Android's installed app shares Chrome's.
@@ -159,7 +159,12 @@ Mobile first, dark theme, large text.
 Phones (iOS Safari 16.4+, Android Chrome; browser and installed PWA): safe-area insets (`viewport-fit=cover`),
 `100dvh`, inputs ≥16px (no iOS focus zoom), tap targets ≥44px (inline chord names get a padded hit box),
 no horizontal scroll at 320px, compact chrome in landscape, `prefers-reduced-motion` respected.
-Install: Chrome's `beforeinstallprompt` → "Install app" button; iOS → dismissible "Share → Add to Home Screen" hint.
+Install: `beforeinstallprompt` (Chrome, Samsung Internet…) → "Install app" button; otherwise the dismissible steps in
+that browser's menu – iOS "Share → Add to Home Screen", Samsung Internet "☰ → Add page to → Home screen", Chrome /
+Firefox / other Android ⋮ menus – shown on Android when no install prompt came within 4 s (Samsung Internet often
+gives none on a first visit), and always after a failed install. Each step (offered, prompted, accepted / dismissed,
+error with its message, installed, menu steps shown) goes to the recent events and, as `stat install` with the browser,
+to the server's log (`/api/stats`), so a failed install can be seen without a report.
 Mic help: HTTPS-required hint on insecure origins; iOS denied → Settings → Safari → Microphone; "the mic heard
 almost nothing" when the clip is silent. Updates: banner "New version available – Update" + "Check for updates".
 

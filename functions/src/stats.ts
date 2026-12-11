@@ -4,10 +4,11 @@ import type { SongData, SongRequest } from './songService';
 /**
  * Statistics go to the function's log only (Cloud Logging: free at this volume, no Firestore reads or writes).
  * `npm run stats:dashboard` reads them back. Log messages: STAT_SONG (each /song lookup), STAT_USAGE (how a song
- * was used on screen, sent by the app when the user leaves it).
+ * was used on screen, sent by the app when the user leaves it), STAT_INSTALL (a step of installing the app).
  */
 export const STAT_SONG = 'stat song';
 export const STAT_USAGE = 'stat usage';
+export const STAT_INSTALL = 'stat install';
 
 export type LookupInfo = { cached: true } | { cached: false; lyrics: Attempt[]; chords: Attempt[] };
 
@@ -127,13 +128,45 @@ function valid(field: Field, value: unknown): boolean {
 
 /** The app's usage report; null when anything is missing, malformed, out of range or unknown. */
 export function parseUsage(body: unknown): UsageStat | null {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
+  return parseFields(body, USAGE_FIELDS) && (body as { title: string }).title.trim() ? (body as UsageStat) : null;
+}
+
+/** Install steps the app reports (see web/src/hooks/useInstallPrompt.ts). */
+export const INSTALL_STAGES = ['offered', 'prompted', 'accepted', 'dismissed', 'error', 'installed', 'hint'] as const;
+export const INSTALL_BROWSERS = ['ios', 'samsung', 'chrome', 'firefox', 'android', 'desktop'] as const;
+
+export interface InstallStat {
+  kind: 'install';
+  stage: (typeof INSTALL_STAGES)[number];
+  browser: (typeof INSTALL_BROWSERS)[number];
+  device: string;
+  error?: string;
+  version?: string;
+  uiLang?: string;
+}
+
+const INSTALL_FIELDS: Record<keyof InstallStat, Field> = {
+  kind: { kind: 'enum', values: ['install'] },
+  stage: { kind: 'enum', values: INSTALL_STAGES },
+  browser: { kind: 'enum', values: INSTALL_BROWSERS },
+  device: { kind: 'string', max: 64, pattern: ID },
+  error: { kind: 'string', max: 120, optional: true },
+  version: { kind: 'string', max: 40, optional: true },
+  uiLang: { kind: 'string', max: 8, optional: true },
+};
+
+/** A step of installing the app (so failed installs show up in the log); null when malformed. */
+export function parseInstall(body: unknown): InstallStat | null {
+  return parseFields(body, INSTALL_FIELDS) ? (body as InstallStat) : null;
+}
+
+function parseFields(body: unknown, fields: Record<string, Field>): boolean {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return false;
   const object = body as Record<string, unknown>;
-  if (Object.keys(object).some((key) => !(key in USAGE_FIELDS))) return null;
-  for (const [key, field] of Object.entries(USAGE_FIELDS) as [string, Field][]) {
+  if (Object.keys(object).some((key) => !(key in fields))) return false;
+  for (const [key, field] of Object.entries(fields)) {
     const value = object[key];
-    if (value === undefined ? !field.optional : !valid(field, value)) return null;
+    if (value === undefined ? !field.optional : !valid(field, value)) return false;
   }
-  if (!(object.title as string).trim()) return null;
-  return object as unknown as UsageStat;
+  return true;
 }

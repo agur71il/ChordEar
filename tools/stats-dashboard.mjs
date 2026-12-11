@@ -30,6 +30,7 @@ const PAGE_GAP_MS = 1500;
 export const KINDS = {
   'stat song': 'song',
   'stat usage': 'usage',
+  'stat install': 'install',
   recognize: 'rec',
   feedback: 'fb',
   'song incomplete': 'inc',

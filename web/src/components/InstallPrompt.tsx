@@ -1,10 +1,19 @@
 import { useTranslation } from 'react-i18next'
 import { useInstallPrompt } from '../hooks/useInstallPrompt'
 
-/** "Install app" button (Chrome/Android) or a dismissible Add-to-Home-Screen hint (iOS Safari). */
+const HINT_KEYS = {
+  ios: 'iosInstallHint',
+  samsung: 'installHintSamsung',
+  chrome: 'installHintChrome',
+  firefox: 'installHintFirefox',
+  android: 'installHintAndroid',
+  desktop: 'installHintDesktop',
+} as const
+
+/** "Install app" button where the browser offers it, else the steps in the browser's menu (dismissible). */
 export function InstallPrompt() {
-  const { t } = useTranslation()
-  const { canInstall, promptInstall, showIosHint, dismissIosHint } = useInstallPrompt()
+  const { t, i18n } = useTranslation()
+  const { canInstall, promptInstall, hint, failed, dismissHint } = useInstallPrompt({ uiLang: i18n.language })
 
   if (canInstall) {
     return (
@@ -13,11 +22,14 @@ export function InstallPrompt() {
       </button>
     )
   }
-  if (!showIosHint) return null
+  if (!hint) return null
   return (
-    <aside className="install-hint" aria-label={t('installApp')}>
-      <p>{t('iosInstallHint')}</p>
-      <button type="button" className="dismiss" onClick={dismissIosHint} aria-label={t('dismiss')}>
+    <aside className="install-hint" aria-label={t('installApp')} role={failed ? 'alert' : undefined}>
+      <p>
+        {failed && <strong>{t('installFailed')} </strong>}
+        {t(HINT_KEYS[hint])}
+      </p>
+      <button type="button" className="dismiss" onClick={dismissHint} aria-label={t('dismiss')}>
         ✕
       </button>
     </aside>

@@ -96,7 +96,9 @@ Personal, non-profit project. Free services only.
 - **App icon:** an orange guitar pick with a dark, simplified chord diagram. The header, favicon,
   Android/PWA and Apple touch icons share this design. Regenerate the assets with
   `npm run icons -w @chordear/web` after editing `web/scripts/generate-icons.mjs`.
-- Installable PWA (Chrome install button; iOS "Share → Add to Home Screen" hint), Wake Lock while a song plays.
+- Installable PWA (an "Install app" button where the browser offers it – Chrome, Samsung Internet…; otherwise the
+  steps in the browser's menu: iOS "Share → Add to Home Screen", Samsung Internet "☰ → Add page to → Home screen",
+  Chrome / Firefox ⋮; also after a failed install), Wake Lock while a song plays.
 - **Updates in prompt mode:** a "New version available – Update" banner, plus **Check for updates** and the
   version (`__APP_VERSION__` from `web/package.json`, build time, git sha) in *About & your data*.
 - **Storage:** favorites, recent songs and settings live in `localStorage` on the device only (no account).
@@ -222,6 +224,9 @@ page with period / language / list filters and five tabs:
 - `stat usage`: the app's anonymous report of a song view, sent with `sendBeacon` to `/api/stats` when the user
   leaves the song or the app goes to the background. It contains the song, open and play time, the furthest line,
   video, rating, and the random device id; no personal data.
+- `stat install`: a step of installing the app (offered, prompted, accepted / dismissed, error with its message,
+  installed, menu steps shown), with the browser (`samsung`, `chrome`, `ios`…), the random device id and the
+  user agent, sent to `/api/stats` – so a failed install can be seen without a report.
 - Genre comes from data already fetched: Shazam's `genres.primary` and the iTunes search's `primaryGenreName`.
 
 The tool reads these logs through the Logging API, together with `recognize`, `feedback` and blocked-site entries.
@@ -243,7 +248,7 @@ All endpoints are `POST` (other methods → 405), rate-limited per IP (429 with 
 | `/api/video` | `{ title, artist, durationMs? }` → `{ video: { provider: 'youtube', id, title, channel?, durationMs? } \| null }` | 20/min · 400, 502 YouTube blocked the request |
 | `/api/surprise` | `{ lang: 'he'\|'en', exclude?: string[] (≤ 30) }` → `{ results: SearchResult[] }` (5 checked songs: 3 in `lang`, 2 in the other) | 30/min · 400 |
 | `/api/feedback` | `kind`: `song` (ratings), `general` (category + comment) or `report` (comment optional) + `context` → 201 `{ id }` | 10/min · 400 invalid, 413 body over 16 KB |
-| `/api/stats` | the app's usage report of a song view (`UsageStat` in `functions/src/stats.ts`; JSON, also as `text/plain` from `sendBeacon`) → 204; only logged | 30/min · 400 invalid or unknown field, 413 over 4 KB |
+| `/api/stats` | the app's usage report of a song view (`UsageStat` in `functions/src/stats.ts`; JSON, also as `text/plain` from `sendBeacon`), or a step of installing the app (`InstallStat`: `kind: 'install'`, stage, browser) → 204; only logged | 30/min · 400 invalid or unknown field, 413 over 4 KB |
 
 Notes:
 - **Recognition**: Shazam (`shazamio-core` WASM fingerprint) reads the WAV directly; MP3/MP4-AAC are decoded by

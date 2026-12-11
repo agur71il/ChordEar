@@ -561,6 +561,16 @@ describe('statistics (log only)', () => {
     expect((await handlers.stats(songReq(usage))).status).toBe(429);
   });
 
+  it('logs a step of installing the app with the browser, and rejects a malformed one', async () => {
+    const log = vi.fn();
+    const { handlers } = setup({ log });
+    const install = { kind: 'install', stage: 'error', browser: 'samsung', device: 'd-1', error: 'NotAllowedError', version: '1.0.0' };
+    const req = { ...songReq(install), headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (Linux; Android 10; K) SamsungBrowser/31.0' } };
+    expect(await handlers.stats(req)).toEqual({ status: 204, json: null });
+    expect(log).toHaveBeenCalledWith('stat install', { ...install, ua: 'Mozilla/5.0 (Linux; Android 10; K) SamsungBrowser/31.0' });
+    expect((await handlers.stats(songReq({ ...install, stage: 'hacked' }))).status).toBe(400);
+  });
+
   it('logs the recognized song and its genre', async () => {
     const log = vi.fn();
     const { handlers, recognize } = setup({ log });

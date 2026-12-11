@@ -17,7 +17,7 @@ import {
 import { RateLimiter } from './rateLimit';
 import type { SearchFn, SearchRequest, SearchResult } from './searchService';
 import { CHORDS_SOURCE_IDS, getSong, type SongData, type SongRequest, type SongServiceDeps } from './songService';
-import { MAX_USAGE_BYTES, parseUsage, songStat, STAT_SONG, STAT_USAGE, type LookupInfo } from './stats';
+import { MAX_USAGE_BYTES, parseInstall, parseUsage, songStat, STAT_INSTALL, STAT_SONG, STAT_USAGE, type LookupInfo } from './stats';
 import type { VideoFn, VideoListFn } from './videoService';
 
 export interface HandlerRequest {
@@ -407,13 +407,19 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       }
     },
 
-    // The app's usage report (sendBeacon when the user leaves a song): only logged, nothing is stored.
+    // The app's usage report (sendBeacon when the user leaves a song) or a step of installing the app: only logged.
     async stats(req) {
       if (req.method !== 'POST') return error(405, 'method-not-allowed', { Allow: 'POST' });
       const tooMany = limited(deps.statsLimiter, req);
       if (tooMany) return tooMany;
       if (Number(header(req, 'content-length')) > MAX_USAGE_BYTES) return error(413, 'too-large');
-      const usage = parseUsage(parseJsonBody(req.body));
+      const body = parseJsonBody(req.body);
+      const install = parseInstall(body);
+      if (install) {
+        log(STAT_INSTALL, { ...install, ua: (header(req, 'user-agent') ?? '').slice(0, 200) });
+        return { status: 204, json: null };
+      }
+      const usage = parseUsage(body);
       if (!usage) return error(400, 'invalid-request');
       log(STAT_USAGE, usage);
       return { status: 204, json: null };
