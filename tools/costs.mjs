@@ -115,6 +115,7 @@ async function series(headers, project, type, { start, end, aligner = 'ALIGN_SUM
 
 const total = (list) => list.reduce((sum, s) => sum + s.points.reduce((a, p) => a + p.v, 0), 0);
 const latest = (s) => s.points.at(-1)?.v ?? 0;
+const average = (s) => (s.points.length ? s.points.reduce((a, p) => a + p.v, 0) / s.points.length : 0);
 /** Daily totals across all series (by day of the point's end). */
 function daily(list) {
   const days = new Map();
@@ -184,11 +185,13 @@ export function computeCosts(usage, prices, { now = Date.now(), monthStart, days
       cost: Math.max(0, used - free) * p.price, projectedCost: Math.max(0, projected - free) * p.price, price: p.price, sku: p.sku, ...extra,
     }));
   };
-  const levelItem = (group, name, unit, size, free, p, extra = {}) => {
-    const monthly = Math.max(0, size - free) * p.price;
+  /** Stored amount: `size` = the average so far (what was billed), `nowSize` = today's size (the rest of the month). */
+  const levelItem = (group, name, unit, size, free, p, extra = {}, nowSize = size) => {
+    const cost = (Math.max(0, size - free) * p.price) / scale;
+    const projectedCost = cost + (Math.max(0, nowSize - free) * p.price * remaining) / daysInMonth;
     items.push(item({
-      group, name, unit, kind: 'level', used: size, projected: size, free, freeLabel: 'אחסון', share: free ? size / free : size > 0 ? Infinity : 0,
-      cost: monthly / scale, projectedCost: monthly, price: p.price, sku: p.sku, ...extra,
+      group, name, unit, kind: 'level', used: size, projected: nowSize, free, freeLabel: 'אחסון', share: free ? nowSize / free : nowSize > 0 ? Infinity : 0,
+      cost, projectedCost, price: p.price, sku: p.sku, ...extra,
     }));
   };
 
@@ -218,11 +221,13 @@ export function computeCosts(usage, prices, { now = Date.now(), monthStart, days
 
   // Cloud Logging, Artifact Registry, Cloud Storage, Cloud Build, Cloud Scheduler.
   monthlyItem('Cloud Logging', 'קליטת לוגים', 'GiB', usage.logging.monthlyBytes / GiB, 50, price(P.logging), { note: 'שמירה 30 יום – חינם' });
+  const registryNow = usage.registryNow ? usage.registryNow.reduce((a, r) => a + r.bytes, 0) / 1e9 : undefined;
   levelItem('Artifact Registry', 'אחסון תמונות של הפונקציות', 'GB', usage.artifactRegistry.reduce((a, r) => a + r.bytes, 0) / 1e9, 0.5, price(P.artifactRegistry), {
     breakdown: usage.artifactRegistry.map((r) => ({ name: `${r.repository} (${r.location})`, value: r.bytes / 1e9 })),
-  });
+    note: 'שימוש = ממוצע החודש; צפי = הגודל היום (מדיניות ניקוי יומית משאירה רק את התמונות האחרונות)',
+  }, registryNow);
   for (const b of usage.storage) {
-    levelItem('Cloud Storage', `דלי ${b.bucket}`, 'GB', b.bytes / 1e9, b.region.startsWith('us-') ? 5 : 0, price(P.storage?.[b.region]));
+    levelItem('Cloud Storage', `דלי ${b.bucket}`, 'GB', b.bytes / 1e9, b.region.startsWith('us-') ? 5 : 0, price(P.storage?.[b.region]), {}, (b.now ?? b.bytes) / 1e9);
   }
   monthlyItem('Cloud Build', 'דקות בנייה (פריסת פונקציות)', 'דקות', usage.build.minutes, 2_500, price(P.build), { note: `${usage.build.builds} בניות החודש` });
   items.push(item({
@@ -323,8 +328,9 @@ export async function collectCosts({ token, project, cacheFile }) {
     firestore: { reads: daily(reads), writes: daily(writes), deletes: daily(deletes), storageBytes: fsStorage.reduce((a, s) => a + latest(s), 0) },
     run: { services: runServices },
     logging: { monthlyBytes: logs.reduce((m, s) => Math.max(m, latest(s)), 0) },
-    artifactRegistry: ar.map((s) => ({ repository: s.labels.repository_id, location: s.labels.location, bytes: latest(s) })),
-    storage: gcs.map((s) => ({ bucket: s.labels.bucket_name, region: (s.labels.location ?? '').toLowerCase(), bytes: latest(s) })),
+    // Stored amounts are billed by the month's average (GB-months); the daily points are each day's peak.
+    artifactRegistry: ar.map((s) => ({ repository: s.labels.repository_id, location: s.labels.location, bytes: average(s), now: latest(s) })),
+    storage: gcs.map((s) => ({ bucket: s.labels.bucket_name, region: (s.labels.location ?? '').toLowerCase(), bytes: average(s), now: latest(s) })),
     build: await cloudBuildMinutes(headers, project, runRegions, start),
     scheduler: { jobs: schedulerJobs.length, names: schedulerJobs },
     hosting: { sent: daily(hostingSent), storageBytes: hostingStorage.reduce((a, s) => a + latest(s), 0) },
@@ -334,8 +340,37 @@ export async function collectCosts({ token, project, cacheFile }) {
       return daily(units);
     })(),
   };
+  // Current sizes from the registry itself (the metric's daily points are peaks before the daily cleanup).
+  const registry = [];
+  for (const region of new Set(usage.artifactRegistry.map((r) => r.location))) {
+    const list = await api(`https://artifactregistry.googleapis.com/v1/projects/${project}/locations/${region}/repositories`, headers).catch(() => ({}));
+    for (const listed of list.repositories ?? []) {
+      // The list leaves out the cleanup policies: read the repository itself.
+      const repo = await api(`https://artifactregistry.googleapis.com/v1/${listed.name}`, headers).catch(() => listed);
+      registry.push({ region, bytes: Number(repo.sizeBytes ?? 0), cleanup: Object.keys(repo.cleanupPolicies ?? {}).length > 0 && !repo.cleanupPolicyDryRun });
+    }
+  }
+  usage.registryNow = registry;
   const prices = await loadPrices(headers, { firestoreRegion, functionsRegion: [...activeRegions][0], cacheFile });
   const computed = computeCosts(usage, prices, { now: now.getTime(), monthStart: start.getTime(), daysInMonth });
+
+  // The billing account's budget alerts (Budget API; needs the billing account, best effort).
+  let budget = null;
+  try {
+    const info = await api(`https://cloudbilling.googleapis.com/v1/projects/${project}/billingInfo`, headers);
+    const list = await api(`https://billingbudgets.googleapis.com/v1/${info.billingAccountName}/budgets`, headers);
+    const b = list.budgets?.[0];
+    if (b?.amount?.specifiedAmount) {
+      budget = {
+        name: b.displayName ?? '',
+        amount: money(b.amount.specifiedAmount),
+        currency: b.amount.specifiedAmount.currencyCode,
+        thresholds: (b.thresholdRules ?? []).map((t) => ({ percent: t.thresholdPercent, forecast: t.spendBasis === 'FORECASTED_SPEND' })),
+      };
+    }
+  } catch {
+    // Not available: the dashboard shows the cost without the budget.
+  }
 
   // Things worth acting on.
   const notes = [];
@@ -343,11 +378,13 @@ export async function collectCosts({ token, project, cacheFile }) {
     (r) => r && !runServices.some((s) => s.deployed && s.region === r),
   );
   for (const region of oldRegions) {
-    const bytes = usage.artifactRegistry.filter((r) => r.location === region).reduce((a, r) => a + r.bytes, 0) + usage.storage.filter((b) => b.region === region).reduce((a, b) => a + b.bytes, 0);
-    notes.push(`שאריות מהאזור הקודם ${region} (${(bytes / 1e9).toFixed(2)} GB תמונות וקבצי פריסה) – אין שם פונקציה פעילה, אפשר למחוק.`);
+    const bytes =
+      registry.filter((r) => r.region === region).reduce((a, r) => a + r.bytes, 0) +
+      usage.storage.filter((b) => b.region === region).reduce((a, b) => a + b.now, 0);
+    if (bytes > 50e6) notes.push(`שאריות מהאזור הקודם ${region} (${(bytes / 1e9).toFixed(2)} GB תמונות וקבצי פריסה) – אין שם פונקציה פעילה, אפשר למחוק.`);
   }
-  const arBytes = usage.artifactRegistry.reduce((a, r) => a + r.bytes, 0);
-  if (arBytes > 0.5e9) notes.push('תמונות ישנות של הפונקציות מצטברות ב-Artifact Registry בכל פריסה: מדיניות ניקוי (`firebase functions:artifacts:setpolicy`) תשאיר רק את האחרונות.');
+  const noCleanup = registry.filter((r) => !r.cleanup && r.bytes > 0.1e9);
+  if (noCleanup.length) notes.push(`אין מדיניות ניקוי לתמונות הפונקציות ב-${noCleanup.map((r) => r.region).join(', ')}: \`firebase functions:artifacts:setpolicy\` תשאיר רק את האחרונות.`);
   for (const s of runServices.filter((x) => !x.deployed && x.seconds > 0)) notes.push(`השירות ${s.name} (${s.region}) רץ החודש ואינו קיים עוד (נמחק או עבר אזור) – העלות שלו כבר מאחורינו.`);
   if (![...activeRegions].includes(firestoreRegion)) notes.push(`Firestore נמצא ב-${firestoreRegion} והפונקציות ב-${[...activeRegions].join(', ')}: כל קריאה חוצה אזור (זמן תגובה; התעבורה עד 10 GiB לחודש חינם).`);
   const cpuPerDayFree = 180_000 / daysInMonth;
@@ -368,5 +405,6 @@ export async function collectCosts({ token, project, cacheFile }) {
     usage,
     ...computed,
     notes,
+    budget,
   };
 }

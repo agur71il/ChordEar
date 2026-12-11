@@ -183,4 +183,24 @@ describe('video service', () => {
     const blocked = createVideoService({ http: { fetchFn: async () => new Response('', { status: 429 }) } });
     await expect(blocked(yellow)).rejects.toBeInstanceOf(SourceError);
   });
+
+  it('replaces a stored video that would not play with the next version, and keeps it when there is none', async () => {
+    const cache = new MemoryCache<VideoInfo>();
+    const v = (id: string): VideoInfo => ({ provider: 'youtube', id, title: 'Coldplay - Yellow', channel: 'Coldplay' });
+    const list = vi.fn(async () => [v('aaaaaaaaaaa'), v('bbbbbbbbbbb')]);
+    const fetchFn = vi.fn(async () => new Response(resultsHtml));
+    const find = createVideoService({ cache, list, http: { fetchFn } });
+    const stored = await find(yellow);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+
+    const next = await find({ ...yellow, exclude: [stored!.id, 'aaaaaaaaaaa'] });
+    expect(next?.id).toBe('bbbbbbbbbbb');
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(await createVideoService({ cache, http: { fetchFn } })(yellow)).toEqual(next);
+
+    list.mockResolvedValueOnce([v('bbbbbbbbbbb')]);
+    expect(await find({ ...yellow, exclude: ['bbbbbbbbbbb'] })).toBeNull();
+    expect(await createVideoService({ cache, http: { fetchFn } })(yellow)).toEqual(next);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
 });

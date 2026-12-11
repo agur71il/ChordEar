@@ -102,7 +102,7 @@ export function createHttpApi(baseUrl = '', fetchFn: FetchFn = fetch, timeoutMs 
       }
     },
 
-    async video(query: CandidatesQuery): Promise<Video | null> {
+    async video(query: CandidatesQuery & { exclude?: string[] }): Promise<Video | null> {
       const res = await postJson('/api/video', query)
       if (res.status === 404) return null
       check(res)

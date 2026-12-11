@@ -48,3 +48,18 @@ server for hours).
   faster without the user's approval. Songs users play still join the pool, from the data they were served
   (`addPlayed`): never send extra requests to any site for them.
 - Prefer caching (Firestore song cache, memory caches) over repeated lookups of the same thing.
+
+## Costs (always)
+
+ChordEar is a family app and the user's target is **$0 a month** (see "Costs ($0 target)" in README.md).
+
+- Every server change must stay inside the free tiers. Cloud Run bills the whole request, **waiting included**:
+  never wait (sleep, pacing) inside a request or a scheduled run on a full vCPU; the pool check runs on a sixth of a
+  vCPU (`cpu: 'gcf_gen1'`, 256 MiB) for this reason.
+- No Firestore read or write per request beyond what's needed; no collection scans in loops; statistics go to the
+  log only.
+- YouTube: each song is searched once ever (the `videos` cache never expires, and the app keeps the video on the
+  device). Proactive searches only in the last hour before the daily quota resets, and **never past 90% of the
+  free 10,000 units** for the day, users' searches included (user's rule, 2026-12-11).
+- No automatic billing stop (user's decision, 2026-12-11); the budget alerts stay (₪3.50 ≈ $1).
+- After a server change, check the Costs tab of `npm run stats:dashboard` (reads Cloud Monitoring, no Firestore).

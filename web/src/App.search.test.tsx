@@ -229,23 +229,39 @@ describe('App background playback', () => {
     expect(screen.queryByRole('complementary', { name: 'נגן השיר' })).not.toBeInTheDocument()
   })
 
-  it('plays another version when the found one may not be played here, and remembers it for the song', async () => {
+  it('plays another version when the found one may not be played here: the server replaces it, the device remembers it', async () => {
     ;(window as { YT?: unknown }).YT = { Player: FakeYTPlayer }
     FakeYTPlayer.blocked.add('label00001a')
     const versions = [
       { provider: 'youtube' as const, id: 'label00001a', title: 'Demo (Official Video)' },
       { provider: 'youtube' as const, id: 'topic00002b', title: 'Demo' },
     ]
-    const { user } = setup({ video: vi.fn(async () => versions[0]!), videos: vi.fn(async () => versions) })
+    const video = vi.fn(async (q: { exclude?: string[] }) => (q.exclude?.includes('label00001a') ? versions[1]! : versions[0]!))
+    const { user } = setup({ video })
     await searchAndOpen(user, true)
 
     expect(await screen.findByText('ההקלטה הזו לא מתנגנת כאן – מנגן גרסה אחרת.')).toBeInTheDocument()
     await waitFor(() => expect(FakeYTPlayer.last?.videoId).toBe('topic00002b'))
     await waitFor(() => expect(FakeYTPlayer.last?.playVideo).toHaveBeenCalled())
+    expect(video).toHaveBeenLastCalledWith({ title: demoSong.title, artist: demoSong.artist, durationMs: demoSong.durationMs, exclude: ['label00001a'] })
     expect(screen.getByRole('complementary', { name: 'נגן השיר' })).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem('chordear.videoChoice')!)).toEqual({
       [`${result.artist.toLowerCase()}|${result.title.toLowerCase()}`]: expect.objectContaining({ id: 'topic00002b' }),
     })
+  })
+
+  it('keeps a found video on the device: playing the song again asks the server nothing', async () => {
+    ;(window as { YT?: unknown }).YT = { Player: FakeYTPlayer }
+    const video = vi.fn(async () => ({ provider: 'youtube' as const, id: 'vid00000001', title: 'Demo video' }))
+    const { user } = setup({ video })
+    await searchAndOpen(user, true)
+    await waitFor(() => expect(FakeYTPlayer.last?.videoId).toBe('vid00000001'))
+    expect(video).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByRole('button', { name: 'ChordEar – מסך הבית' }))
+    await searchAndOpen(user, true)
+    await waitFor(() => expect(FakeYTPlayer.last?.videoId).toBe('vid00000001'))
+    expect(video).toHaveBeenCalledTimes(1)
   })
 
   it('says so when no video was found', async () => {

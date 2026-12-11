@@ -55,7 +55,8 @@ export class MemoryCache<T = SongData> implements JsonCache<T> {
   }
 }
 
-export const CACHE_TTL_MS = 30 * 24 * 60 * 60_000;
+/** Complete songs are kept 180 days (lyrics and chord sheets rarely change; every fresh lookup costs CPU time). */
+export const CACHE_TTL_MS = 180 * 24 * 60 * 60_000;
 
 interface CachedDoc {
   json: string;

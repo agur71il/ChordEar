@@ -13,6 +13,7 @@ import { createSearchService } from './searchService';
 import { createDefaultSongDeps } from './songService';
 import { createVideoListService, createVideoService } from './videoService';
 import { BlockList } from './blockedSites';
+import { encodeJson } from './compress';
 import { addPlayed, addRating, createSurpriseSampler, poolKey } from './surprisePool';
 import { FirestorePoolStore } from './surpriseStore';
 
@@ -37,6 +38,10 @@ function getHandlers(): Handlers {
     const pooled = new Set<string>();
     // The pool's song list is read once per instance (and every few hours), not on every draw.
     const surprise = createSurpriseSampler({ store: poolStore });
+    const videoList = createVideoListService({
+      ...(process.env.YOUTUBE_API_KEY ? { apiKey: process.env.YOUTUBE_API_KEY } : {}),
+      log: (message, data) => logger.warn(message, data),
+    });
     handlers = createHandlers({
       recognizer: createDefaultRecognitionChain(),
       song: {
@@ -51,14 +56,13 @@ function getHandlers(): Handlers {
       }),
       candidates: createCandidatesService({ chordSources: songDeps.chordSources ?? [], findAliases: createItunesAliasFinder() }),
       video: createVideoService({
-        cache: new FirestoreCache<VideoInfo>(db, { collection: 'videos' }),
+        // Kept for good: each song is searched on YouTube once (see videoService.ts).
+        cache: new FirestoreCache<VideoInfo>(db, { collection: 'videos', ttlMs: Infinity }),
+        list: videoList,
         ...(process.env.YOUTUBE_API_KEY ? { apiKey: process.env.YOUTUBE_API_KEY } : {}),
         log: (message, data) => logger.warn(message, data),
       }),
-      videos: createVideoListService({
-        ...(process.env.YOUTUBE_API_KEY ? { apiKey: process.env.YOUTUBE_API_KEY } : {}),
-        log: (message, data) => logger.warn(message, data),
-      }),
+      videos: videoList,
       ...createDefaultLimiters(),
       surprise: ({ lang, exclude }) => surprise(lang, 5, exclude),
       // Songs users play join the pool from the data they were served: no extra request to any site.
@@ -119,7 +123,15 @@ export const api = onRequest(
     const response = await getHandlers()[name](request);
     res.set('Cache-Control', 'no-store');
     for (const [key, value] of Object.entries(response.headers ?? {})) res.set(key, value);
-    res.status(response.status).json(response.json);
+    if (response.status === 204) {
+      res.status(204).send('');
+      return;
+    }
+    const { body, gzip } = encodeJson(response.json, req.headers['accept-encoding']);
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    res.append('Vary', 'Accept-Encoding');
+    if (gzip) res.set('Content-Encoding', 'gzip');
+    res.status(response.status).send(body);
   },
 );
 

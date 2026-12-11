@@ -441,7 +441,7 @@ function costsTab() {
     card(`עלויות ${c.month}`, kpis([
       ['עלות עד היום (הערכה)', usd(c.cost), `${c.elapsedDays.toFixed(1)} מתוך ${c.daysInMonth} ימים`],
       ['צפי לסוף החודש', usd(c.projectedCost), 'לפי קצב 3 הימים האחרונים'],
-      ['מול התראת התקציב', `${Math.round((c.projectedCost / BUDGET) * 100)}%`, `התראה ב-${usd(BUDGET)} לחודש`],
+      ['מול התראת התקציב', `${Math.round((c.projectedCost / BUDGET) * 100)}%`, c.budget ? `תקציב ${c.budget.currency === 'ILS' ? '₪' : ''}${c.budget.amount}${c.budget.currency === 'ILS' ? '' : ` ${c.budget.currency}`} (≈${usd(BUDGET)}) · התראות ב-${c.budget.thresholds.map((t) => `${Math.round(t.percent * 100)}%${t.forecast ? ' (צפי)' : ''}`).join(', ')}` : `התראה ב-${usd(BUDGET)} לחודש`],
       ['פריטים בתשלום', num(over.length), over.map((i) => i.group).filter((g, k, a) => a.indexOf(g) === k).join(', ') || 'הכול בתוך המכסה החינמית'],
       ['הכי קרוב לתשלום', nearest ? `${Math.round(nearest.share * 100)}%` : '–', nearest ? `${nearest.group} · ${nearest.name}` : ''],
     ]) + `<div class="progress"><div style="width:${Math.min(100, (c.projectedCost / BUDGET) * 100)}%;background:${shareColor(c.projectedCost / BUDGET)}"></div></div>`, { wide: true }),

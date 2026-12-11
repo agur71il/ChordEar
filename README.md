@@ -204,7 +204,38 @@ song pages now get a 20 s limit (search pages stay at 8 s).
 `functions/src/hostLimiter.ts`, e.g. 12/min Tab4U, 6/min for the small sites). Automated / background requests
 (scheduled jobs, scripts) are paced to **0.5 a minute per site on average, never two within 60 s**
 (`PacedLimiter`). The pool check: each chord site at most one song lookup per 30-minute round; lyrics hosts
-(LRCLIB, iTunes) 10–20 s apart, only as many lookups as the chord sites need.
+(LRCLIB, iTunes) 10–20 s apart, only as many lookups as the chord sites need. The YouTube Data API (a quota, not a
+site) 3–6 s apart.
+
+### Costs ($0 target)
+ChordEar is a family app: the target is **$0 a month**. Everything below fits the free tiers. Check it any time in
+the **Costs** tab of `npm run stats:dashboard`, which shows the month's usage against every free tier, the cost so
+far, a projection, and things worth acting on.
+
+**What could cost money, and how it is kept free:**
+
+| What | Free tier | How it stays free |
+|---|---|---|
+| Cloud Functions CPU / memory (`api`, `checkSurpriseSongs`) | 180,000 vCPU-s and 360,000 GiB-s a month, for all services together | Cloud Run bills a whole request, **waiting included**. The pool check mostly waits for its pacing, so it runs with a sixth of a vCPU and 256 MiB (`cpu: 'gcf_gen1'`), and a run with no waiting song ends at once. Complete songs are cached 180 days, so a song is fetched from the slow chord sites rarely. `maxInstances: 3` caps the worst case. |
+| Firestore | 50,000 reads, 20,000 writes and 20,000 deletes **a day**, 1 GiB | 1–3 reads per song lookup. The "Surprise me" list is read from one document. Statistics go to the log, not Firestore. Admin tools read little: prefer `npm run sites:status -- --quick`. |
+| Outbound traffic from `me-west1` | none (the free 1 GB is North America only) | Responses are gzipped (a song shrinks ~4–5×). Cents even at 100× today's traffic. |
+| Artifact Registry (function images) | 0.5 GB | A cleanup policy deletes images older than a day (`firebase functions:artifacts:setpolicy --location me-west1`). |
+| Hosting | 360 MB a day, 10 GB stored | The app is ~0.6 MB and the PWA caches it. |
+| Logging | 50 GB a month | Statistics are a few KB a day. |
+| Cloud Build, Scheduler | 2,500 build minutes, 3 jobs | One scheduled job. |
+| YouTube Data API | 10,000 units a day (a search = 100 units + 1 for the video details ≈ 99 searches) | Not billed: past the quota YouTube refuses. Each song is searched **once ever**: a found video is kept for good on the server and on the device. **Proactive search** of "Surprise me" songs without a video runs only in the last hour before the quota resets (midnight Pacific time = 10:00 in Israel in winter). Before every search it reads the day's total use (users' searches included) from Cloud Monitoring and stops before it would pass **90% (9,000 units ≈ 90 searches)**, with a 400-unit margin for late data. API only, never the results page; any error stops it. |
+
+**Rules for changes:**
+1. No billed waiting: don't sleep inside a request or a scheduled run on a full vCPU. Pace with a small instance, or
+   end the run and continue in the next one.
+2. Don't add a Firestore read or write to every request, and don't scan collections in a loop.
+3. Anything that searches YouTube must reuse the stored video first.
+4. After deploying a change that touches the server, check the Costs tab the next day.
+
+**Alerts:** a ₪3.50 (≈$1) monthly budget on the billing account, with email at 50%, 90%, 100% and 150% of the actual
+spend and at 100% of the forecast. There is no automatic billing stop: Google has no hard cap. A stop would need a
+Pub/Sub budget notification and a function that unlinks billing, which also stops the app; it was decided not to
+add one for now.
 
 ### Song statistics dashboard
 `npm run stats:dashboard` writes `stats/dashboard.html` (git-ignored, for the developer only) and opens it: an RTL
@@ -221,7 +252,7 @@ page with period / language / list filters and six tabs:
   played, and the full list.
 - **Costs**: every possible cost of the project. For each item it shows this month's usage, its free tier, how much
   of the tier is used, the cost so far and a projection to the month's end (from the last 3 days' pace), set
-  against the $1 budget alert. Items covered:
+  against the ₪3.50 (≈$1) budget and its alerts. Items covered:
   - Firestore: reads, writes and deletes per day, and storage.
   - Cloud Functions (Cloud Run): requests, vCPU and memory seconds per service, and egress.
   - Cloud Logging, Artifact Registry (function images), Cloud Storage (deploy buckets), Cloud Build minutes, Cloud
@@ -283,9 +314,14 @@ Notes:
   sites in parallel; slow or failing sites are skipped.
 - **Video**: scrapes the YouTube results page, or uses the YouTube Data API v3 when `YOUTUBE_API_KEY` is set
   (falling back to the scrape). Prefers matching duration and "- Topic"/VEVO/artist channels, skips
-  live/cover/karaoke/lyrics versions. Hits cached 30 days (Firestore `videos`), misses 6 hours in memory.
-- Songs are cached 30 days in Firestore `songs`. Firestore rules deny all client access; only the function
+  live/cover/karaoke/lyrics versions. A found video is **kept for good** (Firestore `videos`), so each song is searched
+  on YouTube once; misses are remembered 6 hours in memory. The app also keeps the video on the device, and a video
+  that won't play there is replaced through `exclude` (the server picks the next version and stores it instead).
+  Checked "Surprise me" songs get their video ahead of time from the leftover quota (see [Costs](#costs-0-target)).
+- Complete songs are cached 180 days in Firestore `songs`. Firestore rules deny all client access; only the function
   (Admin SDK) reads/writes `songs`, `videos`, `feedback`, `surprise`, `surpriseMeta` and `blockedSites`.
+- Responses over 1 KB are gzipped when the client accepts it (the function's outbound traffic has no free tier in
+  `me-west1`).
 
 ## Deploy
 
@@ -322,13 +358,15 @@ Reports: Firebase console → Analytics (Realtime / Events), or the linked Googl
 
 Firebase Hosting serves the Vite build from `web/dist` (SPA routing). `/api/**` is rewritten to the `api`
 Cloud Function (Functions v2, Node 22, `me-west1`, 512 MiB, 60 s timeout, `maxInstances: 3`), which uses
-Firestore collections `songs` (30-day cache), `videos` (30-day cache) and `feedback`.
+Firestore collections `songs` (180-day cache), `videos` (kept for good) and `feedback`. The scheduled
+`checkSurpriseSongs` runs with a sixth of a vCPU and 256 MiB (see [Costs](#costs-0-target)).
 
 1. Log in: `npx firebase-tools login`
 2. Project: `.firebaserc` points at `chordear`. To use another project, edit `projects.default` in
    `.firebaserc` or run `npx firebase-tools use --add <project-id>`.
 3. Cloud Functions need the **Blaze** plan. Usage stays inside the free tier, but set a budget alert first:
-   Google Cloud console → Billing → Budgets & alerts → budget of **$1** with email alerts.
+   Google Cloud console → Billing → Budgets & alerts → a budget of about **$1** (the live project: ₪3.50) with
+   email alerts at 50%, 90%, 100% and 150% of the actual spend and at 100% of the forecast.
 4. Create the Firestore database once (Firebase console → Firestore → Create, production mode).
 5. Build and deploy from the repository root:
 

@@ -58,9 +58,11 @@ Live: **https://chordear.web.app** · Repo: https://github.com/agur71il/ChordEar
 │ statistics → Cloud Logging only (`stat song` per lookup, `stat usage` per view)   │
 └──────────────────────────────────┬────────────────────────────────────────────────┘
                                    ▼
-   Firestore: `songs` (30-day cache) · `videos` (30-day cache) · `feedback` (ratings, comments, reports, auto
-   reports) · `surprise` + `surpriseMeta` (Surprise-me pool; `surpriseMeta/songList` = the checked songs in one document, rebuilt daily) · `blockedSites`. Clients: no access.
-   `checkSurpriseSongs` (scheduled, every 30 min): checks waiting pool songs, one song lookup per chord site per round.
+   Firestore: `songs` (180-day cache) · `videos` (found videos, kept for good) · `feedback` (ratings, comments, reports, auto
+   reports) · `surprise` + `surpriseMeta` (Surprise-me pool; `surpriseMeta/songList` = the checked songs in one document, rebuilt daily; `surpriseMeta/videoFill` = where the proactive video search is) · `blockedSites`. Clients: no access.
+   `checkSurpriseSongs` (scheduled, every 30 min, a sixth of a vCPU and 256 MiB): checks waiting pool songs, one song
+   lookup per chord site per round; in the last hour before the YouTube quota resets it also finds videos for checked
+   songs, stopping before the day's total passes 90% of the free quota.
 
 Optional (no Blaze): the same handlers bundled for Vercel (`functions/src/vercel.ts`), in-memory cache,
 feedback only logged; the web app then calls it via `VITE_API_BASE` (CORS allow-list).
@@ -71,7 +73,9 @@ feedback only logged; the web app then calls it via `VITE_API_BASE` (CORS allow-
 Deploy: every push to `main` → GitHub Actions (`ci.yml`: `npm run check` + one E2E job per device;
 `deploy.yml`: check, then deploy with the `github-deployer` service account). Mode: `BACKEND_ENABLED=true` →
 Firebase (in use); else `VERCEL_TOKEN` → Vercel backend; else demo-only site. Optional secrets
-`YOUTUBE_API_KEY` / `AUDD_API_TOKEN` → `functions/.env.chordear` at deploy. Blaze plan with a $1 budget alert.
+`YOUTUBE_API_KEY` / `AUDD_API_TOKEN` → `functions/.env.chordear` at deploy. Blaze plan, target **$0 a month**: everything
+stays in the free tiers (see "Costs ($0 target)" in README.md), with a ₪3.50 (≈$1) budget alert and no automatic
+billing stop.
 `surprise-backup.yml` (daily) commits the Surprise-me pool to `data/surprise-pool.json` when it changes.
 
 Statistics (developer only): `npm run stats:dashboard` reads the function's statistics log through the Logging API

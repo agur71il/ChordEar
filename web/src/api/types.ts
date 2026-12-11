@@ -115,8 +115,8 @@ export interface Api {
   search?(query: SearchQuery): Promise<SearchResult[]>
   /** Alternative lyrics / chord sheets for the helper ("fix the song") search. */
   candidates?(query: CandidatesQuery): Promise<Candidates>
-  /** A video of the song for background playback. */
-  video?(query: CandidatesQuery): Promise<Video | null>
+  /** A video of the song for background playback; `exclude`: videos that would not play here (the server replaces them). */
+  video?(query: CandidatesQuery & { exclude?: string[] }): Promise<Video | null>
   /** Versions of the song to choose from for background playback (best first). */
   videos?(query: CandidatesQuery): Promise<Video[]>
   /** "Surprise me": random songs from the server's checked pool (`exclude`: ids of the previous draw). */

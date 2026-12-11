@@ -1,9 +1,12 @@
 import type { Video } from './api/types'
 import { songKey } from './songCache'
 
-/** The YouTube version the user picked per song, used again the next time it plays in the background. */
+/**
+ * The YouTube version per song – picked by the user, or found when the user asked to play along – used again the
+ * next time it plays, without asking the server (each YouTube search costs a hundredth of the free daily quota).
+ */
 export const VIDEO_CHOICE_KEY = 'chordear.videoChoice'
-const MAX_CHOICES = 100
+const MAX_CHOICES = 500
 
 type Choices = Record<string, Video & { savedAt: number }>
 

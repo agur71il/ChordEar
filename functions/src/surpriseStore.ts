@@ -60,6 +60,12 @@ export class FirestorePoolStore implements PoolStore {
     });
   }
 
+  /** Checked songs after `afterRand` in `rand` order (status + rand index), for the proactive video search. */
+  async okAfter(afterRand: number, limit: number) {
+    const snap = await this.col().where('status', '==', 'ok').orderBy('rand').where('rand', '>', afterRand).limit(limit).select('title', 'artist', 'rand').get();
+    return snap.docs.map((d) => d.data() as { title: string; artist: string; rand: number });
+  }
+
   /** `surpriseMeta/songList`: the checked songs in one document (short field names keep it small, ~100 KB for 1,500). */
   private songListDoc() {
     return this.getDb().collection('surpriseMeta').doc('songList');

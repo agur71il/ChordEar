@@ -709,6 +709,16 @@ export default function App({
     [api, now, t, showSong, errorMessage],
   )
 
+  /** The version of the song stored on this device, else the server's (a YouTube search only the first time ever). */
+  const lookupVideo = useCallback(
+    (song: { title: string; artist: string; durationMs?: number }): Promise<Video | null> => {
+      const stored = getVideoChoice(song)
+      if (stored) return Promise.resolve(stored)
+      return api.video ? api.video(helperQuery(song)).catch(() => null) : Promise.resolve(null)
+    },
+    [api],
+  )
+
   /** Opens a song found by the search (or the helper search), optionally playing it in the background. */
   const startSong = useCallback(
     async (
@@ -718,8 +728,9 @@ export default function App({
       videoLookup?: Promise<Video | null>,
       found?: Pick<SearchResult, 'genre' | 'source'>,
     ) => {
-      const video = play && api.video ? await (videoLookup ?? api.video(helperQuery(song)).catch(() => null)) : null
+      const video = play && api.video ? await (videoLookup ?? lookupVideo(song)) : null
       if (signal.aborted) return
+      if (video) saveVideoChoice(song, video)
       const clock = play ? new PlayerClockBridge(now) : new SyncClock(now)
       clock.seek(0)
       const session = newSession('search')
@@ -727,7 +738,7 @@ export default function App({
       if (found?.source === 'surprise') session.surprise = true
       showSong(song, clock, session, play ? (video ? { video } : { notice: t('noVideo') }) : {})
     },
-    [api, now, t, showSong],
+    [api, now, t, showSong, lookupVideo],
   )
 
   const search = useCallback(() => {
@@ -763,7 +774,7 @@ export default function App({
       const query = helperQuery(result)
       try {
         // The video lookup runs alongside the song lookup.
-        const videoLookup = play && api.video ? api.video(query).catch(() => null) : undefined
+        const videoLookup = play && api.video ? lookupVideo(result) : undefined
         const song = await api.getSong(query)
         if (abort.signal.aborted) return
         if (!song) {
@@ -776,7 +787,7 @@ export default function App({
         update({ opening: undefined, message: errorMessage(error) })
       }
     },
-    [api, startSong, errorMessage],
+    [api, startSong, errorMessage, lookupVideo],
   )
 
   const cancelOpen = useCallback(() => {
@@ -872,9 +883,11 @@ export default function App({
             ? { ...v, video: undefined, notice: t(reason === 'blocked' ? 'videoBlocked' : 'videoError') }
             : v,
         )
-      const others = (await Promise.resolve(api.videos?.(helperQuery(song)) ?? []).catch(() => [] as Video[])).filter(
-        (video) => !failedVideos.current.has(video.id),
-      )
+      // The server picks the next version and keeps it for the song instead of the one that failed.
+      const replacement = api.video
+        ? await api.video({ ...helperQuery(song), exclude: [...failedVideos.current].slice(-10) }).catch(() => null)
+        : null
+      const others = replacement && !failedVideos.current.has(replacement.id) ? [replacement] : []
       const v = viewRef.current
       if (v.name !== 'song' || v.session !== session) return
       const triesForSong = (current.videoTries ?? 0) + 1
@@ -914,6 +927,7 @@ export default function App({
         recordEvent('playAlong', { outcome: 'no-video', title: song.title })
         return setView((v) => (sameSong(v) && v.clock === clock ? { ...v, videoLoading: false, notice: t('noVideo') } : v))
       }
+      saveVideoChoice(song, video)
       playVideo(song, clock, session, video, 'found')
     },
     [api, now, t, playVideo],

@@ -35,15 +35,26 @@ describe('FirestoreCache', () => {
   }
   const song = { title: 'T', artist: 'A', lang: 'en', synced: false, lines: [], sources: {} } satisfies SongData;
 
-  it('stores JSON with updatedAt and expires entries after 30 days', async () => {
+  it('stores JSON with updatedAt and expires entries after 180 days', async () => {
     const { docs, db } = fakeDb();
     let now = 1000;
     const cache = new FirestoreCache(() => db, { now: () => now });
     await cache.set('a|t', song);
     expect(docs.get('songs/a|t')).toEqual({ json: JSON.stringify(song), updatedAt: 1000 });
     expect(await cache.get('a|t')).toEqual(song);
-    now += CACHE_TTL_MS + 1;
+    now += 179 * 24 * 60 * 60_000;
+    expect(await cache.get('a|t')).toEqual(song);
+    now = 1000 + CACHE_TTL_MS + 1;
     expect(await cache.get('a|t')).toBeNull();
     expect(await cache.get('missing')).toBeNull();
+  });
+
+  it('never expires with an infinite TTL (found videos)', async () => {
+    const { db } = fakeDb();
+    let now = 1000;
+    const cache = new FirestoreCache(() => db, { collection: 'videos', ttlMs: Infinity, now: () => now });
+    await cache.set('a|t', song);
+    now += 10 * 365 * 24 * 60 * 60_000;
+    expect(await cache.get('a|t')).toEqual(song);
   });
 });

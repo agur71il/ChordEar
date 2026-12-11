@@ -206,12 +206,16 @@ export function parseCandidatesRequest(body: unknown): CandidatesRequest | null 
   return object && parseSongNames(object);
 }
 
-export function parseVideoRequest(body: unknown): (VideoRequest & { list?: boolean }) | null {
+/** `{ title, artist, durationMs?, list?, exclude? }`; `exclude`: up to 10 video ids that would not play on the device. */
+export function parseVideoRequest(body: unknown): (VideoRequest & { list?: boolean; exclude?: string[] }) | null {
   const names = parseCandidatesRequest(body);
   if (!names) return null;
-  const { list } = body as { list?: unknown };
+  const { list, exclude } = body as { list?: unknown; exclude?: unknown };
   if (list !== undefined && typeof list !== 'boolean') return null;
-  return list ? { ...names, list } : names;
+  if (exclude !== undefined && (!Array.isArray(exclude) || exclude.length > 10 || !exclude.every((id) => typeof id === 'string' && /^[A-Za-z0-9_-]{11}$/.test(id)))) {
+    return null;
+  }
+  return { ...names, ...(list ? { list } : {}), ...(Array.isArray(exclude) && exclude.length ? { exclude: exclude as string[] } : {}) };
 }
 
 export function createHandlers(deps: HandlerDeps): Handlers {

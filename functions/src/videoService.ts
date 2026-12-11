@@ -2,11 +2,13 @@ import { apiSearch, pickVideo, rankVideos, scrapeSearch, VIDEO_ID, type VideoInf
 import { CACHE_TTL_MS, songCacheKey, type JsonCache } from './cache';
 import type { HttpOptions } from './http';
 
-export type VideoFn = (request: VideoRequest) => Promise<VideoInfo | null>;
+export type VideoFn = (request: VideoRequest & { exclude?: readonly string[] }) => Promise<VideoInfo | null>;
 
 export interface VideoServiceOptions {
-  /** Persistent cache of found videos (Firestore `videos/{song key}` on Firebase). */
+  /** Persistent cache of found videos (Firestore `videos/{song key}` on Firebase, kept for good). */
   cache?: JsonCache<VideoInfo>;
+  /** Versions of the song (memory-cached), used to replace a video that would not play. */
+  list?: VideoListFn;
   /** YouTube Data API v3 key; without it (or when the API fails) the results page is scraped. */
   apiKey?: string;
   http?: HttpOptions;
@@ -70,9 +72,13 @@ export function createVideoListService(options: VideoServiceOptions = {}): Video
   };
 }
 
-/** Finds the official audio/video of a song on YouTube; hits are cached 30 days, misses 6 hours (memory only). */
+/**
+ * Finds the official audio/video of a song on YouTube. A found video is kept for good (the YouTube search costs a
+ * hundredth of the free daily quota, so every song is searched once); misses are remembered 6 hours (memory only).
+ * `exclude`: videos that would not play on the user's device – the next version is picked and replaces the stored one.
+ */
 export function createVideoService(options: VideoServiceOptions = {}): VideoFn {
-  const { cache, apiKey, now = Date.now, log = () => {} } = options;
+  const { cache, list, apiKey, now = Date.now, log = () => {} } = options;
   const http: HttpOptions = { timeoutMs: 8000, ...options.http };
   const memory = new Map<string, { at: number; video: VideoInfo | null }>();
   const remember = (key: string, video: VideoInfo | null) => {
@@ -81,14 +87,17 @@ export function createVideoService(options: VideoServiceOptions = {}): VideoFn {
     if (memory.size > MAX_MEMORY_ENTRIES) memory.delete(memory.keys().next().value!);
   };
 
-  return async (request) => {
+  return async ({ exclude = [], ...request }) => {
     const key = songCacheKey({ title: request.title, artist: request.artist });
+    const usable = (video: VideoInfo | null | undefined): video is VideoInfo => !!video && !exclude.includes(video.id);
     const hit = memory.get(key);
-    if (hit && now() - hit.at <= (hit.video ? CACHE_TTL_MS : MISS_TTL_MS)) return hit.video;
+    if (hit && now() - hit.at <= (hit.video ? CACHE_TTL_MS : MISS_TTL_MS) && (hit.video === null ? exclude.length === 0 : usable(hit.video))) {
+      return hit.video;
+    }
     if (cache) {
       try {
         const cached = await cache.get(key);
-        if (cached && VIDEO_ID.test(cached.id)) {
+        if (cached && VIDEO_ID.test(cached.id) && usable(cached)) {
           remember(key, cached);
           return cached;
         }
@@ -97,9 +106,13 @@ export function createVideoService(options: VideoServiceOptions = {}): VideoFn {
       }
     }
 
-    const video = pickVideo(await searchYoutube(request, apiKey, http, log), request);
+    const video =
+      exclude.length > 0
+        ? ((list ? await list(request) : rankVideos(await searchYoutube(request, apiKey, http, log), request)).find(usable) ?? null)
+        : pickVideo(await searchYoutube(request, apiKey, http, log), request);
 
-    remember(key, video);
+    // A replacement that found nothing leaves the stored video for other devices (it may play there).
+    if (video || exclude.length === 0) remember(key, video);
     if (video && cache) {
       try {
         await cache.set(key, video);

@@ -597,3 +597,15 @@ function songDepsWith(cache: MemoryCache): HandlerDeps['song'] {
     cache,
   };
 }
+
+describe('parseVideoRequest', () => {
+  it('accepts up to 10 video ids to exclude and rejects anything else', async () => {
+    const { parseVideoRequest } = await import('./handlers');
+    const base = { title: 'Yellow', artist: 'Coldplay' };
+    expect(parseVideoRequest({ ...base, exclude: ['aaaaaaaaaaa'] })).toEqual({ ...base, exclude: ['aaaaaaaaaaa'] });
+    expect(parseVideoRequest({ ...base, exclude: [] })).toEqual(base);
+    expect(parseVideoRequest({ ...base, exclude: ['short'] })).toBeNull();
+    expect(parseVideoRequest({ ...base, exclude: Array(11).fill('aaaaaaaaaaa') })).toBeNull();
+    expect(parseVideoRequest({ ...base, exclude: 'aaaaaaaaaaa' })).toBeNull();
+  });
+});
