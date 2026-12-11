@@ -137,26 +137,24 @@ describe('YouTube Data API', () => {
 });
 
 describe('video service', () => {
-  it('searches by the song title alone when the full search finds nothing (YouTube blocks some band names)', async () => {
-    const emptyPage = '<html><script>var ytInitialData = {"contents":{}};</script></html>';
+  it('searches once more, by the song title alone, when the full search finds nothing – and never scrapes then', async () => {
     const fetchFn = vi.fn(async (input: string | URL | Request) => {
       const url = new URL(String(input));
-      const query = url.searchParams.get('q') ?? url.searchParams.get('search_query') ?? '';
+      const query = url.searchParams.get('q') ?? '';
       if (url.pathname.endsWith('/videos')) return Response.json({ items: [{ id: OFFICIAL, contentDetails: { duration: 'PT4M33S' } }] });
-      if (query.includes('Coldplay')) return url.hostname === 'www.youtube.com' ? new Response(emptyPage) : Response.json({ items: [] });
+      if (query.includes('Coldplay')) return Response.json({ items: [] });
       return Response.json({ items: [{ id: { videoId: OFFICIAL }, snippet: { title: 'Coldplay - Yellow (Official Video)', channelTitle: 'Coldplay' } }] });
     });
     const video = await createVideoService({ apiKey: 'KEY', http: { fetchFn } })(yellow);
     expect(video?.id).toBe(OFFICIAL);
-    const queries = fetchFn.mock.calls.map(([input]) => new URL(String(input))).map((u) => u.searchParams.get('q') ?? u.searchParams.get('search_query'));
-    expect(queries.filter(Boolean)).toEqual(['Coldplay Yellow', 'Coldplay Yellow', 'Yellow']);
+    const urls = fetchFn.mock.calls.map(([input]) => new URL(String(input)));
+    expect(urls.every((u) => u.hostname === 'www.googleapis.com')).toBe(true);
+    expect(urls.map((u) => u.searchParams.get('q')).filter(Boolean)).toEqual(['Coldplay Yellow', 'Yellow']);
   });
-  it('scrapes the results page when the API finds nothing playable outside YouTube', async () => {
-    const fetchFn = vi.fn(async (input: string | URL | Request) =>
-      String(input).includes('googleapis.com') ? Response.json({ items: [] }) : new Response(resultsHtml),
-    );
-    const video = await createVideoService({ apiKey: 'KEY', http: { fetchFn } })(yellow);
-    expect(video?.id).toBe(OFFICIAL);
+
+  it('asks YouTube at most twice when nothing is found', async () => {
+    const fetchFn = vi.fn(async () => Response.json({ items: [] }));
+    expect(await createVideoService({ apiKey: 'KEY', http: { fetchFn } })(yellow)).toBeNull();
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 

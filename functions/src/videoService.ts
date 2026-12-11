@@ -21,9 +21,10 @@ const LIST_TTL_MS = 30 * 60_000;
 export type VideoListFn = (request: VideoRequest) => Promise<VideoInfo[]>;
 
 /**
- * YouTube results via the Data API (with a key), falling back to scraping the results page. A search that finds
- * nothing is repeated with the song title alone: YouTube returns nothing at all for some words (a band named
- * "מוניקה סקס"), and the results still have to match the song and artist.
+ * YouTube results via the Data API (with a key), falling back to scraping the results page only when the API fails.
+ * A search that finds nothing is repeated once with the song title alone: YouTube returns nothing at all for some
+ * words (a band named "מוניקה סקס"), and the results still have to match the song and artist. At most 2 requests to
+ * YouTube per lookup, the second only after an empty answer.
  */
 async function searchYoutube(
   request: VideoRequest,
@@ -44,9 +45,7 @@ async function searchOnce(
 ): Promise<VideoInfo[]> {
   if (apiKey) {
     try {
-      const videos = await apiSearch(request, apiKey, http);
-      if (videos.length > 0) return videos;
-      // Nothing playable outside YouTube through the API: the results page may still list the song.
+      return await apiSearch(request, apiKey, http);
     } catch (error) {
       log('youtube api failed, scraping', String(error));
     }

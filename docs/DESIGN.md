@@ -48,7 +48,7 @@ Live: **https://chordear.web.app** · Repo: https://github.com/agur71il/ChordEar
 │  /api/search     → iTunes Search + LRCLIB + chord-site hits (Tab4U, UG, Unichord) │
 │  /api/candidates → all chord sources + LRCLIB versions (helper search)            │
 │  /api/video      → YouTube (Data API v3 if key: embeddable + syndicated videos, no │
-│                    SafeSearch; else / when empty the results page)                │
+│                    SafeSearch; the results page only if the API fails)           │
 │  /api/surprise   → 5 random checked songs from the `surprise` pool                │
 │  /api/feedback   → ratings, comments, problem reports (validated) + metadata      │
 │  /api/stats      → the app's anonymous usage report of a song view: log only      │
@@ -216,7 +216,8 @@ almost nothing" when the clip is silent. Updates: banner "New version available 
     error) is replaced by the next version from `/api/video?list` (up to 3 tries; one that plays becomes the song's
     `chordear.videoChoice`), else "can't be played here" and the clock runs alone. Each failure is logged as
     `stat player` (video, title, error code, outcome) via `/api/stats`. A video search that finds nothing is repeated
-    with the song title alone (YouTube returns nothing at all for some words, e.g. the band "מוניקה סקס").
+        once, through the API, with the song title alone (YouTube returns nothing at all for some words, e.g. the band
+        "מוניקה סקס"): at most 2 requests to YouTube per lookup; the results page is scraped only if the API fails.
 
 Navigation: the ChordEar logo (top bar, or the song header) returns home from any screen; browser / Android Back
 returns home (one history entry; `?demo` / `?debug` survive). `?debug` shows the last recordings with their level
