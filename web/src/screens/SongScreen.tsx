@@ -14,7 +14,7 @@ import { useLongPress } from '../hooks/useLongPress'
 import { useSongKey, type KeyMatchEvent, type KeyOutcome } from '../hooks/useSongKey'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { MicOnBanner } from '../components/MicOnBanner'
-import { VinylIcon } from '../components/VinylIcon'
+import { MusicPlayIcon } from '../components/MusicPlayIcon'
 import { WarningIcon } from '../components/WarningIcon'
 
 interface Props {
@@ -326,7 +326,7 @@ export function SongScreen({
                 onClick={() => setPlayerMenuOpen((v) => !v)}
                 onKeyDown={(e) => e.key === 'Escape' && setPlayerMenuOpen(false)}
               >
-                <VinylIcon />
+                <MusicPlayIcon />
               </button>
               {playerMenuOpen && (
                 <div

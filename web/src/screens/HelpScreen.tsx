@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ChatIcon, HelpIcon } from '../components/BubbleIcons'
 import { JackInBoxIcon } from '../components/JackInBoxIcon'
 import { TuningForkIcon } from '../components/TuningForkIcon'
-import { VinylIcon } from '../components/VinylIcon'
+import { MusicPlayIcon } from '../components/MusicPlayIcon'
 import { WarningIcon } from '../components/WarningIcon'
 
 interface Props {
@@ -36,7 +36,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { icon: <img src="/pwa-icon.svg" width="24" height="24" alt="" />, name: 'appName', text: 'helpLogo' },
       { icon: emoji('☆'), name: 'rate', text: 'helpRate' },
       { icon: emoji('🤍'), name: 'favorite', text: 'helpFavorite' },
-      { icon: <VinylIcon />, name: 'playerMenu', text: 'helpPlayer' },
+      { icon: <MusicPlayIcon />, name: 'playerMenu', text: 'helpPlayer' },
       { icon: emoji('⋮'), name: 'moreOptions', text: 'helpMore' },
       { icon: emoji('👆'), name: 'helpLongPressName', text: 'helpLongPress' },
       { icon: emoji('🎤'), name: 'resync', text: 'helpResync' },

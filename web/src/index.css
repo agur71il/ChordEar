@@ -498,20 +498,8 @@ textarea {
   border-color: var(--accent);
 }
 
-.player-button.playing .vinyl-icon {
-  animation: vinyl-spin 1.8s linear infinite;
-}
-
-@keyframes vinyl-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .player-button.playing .vinyl-icon {
-    animation: none;
-  }
+.music-play-icon {
+  color: var(--accent);
 }
 
 .song-title {

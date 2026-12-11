@@ -35,7 +35,7 @@ function setup(overrides: Partial<Api> = {}, props: Partial<Parameters<typeof Ap
   return { api, record, user: userEvent.setup() }
 }
 
-/** Search → open the result; `play`: then play it in the background from the song screen's 📀 menu. */
+/** Search → open the result; `play`: then play it in the background from the song screen's ▷♪ menu. */
 async function searchAndOpen(user: ReturnType<typeof userEvent.setup>, play = false) {
   await user.click(screen.getByRole('button', { name: 'חיפוש ידני' }))
   expect(await screen.findByRole('heading', { name: 'חיפוש שיר' })).toBeInTheDocument()

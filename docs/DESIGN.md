@@ -185,8 +185,8 @@ almost nothing" when the clip is silent. Updates: banner "New version available 
    singer with a small 🎙️ (say it, Web Speech API) and 🔍 (Enter searches too); under it 🃏 Surprise me (right) and
    "previous surprises" (left: ← → arrows and "1/5", the last 5 lists kept on the device, songs already opened marked
    "played"). Results with artwork and what the sites have (chords / synced lyrics). Opening a result shows the same
-   "finding lyrics and chords" overlay (cancel → back to the results). No play toggle: play from the song screen's 📀.
-5. **Song** – sticky header: one row with the ChordEar logo (home), ☆ rate, ❤️ favorite, 📀 player menu (play
+   "finding lyrics and chords" overlay (cancel → back to the results). No play toggle: play from the song screen's ▷♪.
+5. **Song** – sticky header: one row with the ChordEar logo (home), ☆ rate, ❤️ favorite, ▷♪ player menu (play
    along / choose version), ⋮ and ⚠️ report; right below it the title, the artist with the sync status, and a
    credit line (chord site, linked to the sheet · lyrics source). "Looking for the chords…" banner while the lyrics
    play before the chords arrive. Lyrics with chords above, current line highlighted, past lines dimmed; sticky
@@ -210,7 +210,7 @@ almost nothing" when the clip is silent. Updates: banner "New version available 
     ticks; green within ±5), "too high – loosen" / "too low – tighten", a drawn neck (frets, inlays, 6 strings): the
     played string vibrates (orange off / green in tune); strings start grey and turn green (✓) once tuned; a green
     string stays green when played again, grey only after > 15 cents off for ~1 s; tap a string to lock it.
-12. **Mini-player** (📀 → play the song) – YouTube IFrame player above the footer, collapsible; at least
+12. **Mini-player** (▷♪ → play the song) – YouTube IFrame player above the footer, collapsible; at least
     200×200 px as YouTube requires, compact on landscape phones (≤ 500 px high); on iOS the first play needs a
     tap on the video ("Tap ▶ on the video"). A video YouTube won't play here (error 101/150/153 or another player
     error) is replaced by the next version from `/api/video?list` (up to 3 tries; one that plays becomes the song's
@@ -226,7 +226,7 @@ and the server's answer.
 ### Song screen mock (Hebrew)
 ```
 ┌─────────────────────────────┐
-│ 🎸ChordEar      ⚠️ ⋮ 📀 ❤️ ☆ │
+│ 🎸ChordEar      ⚠️ ⋮ ▷♪ ❤️ ☆ │
 │ שיר לדוגמה                   │
 │ אמן א' · 🔄 מסונכרן           │
 │ אקורדים: Tab4U · מילים: LRCLIB│

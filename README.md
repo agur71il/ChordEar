@@ -61,7 +61,7 @@ Personal, non-profit project. Free services only.
 
 ### Song screen
 - **Header:** one row with the ChordEar logo (→ home; the name is hidden below 374 px), ☆ rate, ❤️ favorite,
-  📀 play-along menu, ⋮ and ⚠️ report a problem; right under it the title, the artist with the sync status, and a
+  ▷♪ play-along menu, ⋮ and ⚠️ report a problem; right under it the title, the artist with the sync status, and a
   credit line for the chord site (linked to the sheet) and the lyrics source. Short landscape: all in one row. The
   app's top bar (language toggle) is not shown on this screen. The browser / Android **Back** also returns home.
 - **❤️ Favorites** (also addable from the recent list with ♡) and **recent songs** (last 10) on the home screen.
@@ -86,7 +86,8 @@ Personal, non-profit project. Free services only.
   the browser has it; the Hebrew / English song choice is in the heading row) and a **🔍** button (Enter searches
   too). Under it: *Surprise me* and *Previous surprises*.
 - Results from the iTunes Search API + LRCLIB, with artwork.
-- **Play the song** from the song screen's 📀 menu: a YouTube mini-player plays the official audio/video and
+- **Play the song** from the song screen's outlined play-triangle icon with a musical note inside:
+  a YouTube mini-player plays the official audio/video and
   **the player drives the sync** (the clock follows `getCurrentTime()`, re-anchors on > 150 ms drift, mirrors
   pause/buffering). iOS only starts playback from a tap on the video itself, so the app shows
   "Tap ▶ on the video". The player keeps YouTube's **200×200 px minimum** (356×200), except on short
