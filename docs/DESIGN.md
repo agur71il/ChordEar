@@ -215,7 +215,8 @@ almost nothing" when the clip is silent. Updates: banner "New version available 
     tap on the video ("Tap ▶ on the video"). A video YouTube won't play here (error 101/150/153 or another player
     error) is replaced by the next version from `/api/video?list` (up to 3 tries; one that plays becomes the song's
     `chordear.videoChoice`), else "can't be played here" and the clock runs alone. Each failure is logged as
-    `stat player` (video, title, error code, outcome) via `/api/stats`.
+    `stat player` (video, title, error code, outcome) via `/api/stats`. A video search that finds nothing is repeated
+    with the song title alone (YouTube returns nothing at all for some words, e.g. the band "מוניקה סקס").
 
 Navigation: the ChordEar logo (top bar, or the song header) returns home from any screen; browser / Android Back
 returns home (one history entry; `?demo` / `?debug` survive). `?debug` shows the last recordings with their level

@@ -20,8 +20,23 @@ const LIST_TTL_MS = 30 * 60_000;
 
 export type VideoListFn = (request: VideoRequest) => Promise<VideoInfo[]>;
 
-/** YouTube results via the Data API (with a key), falling back to scraping the results page. */
+/**
+ * YouTube results via the Data API (with a key), falling back to scraping the results page. A search that finds
+ * nothing is repeated with the song title alone: YouTube returns nothing at all for some words (a band named
+ * "מוניקה סקס"), and the results still have to match the song and artist.
+ */
 async function searchYoutube(
+  request: VideoRequest,
+  apiKey: string | undefined,
+  http: HttpOptions,
+  log: (message: string, data?: unknown) => void,
+): Promise<VideoInfo[]> {
+  const found = await searchOnce(request, apiKey, http, log);
+  if (found.length > 0 || !request.artist.trim()) return found;
+  return searchOnce({ ...request, artist: '' }, apiKey, http, log);
+}
+
+async function searchOnce(
   request: VideoRequest,
   apiKey: string | undefined,
   http: HttpOptions,
