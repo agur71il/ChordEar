@@ -208,7 +208,7 @@ song pages now get a 20 s limit (search pages stay at 8 s).
 
 ### Song statistics dashboard
 `npm run stats:dashboard` writes `stats/dashboard.html` (git-ignored, for the developer only) and opens it: an RTL
-page with period / language / list filters and five tabs:
+page with period / language / list filters and six tabs:
 - **Overview**: lookups, success rate, cache share, lookup time, song views, devices, play time, recognitions, feedback,
   and activity per day.
 - **Download & sources**: lyrics and chord sources, lookup time, problems (missing lyrics or chords, not found), what
@@ -219,6 +219,19 @@ page with period / language / list filters and five tabs:
 - **Songs**: by language, genre and artist; one row per song with lookups, views, play time, progress and rating.
 - **1500 list**: pool status per language, rejection reasons, original vs user-added songs, which list songs were
   played, and the full list.
+- **Costs**: every possible cost of the project. For each item it shows this month's usage, its free tier, how much
+  of the tier is used, the cost so far and a projection to the month's end (from the last 3 days' pace), set
+  against the $1 budget alert. Items covered:
+  - Firestore: reads, writes and deletes per day, and storage.
+  - Cloud Functions (Cloud Run): requests, vCPU and memory seconds per service, and egress.
+  - Cloud Logging, Artifact Registry (function images), Cloud Storage (deploy buckets), Cloud Build minutes, Cloud
+    Scheduler jobs, and Hosting transfer and storage.
+  - The YouTube API quota, and the services that are free.
+
+  The tab also lists things worth acting on (leftovers from the old region, image cleanup, a service using a lot of
+  CPU). Usage comes from Cloud Monitoring, Cloud Run, Cloud Build and Cloud Scheduler, all read for free. Prices come
+  from the Google Cloud price catalog (cached in `stats/prices.json` for 30 days). One snapshot a month is kept in
+  `stats/costs.json`. Costs are estimates from usage × list price; the actual bill is only in the billing console.
 
 **No Firestore reads.** The server writes statistics only to its log (Cloud Logging, free at this volume):
 - `stat song`: every `/song` lookup (sources, time, cache, what each site answered).

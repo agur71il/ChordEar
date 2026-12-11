@@ -16,9 +16,12 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { accessToken, defaultProject, ROOT } from './firestore.mjs';
+import { collectCosts } from './costs.mjs';
 
 const OUT_DIR = join(ROOT, 'stats');
 const EVENTS_FILE = join(OUT_DIR, 'events.jsonl');
+const COSTS_FILE = join(OUT_DIR, 'costs.json');
+const PRICES_FILE = join(OUT_DIR, 'prices.json');
 const OUT_FILE = join(OUT_DIR, 'dashboard.html');
 const TEMPLATE = join(ROOT, 'tools', 'stats-dashboard.html');
 const POOL_FILE = join(ROOT, 'data', 'surprise-pool.json');
@@ -146,6 +149,19 @@ async function main() {
     known.push(...fresh);
   }
   const pool = readPool();
+  // Costs: this month's usage from Cloud Monitoring and list prices; one snapshot per month is kept.
+  const history = existsSync(COSTS_FILE) ? JSON.parse(readFileSync(COSTS_FILE, 'utf8')) : { months: {} };
+  if (!offline) {
+    try {
+      const costs = await collectCosts({ token: await accessToken(), project: defaultProject(), cacheFile: PRICES_FILE });
+      history.months[costs.month] = costs;
+      writeFileSync(COSTS_FILE, JSON.stringify(history));
+      console.log(`Costs: $${costs.cost.toFixed(2)} so far this month, ~$${costs.projectedCost.toFixed(2)} by its end.`);
+    } catch (error) {
+      console.error(`Costs not updated: ${error.message ?? error}`);
+    }
+  }
+  const months = Object.keys(history.months).sort();
   const counts = Object.fromEntries(Object.values(KINDS).map((k) => [k, known.filter((e) => e.k === k).length]));
   console.log(`Events: ${known.length} ${JSON.stringify(counts)}; pool: ${pool.songs.length} songs (${pool.from}).`);
   const html = renderDashboard(readFileSync(TEMPLATE, 'utf8'), {
@@ -153,6 +169,8 @@ async function main() {
     events: known,
     pool: pool.songs,
     poolFrom: pool.from,
+    costs: months.length ? history.months[months.at(-1)] : null,
+    costHistory: months.map((m) => ({ month: m, cost: history.months[m].cost, projectedCost: history.months[m].projectedCost, at: history.months[m].at })),
   });
   writeFileSync(OUT_FILE, html);
   console.log(`Wrote ${OUT_FILE}`);

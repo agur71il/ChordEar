@@ -76,7 +76,7 @@ Firebase (in use); else `VERCEL_TOKEN` → Vercel backend; else demo-only site. 
 
 Statistics (developer only): `npm run stats:dashboard` reads the function's statistics log through the Logging API
 (only the new entries, kept in the git-ignored `stats/events.jsonl`) and the pool backup from git, and writes
-`stats/dashboard.html`, with tabs for overview, download & sources, usage, songs and the 1500 list, filtered by
+`stats/dashboard.html`, with tabs for overview, download & sources, usage, songs, the 1500 list and costs (usage against every free tier, from Cloud Monitoring and the price catalog), filtered by
 period, language and list membership. It makes no Firestore reads.
 
 ## Sources (decided by `experiments/DECISIONS.md`)

@@ -159,11 +159,11 @@ function daily(list, series, days) {
 let tableId = 0;
 const tables = new Map();
 /** columns: [label, (row) => value, { num, fmt, html }] */
-function table(columns, rows, { limit = 200, search = false, sort = 0, desc = true } = {}) {
+function table(columns, rows, { limit = 200, search = false, sort = 0, desc = true, tall = false } = {}) {
   if (!rows.length) return '<div class="empty">אין נתונים</div>';
   const id = `t${++tableId}`;
   tables.set(id, { columns, rows, limit, sortCol: sort, desc, q: '' });
-  return `${search ? `<input type="search" class="search" placeholder="סינון…" data-table="${id}">` : ''}<div class="scroll" id="${id}">${tableHtml(id)}</div>`;
+  return `${search ? `<input type="search" class="search" placeholder="סינון…" data-table="${id}">` : ''}<div class="scroll" id="${id}"${tall ? ' style="max-height:none;overflow-x:auto"' : ''}>${tableHtml(id)}</div>`;
 }
 function tableHtml(id) {
   const t = tables.get(id);
@@ -201,6 +201,7 @@ const TABS = [
   ['usage', 'שימוש'],
   ['songs', 'שירים'],
   ['pool', 'רשימת 1500'],
+  ['costs', 'עלויות'],
 ];
 
 function overview(ev) {
@@ -221,6 +222,7 @@ function overview(ev) {
       ['זיהויים במיקרופון', num(rec.length), `הצלחה: ${pct(rec.filter((e) => e.found).length, rec.length)}`],
       ['משובים ודיווחים', num(fb.length), `${num(fb.filter((e) => e.comment).length)} עם הערה`],
       ['רשימת השירים', `${num((DATA.pool || []).length)} מתוך ${num(TARGET)}`, `${num((DATA.pool || []).filter((s) => s.status === 'ok').length)} מאושרים`],
+      ...(DATA.costs ? [['עלות החודש (צפי)', usd(DATA.costs.projectedCost), `עד היום ${usd(DATA.costs.cost)} · פרטים בלשונית עלויות`]] : []),
     ]), { wide: true }),
     card('פעילות לפי יום', daily([...songs, ...usage, ...rec], [['חיפושי שיר', 'var(--blue)', (e) => e.k === 'song'], ['צפיות', 'var(--teal)', (e) => e.k === 'usage'], ['זיהויים במיקרופון', 'var(--violet)', (e) => e.k === 'rec']], state.days), { wide: true }),
     card('צפיות לפי שפה', bars(count(usage, (e) => LANG[e.lang]))),
@@ -398,7 +400,75 @@ function poolTab(ev) {
   ].join('');
 }
 
-const RENDER = { overview, download, usage, songs, pool: poolTab };
+// ---------- costs ----------
+const BUDGET = 1;
+const usd = (v) => (v == null ? '–' : v > 0 && v < 0.01 ? '‎<$0.01' : `$${v.toFixed(2)}`);
+const qty = (v, unit) => {
+  if (v == null || !Number.isFinite(v)) return '–';
+  const n = Math.abs(v) >= 100 ? Math.round(v).toLocaleString('he-IL') : Math.abs(v) >= 1 ? v.toFixed(1) : v.toFixed(3);
+  return `${n} ${unit || ''}`.trim();
+};
+const shareColor = (s) => (s >= 1 ? 'var(--red)' : s >= 0.7 ? 'var(--orange)' : 'var(--green)');
+function meter(share) {
+  if (share == null) return '';
+  if (!Number.isFinite(share)) return '<span class="pill bad">אין מכסה חינמית</span>';
+  const pctText = `${Math.round(share * 100)}%`;
+  return `<div title="${pctText}" style="display:flex;gap:6px;align-items:center"><div class="track" style="flex:1;min-width:70px;background:#0e151c;border-radius:6px;height:10px;overflow:hidden"><div style="height:100%;width:${Math.min(100, share * 100)}%;background:${shareColor(share)}"></div></div><span class="num" style="min-width:42px">${pctText}</span></div>`;
+}
+/** Bars per day with the free amount as a line. */
+function limitChart(days, limit, { color = 'var(--blue)', fmt = (v) => num(Math.round(v)), w = 760 } = {}) {
+  if (!days?.length) return '<div class="empty">אין נתונים</div>';
+  const h = 140, pad = 18, bw = (w - pad) / days.length;
+  const max = Math.max(limit || 0, ...days.map((d) => d.v)) * 1.08 || 1;
+  const y = (v) => h - pad - ((h - pad - 6) * v) / max;
+  const cols = days.map((d, i) => `<rect x="${pad + i * bw + 1}" y="${y(d.v)}" width="${Math.max(1, bw - 2)}" height="${h - pad - y(d.v)}" fill="${limit && d.v > limit ? 'var(--red)' : color}"><title>${d.day}: ${fmt(d.v)}</title></rect>`).join('');
+  const line = limit ? `<line x1="${pad}" x2="${w}" y1="${y(limit)}" y2="${y(limit)}" stroke="var(--orange)" stroke-dasharray="5 4"/><text x="${w - 2}" y="${y(limit) - 3}" text-anchor="end" style="fill:var(--orange)">חינם עד ${fmt(limit)}</text>` : '';
+  const labels = days.map((d, i) => (i % Math.ceil(days.length / 10) === 0 ? `<text x="${pad + i * bw + bw / 2}" y="${h - 4}" text-anchor="middle">${d.day.slice(5)}</text>` : '')).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="direction:ltr">${cols}${line}${labels}</svg>`;
+}
+
+function costsTab() {
+  const c = DATA.costs;
+  if (!c) return card('עלויות', '<div class="empty">אין עדיין נתוני עלויות – הרץ npm run stats:dashboard (לא במצב --offline)</div>', { wide: true });
+  const paid = c.items.filter((i) => i.kind !== 'free');
+  const over = paid.filter((i) => i.kind !== 'quota' && i.projectedCost > 0);
+  const nearest = paid.filter((i) => Number.isFinite(i.share) && i.share < 1 && i.free).sort((a, b) => b.share - a.share)[0];
+  const cpu = c.items.find((i) => i.name === 'זמן מעבד');
+  const services = c.usage.run.services.filter((s) => s.daily.length);
+  const cpuDays = [...services.reduce((m, s) => { for (const d of s.daily) m.set(d.day, (m.get(d.day) || 0) + d.v * s.cpu); return m; }, new Map())].sort().map(([day, v]) => ({ day, v: v / 60 }));
+  const rows = paid.map((i) => ({ ...i }));
+  return [
+    card(`עלויות ${c.month}`, kpis([
+      ['עלות עד היום (הערכה)', usd(c.cost), `${c.elapsedDays.toFixed(1)} מתוך ${c.daysInMonth} ימים`],
+      ['צפי לסוף החודש', usd(c.projectedCost), 'לפי קצב 3 הימים האחרונים'],
+      ['מול התראת התקציב', `${Math.round((c.projectedCost / BUDGET) * 100)}%`, `התראה ב-${usd(BUDGET)} לחודש`],
+      ['פריטים בתשלום', num(over.length), over.map((i) => i.group).filter((g, k, a) => a.indexOf(g) === k).join(', ') || 'הכול בתוך המכסה החינמית'],
+      ['הכי קרוב לתשלום', nearest ? `${Math.round(nearest.share * 100)}%` : '–', nearest ? `${nearest.group} · ${nearest.name}` : ''],
+    ]) + `<div class="progress"><div style="width:${Math.min(100, (c.projectedCost / BUDGET) * 100)}%;background:${shareColor(c.projectedCost / BUDGET)}"></div></div>`, { wide: true }),
+    c.notes.length ? card('דברים שכדאי לטפל בהם', `<ul style="margin:0;padding-inline-start:18px">${c.notes.map((n) => `<li style="margin:4px 0">${esc(n)}</li>`).join('')}</ul>`, { wide: true }) : '',
+    card('כל העלויות האפשריות', table([
+      ['שירות / פריט', (r) => `${r.group} ${r.name}`, { html: (r) => `<b>${esc(r.group)}</b> · ${esc(r.name)}${r.note ? `<div class="note" style="margin:2px 0 0">${esc(r.note)}</div>` : ''}` }],
+      ['שימוש החודש', (r) => r.used, { num: true, html: (r) => `${esc(qty(r.used, r.unit))}${r.peak != null ? `<div class="note" style="margin:0">שיא ליום: ${esc(qty(r.peak, r.unit))}</div>` : ''}`, cls: 'num' }],
+      ['צפי לסוף החודש', (r) => r.projected, { num: true, fmt: (v, r) => (r.kind === 'quota' ? '' : qty(v, r.unit)) }],
+      ['חינם עד', (r) => r.free, { num: true, fmt: (v, r) => (v ? `${qty(v, r.unit)} ${r.freeLabel}` : '—') }],
+      ['ניצול החינם', (r) => (Number.isFinite(r.share) ? r.share : 99), { html: (r) => meter(r.share) }],
+      ['עלות עד היום', (r) => r.cost, { num: true, fmt: usd }],
+      ['צפי לחודש', (r) => r.projectedCost, { num: true, fmt: usd }],
+      ['מחיר מעבר לחינם', (r) => r.price ?? null, { num: true, fmt: (v, r) => (!v ? '' : r.unit === 'MB' ? `$${+(v * 1000).toPrecision(3)} ל-GB` : v < 0.001 ? `$${+(v * 1e5).toPrecision(3)} ל-100K ${r.unit}` : `$${+v.toPrecision(3)} ל-${r.unit}${r.kind === 'level' ? ' לחודש' : ''}`) }],
+    ], rows, { sort: 6, limit: 100, tall: true }), { wide: true, note: 'Firestore ו-Hosting נמדדים לפי יום (ניצול = השיא היומי חלקי המכסה היומית); השאר לפי חודש (ניצול = הצפי לסוף החודש חלקי המכסה).' }),
+    card('זמן מעבד לפי יום (דקות vCPU)', limitChart(cpuDays, 180_000 / c.daysInMonth / 60, { color: 'var(--violet)', fmt: (v) => `${Math.round(v)} דק׳` }), { wide: true, note: 'הקו: החלק היומי של המכסה החינמית (180,000 vCPU-שניות לחודש). אדום = מעל הקצב החינמי.' }),
+    card('זמן מעבד לפי שירות', bars((cpu?.breakdown || []).filter((b) => b.value > 0).map((b) => [`${b.name} · ${Math.round(b.perDay / 60)} דק׳ ליום כעת`, b.value / 60]).sort((a, b) => b[1] - a[1]), { fmt: (v) => `${Math.round(v)} דק׳`, color: 'var(--violet)' })),
+    card('Artifact Registry לפי מאגר', bars((c.items.find((i) => i.group === 'Artifact Registry')?.breakdown || []).map((b) => [b.name, b.value]), { fmt: (v) => `${v.toFixed(2)} GB`, color: 'var(--orange)' }), { note: '0.5 GB חינם; $0.10 לכל GB נוסף לחודש' }),
+    card('קריאות Firestore ליום', limitChart(c.usage.firestore.reads, 50_000, { w: 380 }), { note: 'מכסה חינמית: 50,000 קריאות ביום' }),
+    card('כתיבות Firestore ליום', limitChart(c.usage.firestore.writes, 20_000, { color: 'var(--teal)', w: 380 }), { note: 'מכסה חינמית: 20,000 כתיבות ביום' }),
+    card('YouTube – יחידות מכסה ליום', limitChart(c.usage.youtube, 10_000, { color: 'var(--blue)', w: 380 }), { note: 'חיפוש = 100 יחידות. מעבר למכסה אין חיוב, רק סירוב' }),
+    card('שירותים חינמיים', table([['שירות', (r) => r.group], ['שימוש', (r) => r.name], ['למה חינם', (r) => r.note]], c.items.filter((i) => i.kind === 'free'), { sort: 0, desc: false })),
+    (DATA.costHistory || []).length > 1 ? card('לפי חודש', table([['חודש', (r) => r.month], ['עלות (הערכה)', (r) => r.cost, { num: true, fmt: usd }], ['צפי שחושב', (r) => r.projectedCost, { num: true, fmt: usd }], ['נמדד', (r) => Date.parse(r.at), { num: true, fmt: when }]], DATA.costHistory, { sort: 0 })) : '',
+    card('איך זה מחושב', `<div class="note" style="margin:0">שימוש: Cloud Monitoring (קריאה חינמית, בלי קריאות Firestore) · מחירים: קטלוג המחירים של Google Cloud (${esc(when(Date.parse(c.pricesAt)))}) · Firestore ב-${esc(c.firestoreRegion)}, פונקציות ב-${esc(c.regions.join(', '))}. החשבון האמיתי רק ב<a href="https://console.cloud.google.com/billing" target="_blank" rel="noopener" style="color:var(--teal)">מסוף החיוב</a> (המכסות החינמיות הן לכל חשבון החיוב). נמדד: ${esc(when(Date.parse(c.at)))}.</div>`, { wide: true }),
+  ].join('');
+}
+
+const RENDER = { overview, download, usage, songs, pool: poolTab, costs: costsTab };
 function render() {
   tables.clear();
   $('#tabs').innerHTML = TABS.map(([id, label]) => `<button type="button" data-tab="${id}" class="${id === state.tab ? 'on' : ''}">${esc(label)}</button>`).join('');
