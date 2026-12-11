@@ -15,6 +15,17 @@ const SMOOTH_MS = 700
 const SMOOTH_COUNT = 7
 /** A new reading this far (cents) from the current one is another note: start over instead of averaging. */
 const NEW_NOTE_CENTS = 80
+/**
+ * Readings in a row needed before another note replaces the ringing one. A lone different reading is usually a slip:
+ * other strings ring along (playing the high E makes the open low E and A ring), and they sit exactly 2×, 3× or 4×
+ * below it, so a note in such a ratio to the ringing one needs more.
+ */
+const CONFIRM_FRAMES = 2
+const CONFIRM_HARMONIC_FRAMES = 6
+/** The faded tail of a note (below this share of its loudness) is noisy: ignored. */
+const TAIL_LEVEL = 0.15
+/** The remembered loudness slowly lets go, so a softer new pluck still counts. */
+const PEAK_DECAY = 0.99
 /** The needle moves only part of the way to each new reading (≈15 a second), so it glides instead of jumping. */
 const GLIDE = 0.3
 /** After the string stops ringing, the last reading stays this long. */
@@ -42,6 +53,12 @@ const median = (values: number[]) => {
 
 const centsApart = (a: number, b: number) => Math.abs(1200 * Math.log2(a / b))
 
+/** Whether two pitches are 2, 3 or 4 times apart (an octave, a twelfth, two octaves), within 30 cents. */
+const harmonicOf = (a: number, b: number) => {
+  const ratio = Math.max(a, b) / Math.min(a, b)
+  return [2, 3, 4].some((k) => centsApart(ratio, k) < 30)
+}
+
 const targetFor = (hz: number, locked: GuitarString | null) =>
   locked ? { string: locked, cents: centsBetween(hz, locked.hz) } : nearestString(hz)
 
@@ -63,6 +80,9 @@ export function TunerScreen({ input, onClose }: Props) {
   /** The reading the needle shows: it glides towards the smoothed one. */
   const shown = useRef<number | null>(null)
   const lastHeard = useRef(-Infinity)
+  /** A different note waiting to be confirmed, and the loudness of the ringing note. */
+  const pending = useRef<{ hz: number; frames: number } | null>(null)
+  const peak = useRef(0)
   const steady = useRef<{ string: number; inTune: number; drift: number } | null>(null)
   const lockedRef = useRef<GuitarString | null>(null)
   useEffect(() => {
@@ -77,10 +97,22 @@ export function TunerScreen({ input, onClose }: Props) {
       const now = performance.now()
       const pitch = detectPitch(samples, sampleRate)
       recent.current = recent.current.filter((r) => now - r.at < SMOOTH_MS)
-      if (pitch && pitch.clarity > 0.7) {
-        const last = recent.current[recent.current.length - 1]
-        if (last && centsApart(pitch.hz, last.hz) > NEW_NOTE_CENTS) recent.current = []
-        recent.current = [...recent.current, { hz: pitch.hz, at: now }].slice(-SMOOTH_COUNT)
+      peak.current *= PEAK_DECAY
+      const heard = pitch && pitch.clarity > 0.7 && pitch.level >= peak.current * TAIL_LEVEL ? pitch : null
+      let accepted = heard
+      if (heard && recent.current.length) {
+        const current = median(recent.current.map((r) => r.hz))
+        if (centsApart(heard.hz, current) > NEW_NOTE_CENTS) {
+          const p = pending.current
+          pending.current = p && centsApart(heard.hz, p.hz) <= NEW_NOTE_CENTS ? { hz: heard.hz, frames: p.frames + 1 } : { hz: heard.hz, frames: 1 }
+          if (pending.current.frames < (harmonicOf(heard.hz, current) ? CONFIRM_HARMONIC_FRAMES : CONFIRM_FRAMES)) accepted = null
+          else recent.current = []
+        } else pending.current = null
+      }
+      if (accepted) {
+        pending.current = null
+        peak.current = recent.current.length ? Math.max(peak.current, accepted.level) : accepted.level
+        recent.current = [...recent.current, { hz: accepted.hz, at: now }].slice(-SMOOTH_COUNT)
         const hz = median(recent.current.map((r) => r.hz))
         const before = shown.current
         const glided = before === null || centsApart(hz, before) > NEW_NOTE_CENTS ? hz : before * (hz / before) ** GLIDE
@@ -101,6 +133,8 @@ export function TunerScreen({ input, onClose }: Props) {
         if (steady.current.inTune >= STEADY_FRAMES) setTuned((prev) => (prev[number] ? prev : { ...prev, [number]: true }))
         if (steady.current.drift >= DRIFT_FRAMES) setTuned((prev) => (prev[number] ? { ...prev, [number]: false } : prev))
       } else {
+        // A reading set aside (another string ringing along) means the played string still rings.
+        if (heard) lastHeard.current = now
         if (now - lastHeard.current > RINGING_MS) setRinging(false)
         if (now - lastHeard.current > HOLD_MS) shown.current = null
         setReading((r) => (r && now - r.at > HOLD_MS ? null : r))

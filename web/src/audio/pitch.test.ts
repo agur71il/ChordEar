@@ -32,6 +32,16 @@ describe('detectPitch (YIN)', () => {
     expect(pitch!.hz).toBeCloseTo(108.5, 0)
   })
 
+  it('finds the high E, not the open low strings ringing along with it (2× and 3× its period)', () => {
+    const highE = tone(329.63, [1, 0.5, 0.25])
+    const lowE = tone(82.41, GUITAR, RATE, FRAME, 1.1)
+    const a = tone(110, GUITAR, RATE, FRAME, 2.3)
+    const mix = highE.map((v, i) => v + 0.25 * (lowE[i]! + a[i]!))
+    const pitch = detectPitch(mix, RATE)!
+    expect(nearestString(pitch.hz).string.number).toBe(1)
+    expect(Math.abs(1200 * Math.log2(pitch.hz / 329.63))).toBeLessThan(5)
+  })
+
   it('reports silence and noise as no pitch', () => {
     expect(detectPitch(new Float32Array(FRAME), RATE)).toBeNull()
     let seed = 7

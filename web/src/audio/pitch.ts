@@ -7,6 +7,8 @@ export interface Pitch {
   hz: number
   /** 0..1: how periodic the frame is (1 − the YIN dip); low values are noise. */
   clarity: number
+  /** Loudness of the frame (RMS), e.g. to ignore a note's faded tail. */
+  level: number
 }
 
 export interface PitchOptions {
@@ -22,6 +24,9 @@ export interface PitchOptions {
 const DEFAULTS: Required<PitchOptions> = { minHz: 60, maxHz: 1000, threshold: 0.15, minRms: 0.01 }
 /** The search works on about this rate (high-rate input is averaged down): plenty for ≤ 1 kHz, 4× less work. */
 const WORK_RATE = 24_000
+/** A shorter period (see detectPitch) wins when its dip is below this and at most this much shallower. */
+const SUB_PERIOD_MAX = 0.45
+const SUB_PERIOD_MARGIN = 0.3
 
 function decimate(samples: Float32Array, sampleRate: number): { data: Float32Array; rate: number } {
   const factor = Math.max(1, Math.floor(sampleRate / WORK_RATE))
@@ -40,7 +45,8 @@ export function detectPitch(samples: Float32Array, sampleRate: number, options: 
   const { minHz, maxHz, threshold, minRms } = { ...DEFAULTS, ...options }
   let energy = 0
   for (let i = 0; i < samples.length; i++) energy += samples[i]! * samples[i]!
-  if (Math.sqrt(energy / Math.max(1, samples.length)) < minRms) return null
+  const level = Math.sqrt(energy / Math.max(1, samples.length))
+  if (level < minRms) return null
 
   const { data, rate } = decimate(samples, sampleRate)
   const maxTau = Math.floor(rate / minHz)
@@ -79,6 +85,20 @@ export function detectPitch(samples: Float32Array, sampleRate: number, options: 
     tau = best
   }
 
+  // A multiple of the period also matches (2×, 3×, 4×: an octave, a twelfth, two octaves lower), and other strings
+  // ringing along with the played one (the open low E and A resonate with the high E) can make the multiple match
+  // better. Take the shortest period that matches nearly as well.
+  for (const k of [4, 3, 2]) {
+    const center = Math.round(tau / k)
+    if (center - 2 < minTau) continue
+    let sub = center - 2
+    for (let t = center - 1; t <= center + 2; t++) if (cmnd[t]! < cmnd[sub]!) sub = t
+    if (cmnd[sub]! < SUB_PERIOD_MAX && cmnd[sub]! < cmnd[tau]! + SUB_PERIOD_MARGIN) {
+      tau = sub
+      break
+    }
+  }
+
   // Step 5: parabolic interpolation around the dip for sub-sample precision.
   let exact = tau
   if (tau > 1 && tau < maxTau) {
@@ -88,7 +108,7 @@ export function detectPitch(samples: Float32Array, sampleRate: number, options: 
   }
   const hz = rate / exact
   if (hz < minHz || hz > maxHz) return null
-  return { hz, clarity: Math.max(0, Math.min(1, 1 - cmnd[tau]!)) }
+  return { hz, clarity: Math.max(0, Math.min(1, 1 - cmnd[tau]!)), level }
 }
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const

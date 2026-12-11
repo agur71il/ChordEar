@@ -50,7 +50,7 @@ Recognition: live checks by the recognition work stream (no 45-song microphone r
 | Opening speed | A quick `lyricsOnly` request runs beside the full one; the lyrics play at once and the chords join when they arrive. | The chord sites (Tab4U ~10 s) no longer hold the whole song. |
 | Chords from audio | When no site has chords: chroma + 24 triads + Viterbi in the browser, from the mic or the tab's sound (not Essentia). | Free, no download; basic chords, marked as automatic. |
 | Problem reports | ⚠️ on every screen (optional comment + recent context) and automatic reports of songs served without lyrics / chords (one per song per day). | Debug real failures without asking the user for details. |
-| Guitar tuner | YIN pitch detection in the browser on the live mic (AnalyserNode). | Accurate for guitar strings without octave errors; nothing leaves the device. |
+| Guitar tuner | YIN pitch detection in the browser on the live mic (AnalyserNode). | Accurate for guitar strings without octave errors; nothing leaves the device. Strings ringing along with the played one (high E → open low E and A at ÷4 / ÷3) made YIN pick their common period; the detector now prefers the shortest period that matches nearly as well (stricter values made the low strings jump an octave up in tests), and the tuner sets aside lone readings of another note (harmonic ratios need ~0.4 s) and the faded tail. Refining the period on the full-rate signal was tried and dropped: less accurate on real-like plucks (inharmonic upper partials). |
 
 ## Caveats
 

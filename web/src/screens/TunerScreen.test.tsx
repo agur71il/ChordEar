@@ -115,6 +115,34 @@ describe('TunerScreen', () => {
     expect(status()).toHaveTextContent('מכוון ✓ (מיתר 5 – A)')
   })
 
+  it('a lone reading of another string (rung along by the played one) neither moves the needle nor lights that string', async () => {
+    const { mic, input } = fakeMic()
+    render(<TunerScreen input={input} onClose={() => {}} />)
+    await waitFor(() => expect(announced()).toHaveTextContent('נגן מיתר…'))
+    const row = (number: number, name: string) => screen.getByRole('button', { name: `מיתר ${number} – ${name}` })
+    const highE = pluck(329.63)
+    for (let i = 0; i < 6; i++) mic.send(highE)
+    expect(row(1, 'E')).toHaveClass('in-tune', 'on')
+
+    // The open A and low E ring along: now and then a frame reads A2 (E4 ÷ 3) or E2 (E4 ÷ 4), both "in tune".
+    for (const slip of [pluck(110), pluck(82.41), pluck(110), pluck(110), pluck(82.41)]) {
+      mic.send(slip)
+      expect(status()).toHaveTextContent('E4')
+      mic.send(highE)
+    }
+    expect(row(5, 'A')).toHaveClass('idle')
+    expect(row(6, 'E')).toHaveClass('idle')
+    expect(row(1, 'E')).toHaveClass('in-tune', 'on')
+
+    // Really playing the A: it takes over after a moment.
+    for (let i = 0; i < 5; i++) mic.send(pluck(110))
+    expect(status()).toHaveTextContent('E4')
+    for (let i = 0; i < 6; i++) mic.send(pluck(110))
+    expect(status()).toHaveTextContent('A2')
+    expect(row(5, 'A')).toHaveClass('in-tune', 'on')
+    expect(row(1, 'E')).toHaveClass('tuned')
+  })
+
   it('explains when the microphone is not allowed', async () => {
     const input: LiveInput = vi.fn(async () => Promise.reject(new MicError('denied')))
     render(<TunerScreen input={input} onClose={() => {}} />)

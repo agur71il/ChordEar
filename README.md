@@ -34,7 +34,11 @@ Personal, non-profit project. Free services only.
   6 strings, high E on top as in tabs): the played string vibrates (orange when off, green when in tune); strings
   start grey and turn green (✓) once in tune; a green string stays green when played again (a fresh pluck is a bit
   sharp) and goes grey only after more than 15 cents off for about a second; "the guitar is in tune" when
-  all six are green. Tap a string to tune only it (Auto goes back to the nearest string).
+  all six are green. Tap a string to tune only it (Auto goes back to the nearest string). Strings that ring along
+  (playing the high E makes the open low E and A ring, at exactly ÷4 and ÷3 of its pitch) are kept out: the detector
+  prefers the shortest period that matches nearly as well, a lone reading of another note is set aside (one in a 2×/3×/4×
+  ratio to the ringing note must repeat for ~0.4 s), and the faded tail of a note is ignored. The page fits one
+  screen: the neck takes the height that is left, and short phones get a more compact layout.
 
 ### Recording & recognition
 - The browser records raw PCM through an **AudioWorklet** (ScriptProcessor fallback) and uploads a
