@@ -35,13 +35,17 @@ function setup(overrides: Partial<Api> = {}, props: Partial<Parameters<typeof Ap
   return { api, record, user: userEvent.setup() }
 }
 
+/** Search → open the result; `play`: then play it in the background from the song screen's 📀 menu. */
 async function searchAndOpen(user: ReturnType<typeof userEvent.setup>, play = false) {
-  await user.click(screen.getByRole('button', { name: 'חיפוש שיר' }))
+  await user.click(screen.getByRole('button', { name: 'חיפוש ידני' }))
   expect(await screen.findByRole('heading', { name: 'חיפוש שיר' })).toBeInTheDocument()
-  if (play) await user.click(screen.getByRole('switch', { name: 'נגן את השיר ברקע' }))
-  await user.type(screen.getByRole('searchbox', { name: 'שיר' }), 'שיר{Enter}')
+  await user.type(screen.getByRole('searchbox', { name: 'שיר או זמר' }), 'שיר{Enter}')
   await user.click(await screen.findByRole('button', { name: new RegExp(result.title) }))
   expect(await screen.findByRole('heading', { name: demoSong.title, level: 1 })).toBeInTheDocument()
+  if (play) {
+    await user.click(screen.getByRole('button', { name: 'ניגון השיר' }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'נגן את השיר ברקע' }))
+  }
 }
 
 describe('App search', () => {
@@ -61,20 +65,22 @@ describe('App search', () => {
     expect(within(screen.getByRole('list')).getAllByRole('button')).toHaveLength(5)
     expect(api.surprise).toHaveBeenCalledWith({ lang: 'he', exclude: [] })
     expect(api.search).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'תפתיע אותי שוב' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'תפתיע אותי' })).toBeInTheDocument()
   })
 
-  it('after playing a surprise song, the home screen reopens that surprise list without a new draw', async () => {
+  it('after playing a surprise song, "previous surprises" on the search screen reopens that list without a new draw', async () => {
     const pooled: SearchResult = { ...result, id: 'surprise:k1', source: 'surprise' }
     const others = Array.from({ length: 4 }, (_, i) => ({ ...pooled, id: `surprise:o${i}`, title: `Other ${i}` }))
     const { api, user } = setup({ surprise: vi.fn(async () => [pooled, ...others]) })
-    expect(screen.queryByRole('button', { name: '↩ הפתעות קודמות' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'תפתיע אותי' }))
     await user.click(await screen.findByRole('button', { name: new RegExp(`^${result.title}`) }))
     expect(await screen.findByRole('heading', { name: demoSong.title, level: 1 })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'ChordEar – מסך הבית' }))
+    // Only on the search screen, not on the home screen.
+    expect(screen.queryByRole('button', { name: /הפתעות קודמות/ })).not.toBeInTheDocument()
 
-    await user.click(await screen.findByRole('button', { name: '↩ הפתעות קודמות' }))
+    await user.click(screen.getByRole('button', { name: 'חיפוש ידני' }))
+    await user.click(await screen.findByRole('button', { name: 'הפתעות קודמות' }))
     expect(screen.getByRole('button', { name: /^Other 3/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: new RegExp(`^${result.title}`) })).toHaveTextContent('ניגנת')
     expect(api.surprise).toHaveBeenCalledTimes(1)
@@ -84,8 +90,8 @@ describe('App search', () => {
     let resolve: (song: SongData) => void = () => {}
     const getSong = vi.fn<Api['getSong']>(() => new Promise((r) => (resolve = r)))
     const { user } = setup({ getSong })
-    await user.click(screen.getByRole('button', { name: 'חיפוש שיר' }))
-    await user.type(await screen.findByRole('searchbox', { name: 'שיר' }), 'שיר{Enter}')
+    await user.click(screen.getByRole('button', { name: 'חיפוש ידני' }))
+    await user.type(await screen.findByRole('searchbox', { name: 'שיר או זמר' }), 'שיר{Enter}')
     await user.click(await screen.findByRole('button', { name: new RegExp(result.title) }))
 
     const status = (await screen.findByText('מאתר מילים ואקורדים…')).closest<HTMLElement>('[role="status"]')!

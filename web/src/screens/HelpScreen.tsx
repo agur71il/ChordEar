@@ -24,7 +24,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     title: 'helpHome',
     items: [
       { icon: emoji('🎤'), name: 'listen', text: 'helpListen' },
-      { icon: emoji('🔎'), name: 'findSong', text: 'helpFindSong' },
+      { icon: emoji('🔎'), name: 'homeSearch', text: 'helpFindSong' },
       { icon: <JackInBoxIcon size={26} />, name: 'surpriseMe', text: 'helpSurprise' },
       { icon: <TuningForkIcon />, name: 'tuner', text: 'helpTuner' },
       { icon: emoji('❤️'), name: 'favorites', text: 'helpFavorites' },

@@ -8,7 +8,6 @@ import { sameFavorite, type FavoriteSong, type SongRef } from '../hooks/useFavor
 import type { RecentSong } from '../hooks/useRecentSongs'
 import { micContextHint } from '../micHelp'
 import type { SavedSongs } from '../songsBackup'
-import { loadSurpriseHistory } from '../surprise'
 
 interface Props {
   onListen: () => void
@@ -28,8 +27,6 @@ interface Props {
   onImportSongs?: (songs: SavedSongs) => void
   /** "Surprise me": 5 random songs with synced lyrics and chords (on the search screen). */
   onSurprise?: () => void
-  /** Opens the last "Surprise me" list again (kept on the device); shown only when there is one. */
-  onPreviousSurprise?: () => void
   /** Opens the guitar tuner (called from the tap, so the audio can start on iOS). */
   onTuner?: () => void
 }
@@ -47,12 +44,10 @@ export function HomeScreen({
   onToggleFavorite,
   onImportSongs,
   onSurprise,
-  onPreviousSurprise,
   onTuner,
 }: Props) {
   const { t } = useTranslation()
   const [httpsHint] = useState(() => micContextHint())
-  const [hasSurprise] = useState(() => loadSurpriseHistory().length > 0)
 
   return (
     <main className="screen home">
@@ -66,21 +61,18 @@ export function HomeScreen({
           {message}
         </p>
       )}
-      <button type="button" className="find-song-button" onClick={onSearch}>
-        <span aria-hidden="true">🔎 </span>
-        {t('findSong')}
-      </button>
-      {onSurprise && (
-        <button type="button" className="surprise-home-button" onClick={onSurprise}>
-          <JackInBoxIcon />
-          {t('surpriseMe')}
+      <div className="home-actions">
+        <button type="button" className="find-song-button" onClick={onSearch}>
+          <span aria-hidden="true">🔎 </span>
+          {t('homeSearch')}
         </button>
-      )}
-      {onPreviousSurprise && hasSurprise && (
-        <button type="button" className="chip previous-surprise-button" onClick={onPreviousSurprise}>
-          {t('surpriseLast')}
-        </button>
-      )}
+        {onSurprise && (
+          <button type="button" className="surprise-home-button" onClick={onSurprise}>
+            <JackInBoxIcon />
+            {t('surpriseMe')}
+          </button>
+        )}
+      </div>
       {onTuner && (
         <button type="button" className="surprise-home-button tuner-home-button" onClick={onTuner}>
           <TuningForkIcon size={28} />

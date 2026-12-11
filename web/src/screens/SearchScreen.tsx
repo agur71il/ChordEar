@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SearchQuery, SearchResult } from '../api/types'
-import { loadPlayAlong, savePlayAlong, searchQueryFor, type SongFields } from '../searchQuery'
+import { searchQueryFor, type SongFields } from '../searchQuery'
 import {
   SpeechError,
   getSpeechRecognition,
@@ -26,12 +26,9 @@ interface Props {
   autoRun?: boolean
   /** Opened from the home screen's "Surprise me": draws 5 songs right away. */
   autoSurprise?: boolean
-  /** Opened from the home screen's "Previous surprise": shows the last draw kept on the device (no request). */
-  previousSurprise?: boolean
-  /** Opens a result; `play`: also play the song in the background. */
-  onOpen: (result: SearchResult, play: boolean) => void
+  onOpen: (result: SearchResult) => void
   /** "Find lyrics / chords anyway": the helper search for these names. */
-  onHelper?: (fields: SongFields, play: boolean) => void
+  onHelper?: (fields: SongFields) => void
   onBack: () => void
   errorMessage: (error: unknown) => string
   /** E.g. "couldn't load that song". */
@@ -55,14 +52,13 @@ type State =
   | { name: 'done'; results: SearchResult[]; fields: SongFields; surprise?: number }
   | { name: 'error'; message: string }
 
-/** New-song search: song and/or artist (typed or spoken), "play it too" toggle, and the results. */
+/** New-song search: one bar for the song and/or artist (typed or spoken), "Surprise me", and the results. */
 export function SearchScreen({
   search,
   fetchSurprise,
   initial,
   autoRun = false,
   autoSurprise = false,
-  previousSurprise = false,
   onOpen,
   onHelper,
   onBack,
@@ -74,17 +70,12 @@ export function SearchScreen({
 }: Props) {
   const { t, i18n } = useTranslation()
   const id = useId()
-  const [title, setTitle] = useState(initial?.title ?? '')
-  const [artist, setArtist] = useState(initial?.artist ?? '')
-  const [play, setPlay] = useState(loadPlayAlong)
+  /** Song and/or artist in one bar ("ירח שלמה ארצי"): searched as free text. */
+  const [text, setText] = useState(() => [initial?.title, initial?.artist].map((s) => s?.trim()).filter(Boolean).join(' '))
   const [autoRan] = useState(() => autoRun && !!(initial?.title?.trim() || initial?.artist?.trim()))
   /** "Surprise me" draws kept on the device, newest first. */
   const [history, setHistory] = useState(loadSurpriseHistory)
-  const [state, setState] = useState<State>(() => {
-    const last = previousSurprise ? history[0] : undefined
-    if (last) return { name: 'done', results: last.results, fields: { title: '', artist: '' }, surprise: last.at }
-    return autoRan || autoSurprise ? { name: 'loading' } : { name: 'idle' }
-  })
+  const [state, setState] = useState<State>(() => (autoRan || autoSurprise ? { name: 'loading' } : { name: 'idle' }))
   const [listening, setListening] = useState(false)
   const [speechMessage, setSpeechMessage] = useState<string | null>(null)
   const [speechTip, setSpeechTip] = useState(false)
@@ -122,12 +113,7 @@ export function SearchScreen({
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    void run({ title, artist })
-  }
-
-  const togglePlay = (on: boolean) => {
-    setPlay(on)
-    savePlayAlong(on)
+    void run({ title: text, artist: '' })
   }
 
   const showDraw = (draw: { at: number; results: SearchResult[] }): State => ({
@@ -185,14 +171,10 @@ export function SearchScreen({
 
   const openResult = (result: SearchResult) => {
     if (state.name === 'done' && state.surprise !== undefined) setHistory(markSurprisePlayed(state.surprise, result.id))
-    onOpen(result, play)
+    onOpen(result)
   }
 
   useEffect(() => {
-    if (previousSurprise && state.name === 'done') {
-      headingRef.current?.focus()
-      return
-    }
     if (autoSurprise) {
       // Drawing already (the state starts as 'loading'): keep the on-screen keyboard closed so the songs are visible.
       headingRef.current?.focus()
@@ -228,17 +210,16 @@ export function SearchScreen({
     setListening(true)
     const started = Date.now()
     try {
-      const text = await recognizeSongSpeech(speechLang, speech, abort.signal)
-      if (abort.signal.aborted && !text) return
-      recordEvent('speech', { lang: speechLang, outcome: text ? 'ok' : 'nothing', chars: text.length, ms: Date.now() - started })
-      if (!text) {
+      const spoken = await recognizeSongSpeech(speechLang, speech, abort.signal)
+      if (abort.signal.aborted && !spoken) return
+      recordEvent('speech', { lang: speechLang, outcome: spoken ? 'ok' : 'nothing', chars: spoken.length, ms: Date.now() - started })
+      if (!spoken) {
         setSpeechMessage(t('speechNothing'))
         setSpeechTip(true)
         return
       }
-      const fields = parseSpokenQuery(text)
-      setTitle(fields.title)
-      setArtist(fields.artist)
+      const fields = parseSpokenQuery(spoken)
+      setText([fields.title, fields.artist].filter(Boolean).join(' '))
       void run(fields)
     } catch (error) {
       const kind = error instanceof SpeechError ? error.kind : 'error'
@@ -278,81 +259,75 @@ export function SearchScreen({
         <h1 ref={headingRef} tabIndex={-1}>
           {t('findSong')}
         </h1>
+        {speech && (
+          <div className="speech-lang" role="radiogroup" aria-label={t('speechLanguage')}>
+            {(['he', 'en'] as const).map((lang) => (
+              <button
+                key={lang}
+                type="button"
+                role="radio"
+                aria-checked={speechLang === lang}
+                className={speechLang === lang ? 'on' : undefined}
+                onClick={() => changeSpeechLang(lang)}
+                disabled={listening}
+                lang={lang}
+              >
+                {lang === 'he' ? 'עב' : 'EN'}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       <form className="search-form" role="search" aria-label={t('findSong')} onSubmit={submit} noValidate>
-        <label className="field" htmlFor={`${id}-title`}>
-          <span>{t('songField')}</span>
-        </label>
-        <input
-          id={`${id}-title`}
-          ref={titleRef}
-          type="search"
-          dir="auto"
-          enterKeyHint="search"
-          autoComplete="off"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder={t('songPlaceholder')}
-          aria-invalid={missing || undefined}
-          aria-describedby={missing ? `${id}-missing` : undefined}
-        />
-        <label className="field" htmlFor={`${id}-artist`}>
-          <span>{t('artistField')}</span>
-        </label>
-        <input
-          id={`${id}-artist`}
-          type="search"
-          dir="auto"
-          enterKeyHint="search"
-          autoComplete="off"
-          value={artist}
-          onChange={(e) => setArtist(e.target.value)}
-          placeholder={t('artistPlaceholder')}
-        />
+        {/* One bar: the song and/or artist, 🎙️ to say it and 🔍 to search (Enter searches too). */}
+        <div className={`search-bar${missing ? ' invalid' : ''}`}>
+          <input
+            id={`${id}-query`}
+            ref={titleRef}
+            type="search"
+            dir="auto"
+            enterKeyHint="search"
+            autoComplete="off"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={t('songOrArtistPlaceholder')}
+            aria-label={t('songOrArtist')}
+            aria-invalid={missing || undefined}
+            aria-describedby={missing ? `${id}-missing` : undefined}
+          />
+          {speech && (
+            <button
+              type="button"
+              className={`bar-button say-button${listening ? ' listening' : ''}`}
+              onClick={() => void sayIt()}
+              aria-pressed={listening}
+              aria-label={listening ? t('speechListening') : t('sayIt')}
+              title={t('sayIt')}
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
+                <path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            </button>
+          )}
+          <button type="submit" className="bar-button search-submit" aria-label={t('search')} title={t('search')}>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.4" />
+              <path d="M15.5 15.5 21 21" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+        {listening && (
+          <p className="speech-listening" role="status">
+            {t('speechListening')}
+          </p>
+        )}
         {missing && (
           <p id={`${id}-missing`} className="message" role="alert">
             {t('songOrArtistRequired')}
           </p>
         )}
-        <label className="play-along">
-          <input type="checkbox" role="switch" checked={play} onChange={(e) => togglePlay(e.target.checked)} />
-          <span>{t('playAlong')}</span>
-        </label>
-        <div className="search-actions">
-          {speech && (
-            <>
-              <div className="speech-lang" role="radiogroup" aria-label={t('speechLanguage')}>
-                {(['he', 'en'] as const).map((lang) => (
-                  <button
-                    key={lang}
-                    type="button"
-                    role="radio"
-                    aria-checked={speechLang === lang}
-                    className={speechLang === lang ? 'on' : undefined}
-                    onClick={() => changeSpeechLang(lang)}
-                    disabled={listening}
-                    lang={lang}
-                  >
-                    {lang === 'he' ? 'עב' : 'EN'}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                className={`say-button${listening ? ' listening' : ''}`}
-                onClick={() => void sayIt()}
-                aria-pressed={listening}
-              >
-                <span aria-hidden="true">🎙️ </span>
-                {listening ? t('speechListening') : t('sayIt')}
-              </button>
-            </>
-          )}
-          <button type="submit" className="primary">
-            {t('search')}
-          </button>
-        </div>
         {speechMessage && (
           <div className="message speech-message" role="alert">
             <p>{speechMessage}</p>
@@ -368,42 +343,47 @@ export function SearchScreen({
         )}
       </form>
 
-      {state.name === 'done' && state.surprise !== undefined && (
-        <div className="surprise-actions">
-          <button type="button" className="surprise-button" onClick={() => void surprise()}>
-            <JackInBoxIcon size={24} />
-            {t('surpriseAgain')}
-          </button>
-          {shownDraw >= 0 && history.length > 1 && (
-            <div className="surprise-pager" role="group" aria-label={t('surprisePrevious')}>
-              <button
-                type="button"
-                className="chip pager-arrow"
-                onClick={() => goToDraw(shownDraw - 1)}
-                disabled={shownDraw === 0}
-                aria-label={t('surpriseNewer')}
-              >
-                <span aria-hidden="true">{rtl ? '→' : '←'}</span>
-              </button>
-              <span className="pager-label">
-                {t('surprisePrevious')}{' '}
-                <bdi dir="ltr">
-                  {shownDraw + 1}/{history.length}
-                </bdi>
-              </span>
-              <button
-                type="button"
-                className="chip pager-arrow"
-                onClick={() => goToDraw(shownDraw + 1)}
-                disabled={shownDraw === history.length - 1}
-                aria-label={t('surpriseOlder')}
-              >
-                <span aria-hidden="true">{rtl ? '←' : '→'}</span>
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+      {/* "Surprise me" at the start (right in Hebrew), the kept surprises at the end (left). */}
+      <div className="surprise-actions">
+        <button type="button" className="surprise-button" onClick={() => void surprise()}>
+          <JackInBoxIcon size={24} />
+          {t('surpriseMe')}
+        </button>
+        {shownDraw >= 0 ? (
+          <div className="surprise-pager" role="group" aria-label={t('surprisePrevious')}>
+            <button
+              type="button"
+              className="chip pager-arrow"
+              onClick={() => goToDraw(shownDraw - 1)}
+              disabled={shownDraw === 0}
+              aria-label={t('surpriseNewer')}
+            >
+              <span aria-hidden="true">{rtl ? '→' : '←'}</span>
+            </button>
+            <span className="pager-label">
+              {t('surprisePrevious')}{' '}
+              <bdi dir="ltr">
+                {shownDraw + 1}/{history.length}
+              </bdi>
+            </span>
+            <button
+              type="button"
+              className="chip pager-arrow"
+              onClick={() => goToDraw(shownDraw + 1)}
+              disabled={shownDraw === history.length - 1}
+              aria-label={t('surpriseOlder')}
+            >
+              <span aria-hidden="true">{rtl ? '←' : '→'}</span>
+            </button>
+          </div>
+        ) : (
+          history.length > 0 && (
+            <button type="button" className="chip previous-surprises" onClick={() => goToDraw(0)}>
+              {t('surprisePrevious')}
+            </button>
+          )
+        )}
+      </div>
 
       {message && (
         <p className="message" role="alert">
@@ -434,7 +414,7 @@ export function SearchScreen({
           <div className="search-empty">
             <p>{t('noResults')}</p>
             {onHelper && (
-              <button type="button" className="link-button" onClick={() => onHelper(state.fields, play)}>
+              <button type="button" className="link-button" onClick={() => onHelper(state.fields)}>
                 {t('findLyricsChordsAnyway')}
               </button>
             )}
@@ -496,7 +476,7 @@ export function SearchScreen({
           </ul>
         )}
         {state.name === 'done' && state.results.length > 0 && state.surprise === undefined && onHelper && (
-          <button type="button" className="link-button" onClick={() => onHelper(state.fields, play)}>
+          <button type="button" className="link-button" onClick={() => onHelper(state.fields)}>
             {t('notInList')}
           </button>
         )}

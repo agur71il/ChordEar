@@ -100,8 +100,6 @@ type View =
       autoRun?: boolean
       /** Opened from the home screen's "Surprise me": draw 5 songs right away. */
       autoSurprise?: boolean
-      /** Opened from the home screen's "Previous surprise": the last kept draw, no request. */
-      previousSurprise?: boolean
       /** Id of the result being opened. */
       opening?: string
       message?: string
@@ -703,11 +701,6 @@ export default function App({
     setView({ name: 'search', autoSurprise: true })
   }, [])
 
-  const previousSurprise = useCallback(() => {
-    abortRef.current?.abort()
-    setView({ name: 'search', previousSurprise: true })
-  }, [])
-
   const openTuner = useCallback(() => {
     abortRef.current?.abort()
     // Inside the tap: iOS only lets the audio start from a user gesture.
@@ -970,7 +963,6 @@ export default function App({
             onToggleFavorite={toggleFavorite}
             onImportSongs={importSongs}
             onSurprise={surpriseMe}
-            onPreviousSurprise={previousSurprise}
             onTuner={openTuner}
           />
         )
@@ -993,20 +985,19 @@ export default function App({
       case 'search':
         return (
           <SearchScreen
-            key={`${view.autoSurprise ? 'surprise' : view.previousSurprise ? 'previous' : ''}\u0000${view.initial?.title ?? ''}\u0000${view.initial?.artist ?? ''}`}
+            key={`${view.autoSurprise ? 'surprise' : ''}\u0000${view.initial?.title ?? ''}\u0000${view.initial?.artist ?? ''}`}
             search={(query) => (api.search ? api.search(query) : Promise.resolve([]))}
             fetchSurprise={api.surprise ? (query) => api.surprise!(query) : undefined}
             initial={view.initial}
             autoRun={view.autoRun}
             autoSurprise={view.autoSurprise}
-            previousSurprise={view.previousSurprise}
             opening={view.opening}
             onCancelOpen={cancelOpen}
             message={view.message}
-            onOpen={(result, play) => void openResult(result, play)}
+            onOpen={(result) => void openResult(result, false)}
             onHelper={
               api.candidates
-                ? (fields, play) => setHelper({ query: fields, target: { kind: 'new', play } })
+                ? (fields) => setHelper({ query: fields, target: { kind: 'new', play: false } })
                 : undefined
             }
             onBack={goHome}
@@ -1060,7 +1051,7 @@ export default function App({
           />
         )
     }
-  }, [view, api, listen, search, goHome, resync, recent, openRecent, removeRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, toggleGenerate, captureTab, openReport, cancelOpen, surpriseMe, previousSurprise, openTuner, liveInput])
+  }, [view, api, listen, search, goHome, resync, recent, openRecent, removeRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, toggleGenerate, captureTab, openReport, cancelOpen, surpriseMe, openTuner, liveInput])
 
   return (
     <div className="app">

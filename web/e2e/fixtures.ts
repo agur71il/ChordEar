@@ -7,8 +7,9 @@ export { expect }
 export const he = {
   listen: 'האזן',
   listening: /מאזין/,
-  findSong: 'חיפוש שיר',
-  songField: 'שיר',
+  /** The home screen's button to the search screen. */
+  findSong: 'חיפוש ידני',
+  songField: 'שיר או זמר',
   transposeUp: 'העלה טון',
   key: 'טון',
   keyCapo: /^טון .*, קאפו/,

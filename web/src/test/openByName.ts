@@ -12,8 +12,8 @@ export const echoSearch = () =>
 
 /** Home → "Find a song" → type the song → open the first result. */
 export async function openByName(user: ReturnType<typeof userEvent.setup>, title: string) {
-  await user.click(screen.getByRole('button', { name: 'חיפוש שיר' }))
-  await user.type(screen.getByRole('searchbox', { name: 'שיר' }), `${title}{Enter}`)
+  await user.click(screen.getByRole('button', { name: 'חיפוש ידני' }))
+  await user.type(screen.getByRole('searchbox', { name: 'שיר או זמר' }), `${title}{Enter}`)
   const list = await screen.findByRole('list')
   await user.click(list.querySelector('button')!)
 }

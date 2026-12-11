@@ -3,8 +3,7 @@ import { DEMO_TITLE, currentLineIndex, expect, he, lyrics, openApp, openFirstRes
 
 const s = {
   findSong: 'חיפוש שיר',
-  song: 'שיר',
-  artist: 'זמר/להקה',
+  song: 'שיר או זמר',
   playAlong: 'נגן את השיר ברקע',
   searchButton: 'חפש',
   moreOptions: 'אפשרויות נוספות',
@@ -54,14 +53,13 @@ async function mockYouTube(page: Page) {
 // Page routes don't see requests a service worker makes.
 test.use({ serviceWorkers: 'block' })
 
-test('new-song search: song + singer fields → results → song', async ({ page }) => {
+test('new-song search: one bar for song and singer, the 🔍 button → results → song', async ({ page }) => {
   await openApp(page)
   await page.getByRole('button', { name: he.findSong }).click()
   await expect(page.getByRole('heading', { name: s.findSong })).toBeVisible()
-  await expect(page.getByRole('switch', { name: s.playAlong })).not.toBeChecked()
+  await expect(page.getByRole('switch')).toHaveCount(0)
 
   await page.getByRole('searchbox', { name: s.song, exact: true }).fill(DEMO_TITLE)
-  await page.getByRole('searchbox', { name: s.artist }).fill('אמן לדוגמה')
   await page.getByRole('button', { name: s.searchButton, exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: 'תוצאה אחת' })).toBeVisible()
   await openFirstResult(page)
@@ -77,7 +75,9 @@ test('search results say what the sites have; "surprise me" (home) offers 5 song
   await page.getByRole('button', { name: 'תפתיע אותי' }).click()
   await expect(page.getByRole('status')).toContainText('5 שירים אקראיים')
   await expect(page.locator('.result-list .result-item')).toHaveCount(5)
-  await page.getByRole('button', { name: 'תפתיע אותי שוב' }).click()
+  // On the search screen: "Surprise me" again, and the kept lists under "previous surprises".
+  await page.getByRole('button', { name: 'תפתיע אותי' }).click()
+  await expect(page.getByRole('group', { name: 'הפתעות קודמות' })).toContainText('1/2')
   await expect(page.locator('.result-list .result-item')).toHaveCount(5)
   await openFirstResult(page)
 })
@@ -111,9 +111,9 @@ test('helper search from the ⋮ menu applies another chord sheet', async ({ pag
 test('playing the song in the background: the lyrics follow the player', async ({ page }) => {
   await mockYouTube(page)
   await openApp(page)
-  await searchSong(page, DEMO_TITLE)
-  await page.getByRole('switch', { name: s.playAlong }).check()
-  await openFirstResult(page)
+  await searchDemoSong(page)
+  await page.getByRole('button', { name: 'ניגון השיר' }).click()
+  await page.getByRole('menuitemcheckbox', { name: s.playAlong }).click()
 
   const player = page.getByRole('complementary', { name: s.player })
   await expect(player).toBeVisible()
@@ -133,8 +133,6 @@ test('playing the song in the background: the lyrics follow the player', async (
   const time = await page.locator('.song-footer .time').textContent()
   await page.waitForTimeout(1_200)
   await expect(page.locator('.song-footer .time')).toHaveText(time!)
-  // The toggle is remembered for the next search.
-  expect(await page.evaluate(() => localStorage.getItem('chordear.playAlong'))).toBe('1')
 })
 
 test('play the song from the song screen: ⋮ → play along keeps the position, and stops again', async ({ page }) => {

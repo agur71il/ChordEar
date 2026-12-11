@@ -130,7 +130,7 @@ Server (Firestore, Admin SDK only): `songs/{key}` = SongData + `updatedAt`, `vid
 `blockedSites/{sourceId}` = `{ at, reason }`. Git keeps a daily copy of the pool in `data/surprise-pool.json`.
 
 On the device (localStorage, per origin, no account): `chordear.favorites` (`{ title, artist, durationMs?, lang?,
-addedAt }`), `chordear.recentSongs` (last 10, `{ title, artist, durationMs? }`), `chordear.playAlong`,
+addedAt }`), `chordear.recentSongs` (last 10, `{ title, artist, durationMs? }`),
 `chordear.deviceId`, `chordear.debug`, `chordear.feedbackQueue`, `chordear.ratedSongs`, `chordear.events` (last 20
 app events, sent with comments and reports), `chordear.songCache` (local copies for instant reopening),
 `chordear.videoChoice` (picked YouTube version per song), `chordear.speechLang`,
@@ -159,17 +159,18 @@ almost nothing" when the clip is silent. Updates: banner "New version available 
 ### Screens
 0. **Top bar** (every screen except the song screen) – ChordEar logo (→ home), 💬 comments & suggestions,
    ? help, ⚠️ report a problem, language (EN / עב on phones).
-1. **Home** – big 🎤 button, 🔎 find a song, 🃏 Surprise me (jack-in-the-box icon) and under it ↩ previous surprises
-   (once there is one), 🎸 guitar tuner (tuning-fork icon), ❤️ favorites (remove ✕), recent songs (♡ to add to favorites, ✕ to remove), "About & your data"
+1. **Home** – big 🎤 button, 🔎 manual search and 🃏 Surprise me (jack-in-the-box icon) side by side,
+   🎸 guitar tuner (tuning-fork icon), ❤️ favorites (remove ✕), recent songs (♡ to add to favorites, ✕ to remove), "About & your data"
    (version, check for updates, storage status, export/import songs).
 2. **Listening** – pulsing mic, countdown, "the mic is on – keep quiet" banner; "still listening…" on the second
    window; "not found" / "mic heard nothing" → retry / search.
 3. **Finding lyrics and chords** – after a match (and for recent / favorite songs not stored on the device): the
    song's name and artist, "finding lyrics and chords…", a moving equalizer, cancel.
-4. **Search** – song + artist fields, 🎙️ say it (Web Speech API), "play the song in the background" toggle,
-   results with artwork and what the sites have (chords / synced lyrics). Opening a result shows the same "finding
-   lyrics and chords" overlay (cancel → back to the results). From Surprise me: 5 random songs + "Surprise me again"
-   and "previous surprises" with ← → arrows and "1/5" (the last 5 lists, kept on the device; songs already opened marked "played").
+4. **Search** – heading row with the Hebrew / English song choice (speech language); one bar for the song and/or
+   singer with a small 🎙️ (say it, Web Speech API) and 🔍 (Enter searches too); under it 🃏 Surprise me (right) and
+   "previous surprises" (left: ← → arrows and "1/5", the last 5 lists kept on the device, songs already opened marked
+   "played"). Results with artwork and what the sites have (chords / synced lyrics). Opening a result shows the same
+   "finding lyrics and chords" overlay (cancel → back to the results). No play toggle: play from the song screen's 📀.
 5. **Song** – sticky header: one row with the ChordEar logo (home), ☆ rate, ❤️ favorite, 📀 player menu (play
    along / choose version), ⋮ and ⚠️ report; right below it the title, the artist with the sync status, and a
    credit line (chord site, linked to the sheet · lyrics source). "Looking for the chords…" banner while the lyrics

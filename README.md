@@ -17,14 +17,15 @@ Personal, non-profit project. Free services only.
   💬 comments & suggestions, ? help, ⚠️ report a problem and the language toggle (EN / עב on phones).
 - **? Help** page: how to use the app, with every button of the home, song and top bar explained; a small
   animated demo of a line lighting up with its chords, and items fading in one after another.
-- Home: 🎤 listen, 🔎 find a song, and **Surprise me** (jack-in-the-box icon that pops out of its box): opens the
-  search screen with 5 random songs that have synced lyrics and chords; *Surprise me again* there draws 5 others.
+- Home: 🎤 listen, then 🔎 **manual search** and **Surprise me** (jack-in-the-box icon that pops out of its box) side
+  by side: Surprise me opens the search screen with 5 random songs that have synced lyrics and chords; *Surprise me*
+  there draws 5 others.
   One request returns the 5 songs, drawn at random from the whole checked pool. To save Firestore reads (billed per
   document) the song list is kept as one document, `surpriseMeta/songList`: a server instance reads it once (1 read)
   and keeps it in memory for 6 hours, and it is rebuilt from the pool (a read per song) at most once a day, so new or
   removed songs show up within a day. Previous surprises use no server at all. The last 5 lists stay on the device (a new one drops the oldest)
-  (`chordear.surpriseHistory`): *Previous surprises* with ← → arrows pages through them (with "1/5"), the home
-  screen's *↩ Previous surprises* reopens the last one after playing a song (no request), songs already opened are
+  (`chordear.surpriseHistory`): *Previous surprises* on the search screen (next to *Surprise me*, with ← → arrows and
+  "1/5") pages through them and reopens the last one after playing a song (no request), songs already opened are
   marked *Played*, and a
   new draw skips the songs of the kept lists.
 - **Guitar tuner** (tuning-fork button on the home screen): listens to the microphone in the browser (nothing is
@@ -81,9 +82,11 @@ Personal, non-profit project. Free services only.
   Picking one reloads the song with that exact `chordsId` / `lyricsId` and keeps the current sync.
 
 ### New-song search
-- Song + artist fields, or **🎙️ say it** (Web Speech API, when the browser has it).
+- One bar for the song and/or singer (searched as free text), with a small **🎙️** to say it (Web Speech API, when
+  the browser has it; the Hebrew / English song choice is in the heading row) and a **🔍** button (Enter searches
+  too). Under it: *Surprise me* and *Previous surprises*.
 - Results from the iTunes Search API + LRCLIB, with artwork.
-- Optional **"play the song"** switch (remembered): a YouTube mini-player plays the official audio/video and
+- **Play the song** from the song screen's 📀 menu: a YouTube mini-player plays the official audio/video and
   **the player drives the sync** (the clock follows `getCurrentTime()`, re-anchors on > 150 ms drift, mirrors
   pause/buffering). iOS only starts playback from a tap on the video itself, so the app shows
   "Tap ▶ on the video". The player keeps YouTube's **200×200 px minimum** (356×200), except on short

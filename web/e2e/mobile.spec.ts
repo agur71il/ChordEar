@@ -4,8 +4,8 @@ import { DEMO_TITLE, currentLineIndex, expect, he, lyrics, openApp, openFirstRes
 // Runs on the phone projects only (see playwright.config.ts).
 
 const en = {
-  findSong: 'Find a song',
-  songField: 'Song',
+  findSong: 'Manual search',
+  songField: 'Song or singer',
   transposeUp: 'Transpose up',
   keyCapo: /^Key .*, capo/,
 }
