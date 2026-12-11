@@ -64,6 +64,7 @@ import { VideoPickerDialog } from './components/VideoPickerDialog'
 import { SearchScreen } from './screens/SearchScreen'
 import { SongScreen } from './screens/SongScreen'
 import type { SongFields } from './searchQuery'
+import { reportPlayer } from './stats/reports'
 import { createUsagePoster, type PostUsage } from './stats/usage'
 import { useUsageStats } from './stats/useUsageStats'
 
@@ -78,6 +79,8 @@ export const RECORD_MS = 10_000
 export const LISTEN_ATTEMPTS = 2
 /** When to try recognizing the audio captured so far, before the full clip is recorded. */
 const SNAPSHOT_AT_MS = [4_000, 7_000]
+/** Versions of a song tried in a row when YouTube won't play them here (the first one included). */
+const MAX_VIDEO_TRIES = 3
 /** Length of the "Detect key" recording. */
 export const KEY_DETECT_MS = 8_000
 /** Mic chunk length while creating chords; each chunk refines the chords of everything heard so far. */
@@ -119,6 +122,8 @@ type View =
       video?: Video
       /** Looking up a recording to play along (started from the song screen). */
       videoLoading?: boolean
+      /** Versions that would not play here, in a row (another one is tried up to MAX_VIDEO_TRIES). */
+      videoTries?: number
       /** Listening to the song to create chords (no chord site had them). */
       generating?: boolean
       /** What the chord creation listens to: the microphone or the tab's own sound. */
@@ -829,32 +834,61 @@ export default function App({
     [],
   )
 
-  const playerUnavailable = useCallback(
-    (session: SongSession, reason: 'blocked' | 'error') =>
-      setView((v) =>
-        v.name === 'song' && v.session === session
-          ? { ...v, video: undefined, notice: t(reason === 'blocked' ? 'videoBlocked' : 'videoError') }
-          : v,
-      ),
-    [t],
-  )
-
   /**
    * Plays `video` in the background from the current position (replacing a video already playing).
    * The player (MiniPlayer) seeks to this position and starts playing once it is ready.
    */
   const playVideo = useCallback(
-    (song: SongData, clock: SyncClock, session: SongSession, video: Video, outcome: 'found' | 'chosen' | 'picked') => {
+    (song: SongData, clock: SyncClock, session: SongSession, video: Video, outcome: 'found' | 'chosen' | 'picked' | 'fallback') => {
       recordEvent('playAlong', { outcome, title: song.title, videoId: video.id })
       setView((v) => {
         if (v.name !== 'song' || v.session !== session || v.clock !== clock) return v
         const bridge = new PlayerClockBridge(now)
         bridge.seek(clock.position())
         if (!clock.isRunning) bridge.pause()
-        return { ...v, clock: bridge, video, videoLoading: false, notice: undefined }
+        return { ...v, clock: bridge, video, videoLoading: false, notice: undefined, ...(outcome === 'fallback' ? {} : { videoTries: undefined }) }
       })
     },
     [now],
+  )
+
+  /** Videos that would not play here this session, so another version is tried instead. */
+  const failedVideos = useRef(new Set<string>())
+  /**
+   * The video can't play here (the owner allows no embedding, or the player failed): try the next version of the
+   * song (up to MAX_VIDEO_TRIES; a version that plays is remembered for the song), else the chords follow the clock.
+   * Each failure is logged with its error code.
+   */
+  const playerUnavailable = useCallback(
+    async (session: SongSession, reason: 'blocked' | 'error', code?: number) => {
+      const current = viewRef.current
+      if (current.name !== 'song' || current.session !== session || !current.video) return
+      const { song, video: failed } = current
+      failedVideos.current.add(failed.id)
+      reportPlayer(reason, { videoId: failed.id, title: song.title, ...(code !== undefined ? { code } : {}) }, i18n.language)
+      const giveUp = () =>
+        setView((v) =>
+          v.name === 'song' && v.session === session
+            ? { ...v, video: undefined, notice: t(reason === 'blocked' ? 'videoBlocked' : 'videoError') }
+            : v,
+        )
+      const others = (await Promise.resolve(api.videos?.(helperQuery(song)) ?? []).catch(() => [] as Video[])).filter(
+        (video) => !failedVideos.current.has(video.id),
+      )
+      const v = viewRef.current
+      if (v.name !== 'song' || v.session !== session) return
+      const triesForSong = (current.videoTries ?? 0) + 1
+      const next = triesForSong < MAX_VIDEO_TRIES ? others[0] : undefined
+      if (!next) {
+        reportPlayer('none-left', { videoId: failed.id, title: song.title }, i18n.language)
+        return giveUp()
+      }
+      reportPlayer('switched', { videoId: next.id, title: song.title }, i18n.language)
+      saveVideoChoice(song, next)
+      playVideo(song, v.clock, session, next, 'fallback')
+      setView((w) => (w.name === 'song' && w.session === session ? { ...w, videoTries: triesForSong, notice: t('videoSwitched') } : w))
+    },
+    [api, t, i18n, playVideo],
   )
 
   /**
@@ -869,7 +903,7 @@ export default function App({
         plain.seek(clock.position())
         if (!clock.isRunning) plain.pause()
         recordEvent('playAlong', { outcome: 'stopped', title: song.title })
-        return setView((v) => (sameSong(v) ? { ...v, clock: plain, video: undefined } : v))
+        return setView((v) => (sameSong(v) ? { ...v, clock: plain, video: undefined, videoTries: undefined } : v))
       }
       if (!api.video) return
       const chosen = getVideoChoice(song)
@@ -1142,7 +1176,7 @@ export default function App({
           key={view.video.id}
           video={view.video}
           clock={view.clock}
-          onUnavailable={(reason) => playerUnavailable(view.session, reason)}
+          onUnavailable={(reason, code) => void playerUnavailable(view.session, reason, code)}
         />
       )}
       {helper && (

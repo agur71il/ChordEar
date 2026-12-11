@@ -12,7 +12,7 @@ interface Props {
   /** Start playing as soon as the player is ready (browsers without a recent tap may refuse). */
   autoplay?: boolean
   /** No playback possible (embedding disallowed by the owner, or the player failed): the clock runs on its own. */
-  onUnavailable: (reason: 'blocked' | 'error') => void
+  onUnavailable: (reason: 'blocked' | 'error', code?: number) => void
 }
 
 /** Compact YouTube player docked above the song footer; drives the clock (see PlayerClockBridge). */
@@ -26,7 +26,7 @@ export function MiniPlayer({ video, clock, autoplay = true, onUnavailable }: Pro
     () => clock.stalled,
   )
   const unavailable = useEffectEvent((code: number | undefined) =>
-    onUnavailable(code !== undefined && EMBED_BLOCKED_ERRORS.includes(code) ? 'blocked' : 'error'),
+    onUnavailable(code !== undefined && EMBED_BLOCKED_ERRORS.includes(code) ? 'blocked' : 'error', code),
   )
   const shouldAutoplay = useEffectEvent(() => autoplay)
 

@@ -29,7 +29,9 @@ async function searchYoutube(
 ): Promise<VideoInfo[]> {
   if (apiKey) {
     try {
-      return await apiSearch(request, apiKey, http);
+      const videos = await apiSearch(request, apiKey, http);
+      if (videos.length > 0) return videos;
+      // Nothing playable outside YouTube through the API: the results page may still list the song.
     } catch (error) {
       log('youtube api failed, scraping', String(error));
     }

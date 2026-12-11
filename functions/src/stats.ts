@@ -9,6 +9,7 @@ import type { SongData, SongRequest } from './songService';
 export const STAT_SONG = 'stat song';
 export const STAT_USAGE = 'stat usage';
 export const STAT_INSTALL = 'stat install';
+export const STAT_PLAYER = 'stat player';
 
 export type LookupInfo = { cached: true } | { cached: false; lyrics: Attempt[]; chords: Attempt[] };
 
@@ -158,6 +159,37 @@ const INSTALL_FIELDS: Record<keyof InstallStat, Field> = {
 /** A step of installing the app (so failed installs show up in the log); null when malformed. */
 export function parseInstall(body: unknown): InstallStat | null {
   return parseFields(body, INSTALL_FIELDS) ? (body as InstallStat) : null;
+}
+
+/** What happened when a YouTube video could not play in the app (see web/src/App.tsx playerUnavailable). */
+export const PLAYER_OUTCOMES = ['blocked', 'error', 'switched', 'none-left'] as const;
+
+export interface PlayerStat {
+  kind: 'player';
+  outcome: (typeof PLAYER_OUTCOMES)[number];
+  videoId: string;
+  title: string;
+  /** The YouTube player's error code (101/150/153: embedding not allowed; 5: HTML5 error; 100: not found). */
+  code?: number;
+  device: string;
+  version?: string;
+  uiLang?: string;
+}
+
+const PLAYER_FIELDS: Record<keyof PlayerStat, Field> = {
+  kind: { kind: 'enum', values: ['player'] },
+  outcome: { kind: 'enum', values: PLAYER_OUTCOMES },
+  videoId: { kind: 'string', max: 64, pattern: ID },
+  title: { kind: 'string', max: 120 },
+  code: { kind: 'int', min: 0, max: 10_000, optional: true },
+  device: { kind: 'string', max: 64, pattern: ID },
+  version: { kind: 'string', max: 40, optional: true },
+  uiLang: { kind: 'string', max: 8, optional: true },
+};
+
+/** A YouTube video that could not play (so it shows up in the log); null when malformed. */
+export function parsePlayer(body: unknown): PlayerStat | null {
+  return parseFields(body, PLAYER_FIELDS) ? (body as PlayerStat) : null;
 }
 
 function parseFields(body: unknown, fields: Record<string, Field>): boolean {

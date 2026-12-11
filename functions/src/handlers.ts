@@ -17,7 +17,7 @@ import {
 import { RateLimiter } from './rateLimit';
 import type { SearchFn, SearchRequest, SearchResult } from './searchService';
 import { CHORDS_SOURCE_IDS, getSong, type SongData, type SongRequest, type SongServiceDeps } from './songService';
-import { MAX_USAGE_BYTES, parseInstall, parseUsage, songStat, STAT_INSTALL, STAT_SONG, STAT_USAGE, type LookupInfo } from './stats';
+import { MAX_USAGE_BYTES, parseInstall, parsePlayer, parseUsage, songStat, STAT_INSTALL, STAT_PLAYER, STAT_SONG, STAT_USAGE, type LookupInfo } from './stats';
 import type { VideoFn, VideoListFn } from './videoService';
 
 export interface HandlerRequest {
@@ -417,6 +417,11 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       const install = parseInstall(body);
       if (install) {
         log(STAT_INSTALL, { ...install, ua: (header(req, 'user-agent') ?? '').slice(0, 200) });
+        return { status: 204, json: null };
+      }
+      const player = parsePlayer(body);
+      if (player) {
+        log(STAT_PLAYER, { ...player, ua: (header(req, 'user-agent') ?? '').slice(0, 200) });
         return { status: 204, json: null };
       }
       const usage = parseUsage(body);

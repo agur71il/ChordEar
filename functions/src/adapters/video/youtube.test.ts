@@ -130,10 +130,22 @@ describe('YouTube Data API', () => {
       { provider: 'youtube', id: 'q7mlB-adMBc', title: 'Coldplay - Yellow (Lyrics) & more', channel: "Dan 'Music'", durationMs: 269_000 },
     ]);
     expect(String(fetchFn.mock.calls[1]![0])).toContain(`id=${OFFICIAL}%2Cq7mlB-adMBc`);
+    // Only videos that may play outside youtube.com, without SafeSearch dropping band names like "מוניקה סקס".
+    const search = new URL(String(fetchFn.mock.calls[0]![0])).searchParams;
+    expect([search.get('videoEmbeddable'), search.get('videoSyndicated'), search.get('safeSearch')]).toEqual(['true', 'true', 'none']);
   });
 });
 
 describe('video service', () => {
+  it('scrapes the results page when the API finds nothing playable outside YouTube', async () => {
+    const fetchFn = vi.fn(async (input: string | URL | Request) =>
+      String(input).includes('googleapis.com') ? Response.json({ items: [] }) : new Response(resultsHtml),
+    );
+    const video = await createVideoService({ apiKey: 'KEY', http: { fetchFn } })(yellow);
+    expect(video?.id).toBe(OFFICIAL);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
   it('uses the API when a key is set and falls back to scraping when it fails', async () => {
     const fetchFn = vi.fn(async (input: string | URL | Request) =>
       String(input).includes('googleapis.com') ? new Response('quota', { status: 403 }) : new Response(resultsHtml),

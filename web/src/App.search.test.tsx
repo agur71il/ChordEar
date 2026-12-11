@@ -166,6 +166,9 @@ describe('App search', () => {
 class FakeYTPlayer {
   static last: FakeYTPlayer | null = null
   static failWith: number | null = null
+  /** Videos whose owner allows no embedding (error 150). */
+  static blocked = new Set<string>()
+  videoId: string
   state = 5
   time = 0
   playVideo = vi.fn(() => this.setState(1))
@@ -173,12 +176,12 @@ class FakeYTPlayer {
   seekTo = vi.fn((s: number) => void (this.time = s))
   destroy = vi.fn()
   private readonly events: { onReady: (e: unknown) => void; onStateChange: (e: unknown) => void; onError: (e: unknown) => void }
-  constructor(_el: HTMLElement, options: { events: FakeYTPlayer['events'] }) {
+  constructor(_el: HTMLElement, options: { videoId: string; events: FakeYTPlayer['events'] }) {
     this.events = options.events
+    this.videoId = options.videoId
     FakeYTPlayer.last = this
-    queueMicrotask(() =>
-      FakeYTPlayer.failWith ? this.events.onError({ data: FakeYTPlayer.failWith }) : this.events.onReady({ target: this }),
-    )
+    const fail = FakeYTPlayer.failWith ?? (FakeYTPlayer.blocked.has(options.videoId) ? 150 : null)
+    queueMicrotask(() => (fail ? this.events.onError({ data: fail }) : this.events.onReady({ target: this })))
   }
   getCurrentTime() {
     return this.time
@@ -197,6 +200,7 @@ describe('App background playback', () => {
     delete (window as { YT?: unknown }).YT
     FakeYTPlayer.last = null
     FakeYTPlayer.failWith = null
+    FakeYTPlayer.blocked.clear()
   })
 
   it('plays the found video and the lyrics follow its time; the footer controls it', async () => {
@@ -223,6 +227,25 @@ describe('App background playback', () => {
     await searchAndOpen(user, true)
     expect(await screen.findByRole('alert')).toHaveTextContent('אי אפשר לנגן את ההקלטה הזו כאן')
     expect(screen.queryByRole('complementary', { name: 'נגן השיר' })).not.toBeInTheDocument()
+  })
+
+  it('plays another version when the found one may not be played here, and remembers it for the song', async () => {
+    ;(window as { YT?: unknown }).YT = { Player: FakeYTPlayer }
+    FakeYTPlayer.blocked.add('label00001a')
+    const versions = [
+      { provider: 'youtube' as const, id: 'label00001a', title: 'Demo (Official Video)' },
+      { provider: 'youtube' as const, id: 'topic00002b', title: 'Demo' },
+    ]
+    const { user } = setup({ video: vi.fn(async () => versions[0]!), videos: vi.fn(async () => versions) })
+    await searchAndOpen(user, true)
+
+    expect(await screen.findByText('ההקלטה הזו לא מתנגנת כאן – מנגן גרסה אחרת.')).toBeInTheDocument()
+    await waitFor(() => expect(FakeYTPlayer.last?.videoId).toBe('topic00002b'))
+    await waitFor(() => expect(FakeYTPlayer.last?.playVideo).toHaveBeenCalled())
+    expect(screen.getByRole('complementary', { name: 'נגן השיר' })).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem('chordear.videoChoice')!)).toEqual({
+      [`${result.artist.toLowerCase()}|${result.title.toLowerCase()}`]: expect.objectContaining({ id: 'topic00002b' }),
+    })
   })
 
   it('says so when no video was found', async () => {

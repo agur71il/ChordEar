@@ -189,6 +189,20 @@ describe('getSong', () => {
     expect(cache.entries.size).toBe(1);
   });
 
+  it('also caches a song under the names it was served with, so asking by those names later is instant', async () => {
+    const cache = new MemoryCache();
+    // Asked for by its transliterated names; the chord site's Hebrew names are served.
+    const hebrewSheet: ChordsResult = { ...CHORDS, title: 'ירח', artist: 'שלמה ארצי' };
+    const song = await getSong({ title: 'Yareach', artist: 'Shlomo Artzi' }, deps(LYRICS, hebrewSheet, { cache }).deps);
+    expect(song).toMatchObject({ title: 'ירח', artist: 'שלמה ארצי' });
+    expect(cache.entries.size).toBe(2);
+
+    // E.g. "Surprise me", whose pool keeps the served names.
+    const later = deps(null, null, { cache });
+    expect(await getSong({ title: 'ירח', artist: 'שלמה ארצי' }, later.deps)).toEqual(song);
+    expect(later.tab4u.fetch).not.toHaveBeenCalled();
+  });
+
   it('does not cache, and refreshes, songs that are missing lyrics or chords', async () => {
     const cache = new MemoryCache();
     const partial = await getSong(query, deps(LYRICS, null, { cache }).deps);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { installBrowser, isStandalone, type InstallBrowser } from '../platform'
-import { reportInstall, type InstallStage } from '../stats/install'
+import { reportInstall, type InstallStage } from '../stats/reports'
 
 /** Chrome's non-standard install prompt event. */
 export interface BeforeInstallPromptEvent extends Event {
@@ -47,9 +47,9 @@ interface Options {
 }
 
 /**
- * Install support: where the browser offers `beforeinstallprompt` (Chrome, Samsung Internet…) the app shows its own
- * install button; otherwise – iOS Safari, or an Android browser that didn't offer it (Samsung Internet often doesn't on
- * a first visit) – the steps in that browser's menu. A failed install shows the menu steps too, and each step is
+ * Install support: where the browser offers `beforeinstallprompt` (Chrome, Samsung Internetâ€¦) the app shows its own
+ * install button; otherwise â€“ iOS Safari, or an Android browser that didn't offer it (Samsung Internet often doesn't on
+ * a first visit) â€“ the steps in that browser's menu. A failed install shows the menu steps too, and each step is
  * reported so a failed install can be seen.
  */
 export function useInstallPrompt({ uiLang = 'he', report, hintDelayMs = HINT_DELAY_MS }: Options = {}) {
@@ -108,7 +108,7 @@ export function useInstallPrompt({ uiLang = 'he', report, hintDelayMs = HINT_DEL
     try {
       localStorage.setItem(INSTALL_HINT_DISMISSED_KEY, '1')
     } catch {
-      // Private mode – the steps stay hidden for this session only.
+      // Private mode â€“ the steps stay hidden for this session only.
     }
   }, [])
 

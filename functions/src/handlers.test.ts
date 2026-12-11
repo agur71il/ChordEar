@@ -571,6 +571,15 @@ describe('statistics (log only)', () => {
     expect((await handlers.stats(songReq({ ...install, stage: 'hacked' }))).status).toBe(400);
   });
 
+  it('logs a YouTube video that could not play, with its error code', async () => {
+    const log = vi.fn();
+    const { handlers } = setup({ log });
+    const player = { kind: 'player', outcome: 'blocked', videoId: 'FT3D1Cu6g10', title: 'Your Song', code: 150, device: 'd-1' };
+    expect(await handlers.stats(songReq(player))).toEqual({ status: 204, json: null });
+    expect(log).toHaveBeenCalledWith('stat player', { ...player, ua: '' });
+    expect((await handlers.stats(songReq({ ...player, videoId: '<script>' }))).status).toBe(400);
+  });
+
   it('logs the recognized song and its genre', async () => {
     const log = vi.fn();
     const { handlers, recognize } = setup({ log });

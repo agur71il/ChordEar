@@ -31,6 +31,7 @@ export const KINDS = {
   'stat song': 'song',
   'stat usage': 'usage',
   'stat install': 'install',
+  'stat player': 'player',
   recognize: 'rec',
   feedback: 'fb',
   'song incomplete': 'inc',

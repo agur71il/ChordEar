@@ -219,9 +219,22 @@ interface ApiSearchItem {
   snippet?: { title?: unknown; channelTitle?: unknown };
 }
 
-/** YouTube Data API v3: search.list (10 videos) + videos.list for durations. */
+/**
+ * YouTube Data API v3: search.list (10 videos) + videos.list for durations. Only videos that may play outside
+ * youtube.com (embeddable + syndicated: many label videos refuse embedded playback on phones), and no SafeSearch
+ * filtering – band names like "מוניקה סקס" otherwise return nothing; results still have to match the song.
+ */
 export async function apiSearch(request: VideoRequest, apiKey: string, http: HttpOptions = {}): Promise<VideoInfo[]> {
-  const params = new URLSearchParams({ part: 'snippet', type: 'video', maxResults: '10', q: searchQuery(request), key: apiKey });
+  const params = new URLSearchParams({
+    part: 'snippet',
+    type: 'video',
+    maxResults: '10',
+    videoEmbeddable: 'true',
+    videoSyndicated: 'true',
+    safeSearch: 'none',
+    q: searchQuery(request),
+    key: apiKey,
+  });
   const search = await getJson<{ items?: ApiSearchItem[] }>(`${API_URL}/search?${params}`, SOURCE_ID, http);
   const videos: VideoInfo[] = [];
   for (const item of search?.items ?? []) {

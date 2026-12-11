@@ -335,6 +335,10 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
   if (deps.cache && isComplete(song)) {
     try {
       await deps.cache.set(key, song);
+      // Served under other names (the chord site's Hebrew names, or a free-text search): cache those too, since
+      // they are the names the song is asked for later – e.g. by "Surprise me", whose pool keeps the served names.
+      const servedKey = songCacheKey({ ...query, title: song.title, artist: song.artist });
+      if (servedKey !== key && !query.chordsId && !query.lyricsId && !query.chordsSource) await deps.cache.set(servedKey, song);
     } catch (error) {
       deps.onCacheError?.(error);
     }

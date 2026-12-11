@@ -47,7 +47,8 @@ Live: **https://chordear.web.app** · Repo: https://github.com/agur71il/ChordEar
 │                    (`lyricsOnly`: no chord site – the app's quick first look)     │
 │  /api/search     → iTunes Search + LRCLIB + chord-site hits (Tab4U, UG, Unichord) │
 │  /api/candidates → all chord sources + LRCLIB versions (helper search)            │
-│  /api/video      → YouTube (Data API v3 if key, else results page)                │
+│  /api/video      → YouTube (Data API v3 if key: embeddable + syndicated videos, no │
+│                    SafeSearch; else / when empty the results page)                │
 │  /api/surprise   → 5 random checked songs from the `surprise` pool                │
 │  /api/feedback   → ratings, comments, problem reports (validated) + metadata      │
 │  /api/stats      → the app's anonymous usage report of a song view: log only      │
@@ -132,7 +133,9 @@ Feedback   kind 'song'    { ratings { detection, lyrics, sync, key, chords: 1–
            + deviceId, clientTs, createdAt, ipHash
 PoolEntry  { title, artist, lang, origin (seed / played), status (pending / ok / rejected), reason?, ratings?, rand }
 ```
-Server (Firestore, Admin SDK only): `songs/{key}` = SongData + `updatedAt`, `videos/{key}` = video info,
+Server (Firestore, Admin SDK only): `songs/{key}` = SongData + `updatedAt` (stored under the asked names and, when the
+served names differ – a chord site's Hebrew names, free text – under those too, so "Surprise me" songs open from the
+cache), `videos/{key}` = video info,
 `feedback/{id}` = Feedback + `server` (cached sources, if any), `surprise/{key}` = PoolEntry,
 `blockedSites/{sourceId}` = `{ at, reason }`. Git keeps a daily copy of the pool in `data/surprise-pool.json`.
 
@@ -207,9 +210,12 @@ almost nothing" when the clip is silent. Updates: banner "New version available 
     ticks; green within ±5), "too high – loosen" / "too low – tighten", a drawn neck (frets, inlays, 6 strings): the
     played string vibrates (orange off / green in tune); strings start grey and turn green (✓) once tuned; a green
     string stays green when played again, grey only after > 15 cents off for ~1 s; tap a string to lock it.
-12. **Mini-player** (search with "play the song") – YouTube IFrame player above the footer, collapsible; at least
+12. **Mini-player** (📀 → play the song) – YouTube IFrame player above the footer, collapsible; at least
     200×200 px as YouTube requires, compact on landscape phones (≤ 500 px high); on iOS the first play needs a
-    tap on the video ("Tap ▶ on the video").
+    tap on the video ("Tap ▶ on the video"). A video YouTube won't play here (error 101/150/153 or another player
+    error) is replaced by the next version from `/api/video?list` (up to 3 tries; one that plays becomes the song's
+    `chordear.videoChoice`), else "can't be played here" and the clock runs alone. Each failure is logged as
+    `stat player` (video, title, error code, outcome) via `/api/stats`.
 
 Navigation: the ChordEar logo (top bar, or the song header) returns home from any screen; browser / Android Back
 returns home (one history entry; `?demo` / `?debug` survive). `?debug` shows the last recordings with their level
