@@ -4,6 +4,8 @@ export interface RecognitionMatch {
   album?: string;
   isrc?: string;
   durationMs?: number;
+  /** Primary genre as the recognizer states it (e.g. 'Pop', 'Israeli'), for the statistics. */
+  genre?: string;
   /** Song position (ms) at the START of the submitted clip. */
   offsetMs: number;
   provider: string;

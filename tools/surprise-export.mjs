@@ -4,18 +4,21 @@
 //   npm run surprise:export                    # write the file now
 //   npm run surprise:export -- --when-checked  # only once no seed song is waiting for its check
 //
-// The file is sorted and leaves out fields that change on every check (random order, check times), so it only
-// changes when songs are added, approved, rejected or rated. Auth: see tools/firestore.mjs.
+// The file is sorted and leaves out fields that change on every check (random order, attempts, check times of
+// waiting songs), so it only changes when songs are added, approved, rejected or rated. Auth: see tools/firestore.mjs.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { accessToken, defaultProject, readCollection, ROOT } from './firestore.mjs';
 
 export const OUT_FILE = join(ROOT, 'data', 'surprise-pool.json');
 
-/** Stable, diff-friendly entries: only what describes the song and its standing. */
+/**
+ * Stable, diff-friendly entries: only what describes the song and its standing. `checkedAt` (when the song was
+ * approved / rejected, or added by a user's play) only once decided: it doesn't change after that.
+ */
 export function toExport(docs) {
   return docs
-    .map(({ title, artist, lang, origin, status, reason, ratings }) => ({
+    .map(({ title, artist, lang, origin, status, reason, ratings, checkedAt }) => ({
       title,
       artist,
       lang,
@@ -23,6 +26,7 @@ export function toExport(docs) {
       status,
       ...(reason ? { reason } : {}),
       ...(ratings && Object.keys(ratings).length ? { ratings } : {}),
+      ...(status !== 'pending' && typeof checkedAt === 'number' ? { checkedAt } : {}),
     }))
     .sort((a, b) => `${a.lang}|${a.artist}|${a.title}`.localeCompare(`${b.lang}|${b.artist}|${b.title}`));
 }

@@ -498,3 +498,83 @@ describe('POST /api/surprise', () => {
     expect(onSongIncomplete).toHaveBeenCalledTimes(1);
   });
 });
+describe('statistics (log only)', () => {
+  it('logs each song lookup: sources, cache, time and what each site answered', async () => {
+    const log = vi.fn();
+    const { handlers } = setup({ log, song: songDepsWith(new MemoryCache()) });
+    expect((await handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay' }))).status).toBe(200);
+    expect(log).toHaveBeenCalledWith('stat song', expect.objectContaining({
+      title: 'Yellow', artist: 'Coldplay', lang: 'en', mode: 'full', cached: false, found: true, missing: 'lyrics',
+      chords: 'tab4u', lyricsTried: ['lrclib:not-found'], chordsTried: ['tab4u:found'], ms: expect.any(Number),
+    }));
+
+    const none = setup({ log }, null);
+    await none.handlers.song(songReq({ title: 'Nothing', artist: 'Nobody', lyricsOnly: true }));
+    expect(log).toHaveBeenLastCalledWith('stat song', expect.objectContaining({ title: 'Nothing', mode: 'quick', found: false, missing: 'both' }));
+  });
+
+  it('marks a lookup answered from the cache', async () => {
+    const log = vi.fn();
+    const cache = new MemoryCache();
+    const lines = [{ timeMs: 0, text: 'Look', segments: [{ text: 'Look', chord: 'G' }], matched: true }];
+    await cache.set(songCacheKey({ title: 'Yellow', artist: 'Coldplay' }), { title: 'Yellow', artist: 'Coldplay', lang: 'en', synced: true, lines, sources: { lyrics: 'lrclib', chords: 'tab4u' } });
+    const { handlers } = setup({ log, song: songDepsWith(cache) });
+    await handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay' }));
+    const [, stat] = log.mock.calls.find(([message]) => message === 'stat song')!;
+    expect(stat).toMatchObject({ cached: true, found: true, synced: true, lines: 1, chordLines: 1 });
+    expect(stat).not.toHaveProperty('missing');
+    expect(stat).not.toHaveProperty('chordsTried');
+  });
+
+  const usage = {
+    sid: 's1', device: 'd-1', title: 'Yellow', artist: 'Coldplay', lang: 'en', origin: 'search', surprise: true, genre: 'Alternative',
+    lyrics: 'lrclib', chords: 'tab4u', synced: true, lines: 40, chordLines: 30, openMs: 95_000, playedMs: 80_000, maxLine: 31,
+    sourceChanges: 0, resyncs: 1, rated: true, version: '1.0.0', end: 'leave',
+  };
+
+  it('logs a valid usage report from the app and stores nothing', async () => {
+    const log = vi.fn();
+    const { handlers } = setup({ log });
+    expect(await handlers.stats(songReq(usage))).toEqual({ status: 204, json: null });
+    expect(log).toHaveBeenCalledWith('stat usage', usage);
+    expect(routeName('/api/stats')).toBe('stats');
+  });
+
+  it.each([
+    ['an unknown field', { ...usage, ip: '1.2.3.4' }],
+    ['a missing field', { ...usage, openMs: undefined }],
+    ['an out-of-range time', { ...usage, openMs: 7 * 3600_000 }],
+    ['a bad origin', { ...usage, origin: 'web' }],
+    ['a bad id', { ...usage, device: 'x y' }],
+    ['an empty title', { ...usage, title: ' ' }],
+  ])('rejects %s', async (_, body) => {
+    const log = vi.fn();
+    const { handlers } = setup({ log });
+    expect((await handlers.stats(songReq(JSON.parse(JSON.stringify(body))))).status).toBe(400);
+    expect(log).not.toHaveBeenCalledWith('stat usage', expect.anything());
+  });
+
+  it('rate limits usage reports and accepts only POST', async () => {
+    const { handlers } = setup({ statsLimiter: new RateLimiter({ capacity: 1, windowMs: 60_000, now: () => 0 }) });
+    expect((await handlers.stats({ ...songReq(usage), method: 'GET' })).status).toBe(405);
+    expect((await handlers.stats(songReq(usage))).status).toBe(204);
+    expect((await handlers.stats(songReq(usage))).status).toBe(429);
+  });
+
+  it('logs the recognized song and its genre', async () => {
+    const log = vi.fn();
+    const { handlers, recognize } = setup({ log });
+    recognize.mockResolvedValueOnce({ match: { ...MATCH, genre: 'Alternative' }, attempts: [{ recognizerId: 'shazam', outcome: 'found' }] });
+    const res = await handlers.recognize(audioReq(new Uint8Array([1])));
+    expect(res.json).toMatchObject({ match: { genre: 'Alternative' } });
+    expect(log).toHaveBeenCalledWith('recognize', expect.objectContaining({ found: true, title: 'Yellow', provider: 'shazam', genre: 'Alternative' }));
+  });
+});
+
+function songDepsWith(cache: MemoryCache): HandlerDeps['song'] {
+  return {
+    lyrics: new SourceRouter<LyricsResult>([{ id: 'lrclib', langs: ['en'], fetch: async () => null }]),
+    chords: new SourceRouter([{ id: 'tab4u', langs: ['en'], fetch: async () => ({ chordPro: '[G]Look at the stars', url: 'u' }) }]),
+    cache,
+  };
+}

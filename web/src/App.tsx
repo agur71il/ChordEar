@@ -64,6 +64,8 @@ import { VideoPickerDialog } from './components/VideoPickerDialog'
 import { SearchScreen } from './screens/SearchScreen'
 import { SongScreen } from './screens/SongScreen'
 import type { SongFields } from './searchQuery'
+import { createUsagePoster, type PostUsage } from './stats/usage'
+import { useUsageStats } from './stats/useUsageStats'
 
 /** Short, non-personal label of an error for the diagnostics log. */
 function errorKind(error: unknown): string {
@@ -155,9 +157,12 @@ interface Props {
   captureTab?: () => Promise<TabCapture>
   /** Live microphone for the guitar tuner (injectable for tests). */
   liveInput?: LiveInput
+  /** Sends the anonymous usage report of a song view (default: sendBeacon to /api/stats). */
+  postUsage?: PostUsage
 }
 
 const defaultPostFeedback = createFeedbackPoster(import.meta.env.VITE_API_BASE ?? '')
+const defaultPostUsage = createUsagePoster(import.meta.env.VITE_API_BASE ?? '')
 
 export default function App({
   api,
@@ -167,6 +172,7 @@ export default function App({
   postFeedback = defaultPostFeedback,
   captureTab = tabCaptureSupported() ? captureTabAudio : undefined,
   liveInput = liveMicrophone,
+  postUsage = defaultPostUsage,
 }: Props) {
   const { t, i18n } = useTranslation()
   const [view, setView] = useState<View>({ name: 'home' })
@@ -237,6 +243,24 @@ export default function App({
   useEffect(() => {
     if (shownSong) whenIdle(() => saveCachedSong(shownSong, new Set(favorites.map(songKey))))
   }, [shownSong, favorites])
+
+  // Anonymous usage statistics of the song on screen (stats/usage.ts): sent when the user leaves it.
+  useUsageStats(
+    view.name === 'song'
+      ? {
+          session: view.session,
+          song: view.song,
+          clock: view.clock,
+          video: Boolean(view.video),
+          generating: Boolean(view.generating),
+          rated: view.rated,
+          chordsPending: Boolean(view.chordsPending),
+        }
+      : null,
+    postUsage,
+    i18n.language,
+    now,
+  )
 
   // Ratings that couldn't be sent (offline / server down) are retried on start and when back online.
   useEffect(() => startFeedbackRetry(postFeedback), [postFeedback])
@@ -578,6 +602,7 @@ export default function App({
         clock.anchorFromRecognition(match.offsetMs, recording.startedAt)
         // Calls made after the match (an in-flight snapshot) count too.
         const session = newSession('mic', { ...info, recognizeCalls })
+        if (match.genre) session.genre = match.genre
         const lyricsFirst = first.kind === 'quick' ? first.song : null
         if (lyricsFirst?.sources.lyrics && lyricsFirst.lines.length > 0 && !lyricsFirst.sources.chords) {
           // Lyrics now; the chords are added to the playing song when the full request brings them.
@@ -681,12 +706,21 @@ export default function App({
 
   /** Opens a song found by the search (or the helper search), optionally playing it in the background. */
   const startSong = useCallback(
-    async (song: SongData, play: boolean, signal: AbortSignal, videoLookup?: Promise<Video | null>) => {
+    async (
+      song: SongData,
+      play: boolean,
+      signal: AbortSignal,
+      videoLookup?: Promise<Video | null>,
+      found?: Pick<SearchResult, 'genre' | 'source'>,
+    ) => {
       const video = play && api.video ? await (videoLookup ?? api.video(helperQuery(song)).catch(() => null)) : null
       if (signal.aborted) return
       const clock = play ? new PlayerClockBridge(now) : new SyncClock(now)
       clock.seek(0)
-      showSong(song, clock, newSession('search'), play ? (video ? { video } : { notice: t('noVideo') }) : {})
+      const session = newSession('search')
+      if (found?.genre) session.genre = found.genre
+      if (found?.source === 'surprise') session.surprise = true
+      showSong(song, clock, session, play ? (video ? { video } : { notice: t('noVideo') }) : {})
     },
     [api, now, t, showSong],
   )
@@ -731,7 +765,7 @@ export default function App({
           update({ opening: undefined })
           return setHelper({ query, reason: 'notFound', target: { kind: 'new', play } })
         }
-        await startSong(song, play, abort.signal, videoLookup)
+        await startSong(song, play, abort.signal, videoLookup, result)
       } catch (error) {
         if (abort.signal.aborted) return
         update({ opening: undefined, message: errorMessage(error) })

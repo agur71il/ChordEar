@@ -33,6 +33,7 @@ describe('shazam adapter (contract)', () => {
       title: 'Monkeys Spinning Monkeys',
       artist: 'Kevin MacLeod & Kevin',
       album: 'Monkeys Spinning Monkeys - Single',
+      genre: 'Soundtrack',
       isrc: 'USUAN1400011',
       durationMs: 125_000,
       offsetMs: 60_007,

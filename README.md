@@ -203,6 +203,32 @@ song pages now get a 20 s limit (search pages stay at 8 s).
 (`PacedLimiter`). The pool check: each chord site at most one song lookup per 30-minute round; lyrics hosts
 (LRCLIB, iTunes) 10–20 s apart, only as many lookups as the chord sites need.
 
+### Song statistics dashboard
+`npm run stats:dashboard` writes `stats/dashboard.html` (git-ignored, for the developer only) and opens it: an RTL
+page with period / language / list filters and five tabs:
+- **Overview**: lookups, success rate, cache share, lookup time, song views, devices, play time, recognitions, feedback,
+  and activity per day.
+- **Download & sources**: lyrics and chord sources, lookup time, problems (missing lyrics or chords, not found), what
+  each chord or lyrics site answered (found, not found, timeout, blocking), sites that didn't answer, lookup types,
+  songs with problems, mic recognition and sites marked as blocking.
+- **Usage**: how long songs stayed open and played, how far users got, how a song was opened (mic, search, surprise,
+  recent, favorites), actions (rating, video, chord-source change, re-sync), devices, versions, ratings and comments.
+- **Songs**: by language, genre and artist; one row per song with lookups, views, play time, progress and rating.
+- **1500 list**: pool status per language, rejection reasons, original vs user-added songs, which list songs were
+  played, and the full list.
+
+**No Firestore reads.** The server writes statistics only to its log (Cloud Logging, free at this volume):
+- `stat song`: every `/song` lookup (sources, time, cache, what each site answered).
+- `stat usage`: the app's anonymous report of a song view, sent with `sendBeacon` to `/api/stats` when the user
+  leaves the song or the app goes to the background. It contains the song, open and play time, the furthest line,
+  video, rating, and the random device id; no personal data.
+- Genre comes from data already fetched: Shazam's `genres.primary` and the iTunes search's `primaryGenreName`.
+
+The tool reads these logs through the Logging API, together with `recognize`, `feedback` and blocked-site entries.
+Each run fetches only the entries newer than the last run (usually 1 request) and keeps them in `stats/events.jsonl`,
+so history outlives the log's 30-day retention. The pool comes from `data/surprise-pool.json` on `origin/main`.
+`-- --offline` makes no request at all; `-- --no-open` only writes the file.
+
 ## API
 
 All endpoints are `POST` (other methods → 405), rate-limited per IP (429 with `Retry-After`), and return
@@ -210,13 +236,14 @@ All endpoints are `POST` (other methods → 405), rate-limited per IP (429 with 
 
 | Endpoint | Request → response | Limit / errors |
 |---|---|---|
-| `/api/recognize` | raw audio body (`audio/*`, `video/webm\|mp4` or `application/octet-stream`, ≤ 2 MB) → `{ match: { title, artist, durationMs?, offsetMs, provider? } \| null }` | 40/min · 400 empty body, 413 too large, 415 wrong type or `unsupported-audio`, 502 all recognizers failed |
+| `/api/recognize` | raw audio body (`audio/*`, `video/webm\|mp4` or `application/octet-stream`, ≤ 2 MB) → `{ match: { title, artist, durationMs?, offsetMs, provider?, genre? } \| null }` | 40/min · 400 empty body, 413 too large, 415 wrong type or `unsupported-audio`, 502 all recognizers failed |
 | `/api/song` | `{ title, artist, durationMs?, chordsSource?, chordsId?, lyricsId?, lyricsOnly? }` → `SongData` (with `capo?`, `key?`) | 60/min · 400 invalid, 404 `not-found` |
 | `/api/search` | `{ query?, title?, artist?, lang?: 'he'\|'en' }` (query or title required) → `{ results: SearchResult[] }` (≤ 10) | 30/min · 400, 502 every provider failed |
 | `/api/candidates` | `{ title, artist, durationMs? }` → `{ lyrics: LyricsCandidate[] (≤ 8), chords: ChordsCandidate[] (≤ 12) }` | 20/min · 400 |
 | `/api/video` | `{ title, artist, durationMs? }` → `{ video: { provider: 'youtube', id, title, channel?, durationMs? } \| null }` | 20/min · 400, 502 YouTube blocked the request |
 | `/api/surprise` | `{ lang: 'he'\|'en', exclude?: string[] (≤ 30) }` → `{ results: SearchResult[] }` (5 checked songs: 3 in `lang`, 2 in the other) | 30/min · 400 |
 | `/api/feedback` | `kind`: `song` (ratings), `general` (category + comment) or `report` (comment optional) + `context` → 201 `{ id }` | 10/min · 400 invalid, 413 body over 16 KB |
+| `/api/stats` | the app's usage report of a song view (`UsageStat` in `functions/src/stats.ts`; JSON, also as `text/plain` from `sendBeacon`) → 204; only logged | 30/min · 400 invalid or unknown field, 413 over 4 KB |
 
 Notes:
 - **Recognition**: Shazam (`shazamio-core` WASM fingerprint) reads the WAV directly; MP3/MP4-AAC are decoded by
@@ -228,10 +255,11 @@ Notes:
   LRCLIB track; a failing pick falls back to the automatic lookup. A `chordsId` whose URL is not an https URL on
   its chord site's hosts is rejected with 400 (SSRF protection, `functions/src/adapters/chords/chordsId.ts`).
   `lyricsOnly: true` asks no chord site (the app's quick first look; a cached complete song is still returned, and the
-  request is never logged or reported as incomplete). `sources` also carries `chordsUrl`, `lyricsId` and `unavailable` (main chord
+  request is never reported as incomplete; its statistic is marked `quick`). Every lookup is logged as `stat song`
+  (see the statistics dashboard). `sources` also carries `chordsUrl`, `lyricsId` and `unavailable` (main chord
   sites that did not answer) when known. Types: [`web/src/api/types.ts`](web/src/api/types.ts).
 - **Search**: iTunes Search API (Israeli store, plus the US store for Latin text) merged with LRCLIB, ranked by
-  similarity; identical queries cached in memory for 10 minutes.
+  similarity; identical queries cached in memory for 10 minutes. iTunes results carry the store's `genre`.
 - **Candidates**: LRCLIB tracks (also searched under the song's iTunes aliases) and chord sheets from all chord
   sites in parallel; slow or failing sites are skipped.
 - **Video**: scrapes the YouTube results page, or uses the YouTube Data API v3 when `YOUTUBE_API_KEY` is set

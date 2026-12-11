@@ -45,6 +45,10 @@ export interface SongSession {
   chordSourcesTried: string[]
   /** Latest automatic / manual key detection (see audio/keyDetect.ts). */
   keyMatch?: KeyMatchInfo
+  /** Genre from the recognizer or the store search (usage statistics only). */
+  genre?: string
+  /** Opened from a "Surprise me" draw. */
+  surprise?: boolean
 }
 
 export interface KeyMatchInfo {

@@ -1,0 +1,139 @@
+import type { Attempt } from '@chordear/core';
+import type { SongData, SongRequest } from './songService';
+
+/**
+ * Statistics go to the function's log only (Cloud Logging: free at this volume, no Firestore reads or writes).
+ * `npm run stats:dashboard` reads them back. Log messages: STAT_SONG (each /song lookup), STAT_USAGE (how a song
+ * was used on screen, sent by the app when the user leaves it).
+ */
+export const STAT_SONG = 'stat song';
+export const STAT_USAGE = 'stat usage';
+
+export type LookupInfo = { cached: true } | { cached: false; lyrics: Attempt[]; chords: Attempt[] };
+
+/** `tab4u:found`, `nagnu:timeout`, … – skipped sources (blocked / cooling down) are left out. */
+const tried = (attempts: Attempt[]) => attempts.filter((a) => a.outcome !== 'skipped').map((a) => `${a.sourceId}:${a.outcome}`);
+
+/** One /song lookup: what was asked, what was served, from where, how long it took. */
+export function songStat(query: SongRequest, song: SongData | null, lookup: LookupInfo | undefined, ms: number) {
+  const missing = !song ? 'both' : !song.sources.lyrics ? 'lyrics' : !song.sources.chords ? 'chords' : undefined;
+  const picked = query.chordsId ? 'sheet' : query.lyricsId ? 'lyrics' : query.chordsSource ? 'source' : undefined;
+  return {
+    title: song?.title ?? query.title,
+    artist: song?.artist ?? query.artist,
+    ...(song ? { lang: song.lang } : {}),
+    ...(song && (song.title !== query.title || song.artist !== query.artist) ? { asked: `${query.artist} – ${query.title}` } : {}),
+    ms: Math.round(ms),
+    mode: query.lyricsOnly ? 'quick' : picked ? `picked-${picked}` : query.artist.trim() ? 'full' : 'free-text',
+    ...(query.chordsSource ? { chordsSource: query.chordsSource } : {}),
+    ...(lookup ? { cached: lookup.cached } : {}),
+    found: Boolean(song),
+    ...(missing ? { missing } : {}),
+    ...(song?.sources.lyrics ? { lyrics: song.sources.lyrics } : {}),
+    ...(song?.sources.chords ? { chords: song.sources.chords } : {}),
+    ...(song ? { synced: song.synced, lines: song.lines.length } : {}),
+    ...(song ? { chordLines: song.lines.filter((l) => l.segments.some((s) => s.chord)).length } : {}),
+    ...(song?.sources.unavailable?.length ? { unavailable: song.sources.unavailable } : {}),
+    ...(lookup && !lookup.cached ? { lyricsTried: tried(lookup.lyrics), chordsTried: tried(lookup.chords) } : {}),
+  };
+}
+
+export interface UsageStat {
+  /** Random id of this song view; the app may send it more than once (counts grow): the last one wins. */
+  sid: string;
+  /** The app's anonymous random device id. */
+  device: string;
+  title: string;
+  artist: string;
+  lang: 'he' | 'en';
+  origin: 'mic' | 'search' | 'recent' | 'favorite';
+  surprise?: boolean;
+  genre?: string;
+  lyrics?: string;
+  chords?: string;
+  synced: boolean;
+  lines: number;
+  chordLines: number;
+  /** Time the song screen was visible / its clock running (ms). */
+  openMs: number;
+  playedMs: number;
+  /** Furthest line reached (0-based). */
+  maxLine: number;
+  video?: boolean;
+  generated?: boolean;
+  rated?: boolean;
+  chordsPending?: boolean;
+  sourceChanges: number;
+  resyncs: number;
+  uiLang?: string;
+  version?: string;
+  standalone?: boolean;
+  mobile?: boolean;
+  /** 'leave': the user left the song; 'hidden': the app went to the background (may come back). */
+  end: 'leave' | 'hidden';
+}
+
+export const MAX_USAGE_BYTES = 4096;
+const SIX_HOURS = 6 * 3600_000;
+
+type Field = { kind: 'string'; max: number; optional?: boolean; pattern?: RegExp }
+  | { kind: 'int'; min: number; max: number; optional?: boolean }
+  | { kind: 'bool'; optional?: boolean }
+  | { kind: 'enum'; values: readonly string[]; optional?: boolean };
+
+const ID = /^[\w-]{1,64}$/;
+const USAGE_FIELDS: Record<keyof UsageStat, Field> = {
+  sid: { kind: 'string', max: 64, pattern: ID },
+  device: { kind: 'string', max: 64, pattern: ID },
+  title: { kind: 'string', max: 200 },
+  artist: { kind: 'string', max: 200 },
+  lang: { kind: 'enum', values: ['he', 'en'] },
+  origin: { kind: 'enum', values: ['mic', 'search', 'recent', 'favorite'] },
+  surprise: { kind: 'bool', optional: true },
+  genre: { kind: 'string', max: 40, optional: true },
+  lyrics: { kind: 'string', max: 32, optional: true },
+  chords: { kind: 'string', max: 32, optional: true },
+  synced: { kind: 'bool' },
+  lines: { kind: 'int', min: 0, max: 5000 },
+  chordLines: { kind: 'int', min: 0, max: 5000 },
+  openMs: { kind: 'int', min: 0, max: SIX_HOURS },
+  playedMs: { kind: 'int', min: 0, max: SIX_HOURS },
+  maxLine: { kind: 'int', min: 0, max: 5000 },
+  video: { kind: 'bool', optional: true },
+  generated: { kind: 'bool', optional: true },
+  rated: { kind: 'bool', optional: true },
+  chordsPending: { kind: 'bool', optional: true },
+  sourceChanges: { kind: 'int', min: 0, max: 100 },
+  resyncs: { kind: 'int', min: 0, max: 1000 },
+  uiLang: { kind: 'string', max: 8, optional: true },
+  version: { kind: 'string', max: 40, optional: true },
+  standalone: { kind: 'bool', optional: true },
+  mobile: { kind: 'bool', optional: true },
+  end: { kind: 'enum', values: ['leave', 'hidden'] },
+};
+
+function valid(field: Field, value: unknown): boolean {
+  switch (field.kind) {
+    case 'string':
+      return typeof value === 'string' && value.length <= field.max && (!field.pattern || field.pattern.test(value));
+    case 'int':
+      return typeof value === 'number' && Number.isInteger(value) && value >= field.min && value <= field.max;
+    case 'bool':
+      return typeof value === 'boolean';
+    case 'enum':
+      return typeof value === 'string' && field.values.includes(value);
+  }
+}
+
+/** The app's usage report; null when anything is missing, malformed, out of range or unknown. */
+export function parseUsage(body: unknown): UsageStat | null {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
+  const object = body as Record<string, unknown>;
+  if (Object.keys(object).some((key) => !(key in USAGE_FIELDS))) return null;
+  for (const [key, field] of Object.entries(USAGE_FIELDS) as [string, Field][]) {
+    const value = object[key];
+    if (value === undefined ? !field.optional : !valid(field, value)) return null;
+  }
+  if (!(object.title as string).trim()) return null;
+  return object as unknown as UsageStat;
+}

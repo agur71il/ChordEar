@@ -17,6 +17,7 @@ import {
 import { RateLimiter } from './rateLimit';
 import type { SearchFn, SearchRequest, SearchResult } from './searchService';
 import { CHORDS_SOURCE_IDS, getSong, type SongData, type SongRequest, type SongServiceDeps } from './songService';
+import { MAX_USAGE_BYTES, parseUsage, songStat, STAT_SONG, STAT_USAGE, type LookupInfo } from './stats';
 import type { VideoFn, VideoListFn } from './videoService';
 
 export interface HandlerRequest {
@@ -68,6 +69,7 @@ export interface HandlerDeps {
   searchLimiter?: RateLimiter;
   candidatesLimiter?: RateLimiter;
   videoLimiter?: RateLimiter;
+  statsLimiter?: RateLimiter;
   /** Where ratings go; default: log only. */
   feedbackStore?: FeedbackStore;
   /** Salt for hashing client IPs in feedback records (never stored raw). */
@@ -83,6 +85,7 @@ export interface Handlers {
   candidates: Handler;
   video: Handler;
   surprise: Handler;
+  stats: Handler;
 }
 
 function header(req: HandlerRequest, name: string): string | undefined {
@@ -265,7 +268,15 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       const mimeType = contentType.split(';')[0]!.trim().toLowerCase();
       try {
         const { match, attempts } = await deps.recognizer.recognize(audio, mimeType);
-        log('recognize', { attempts, found: Boolean(match), bytes: audio.length, ...wavStats(audio) });
+        log('recognize', {
+          attempts,
+          found: Boolean(match),
+          ...(match
+            ? { title: match.title, artist: match.artist, provider: match.provider, ...(match.genre ? { genre: match.genre } : {}) }
+            : {}),
+          bytes: audio.length,
+          ...wavStats(audio),
+        });
         if (!match && attempts.length > 0 && !attempts.some((a) => a.outcome === 'not-found')) {
           // The clip's format can't be decoded here (e.g. WebM/Opus without ffmpeg).
           if (attempts.some((a) => a.outcome === 'unsupported-audio')) return error(415, 'unsupported-audio');
@@ -282,6 +293,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
                   ...(match.durationMs ? { durationMs: match.durationMs } : {}),
                   offsetMs: match.offsetMs,
                   ...(match.provider ? { provider: match.provider } : {}),
+                  ...(match.genre ? { genre: match.genre } : {}),
                 }
               : null,
           },
@@ -299,15 +311,22 @@ export function createHandlers(deps: HandlerDeps): Handlers {
 
       const query = parseSongRequest(parseJsonBody(req.body));
       if (!query) return error(400, 'invalid-request');
+      const started = Date.now();
       try {
         let attempts: IncompleteSong['attempts'] | undefined;
+        let lookup: LookupInfo | undefined;
         const song = await getSong(query, {
           ...deps.song,
           onIncomplete: (info) => {
             attempts = { lyrics: info.lyrics, chords: info.chords };
             deps.song.onIncomplete?.(info);
           },
+          // The first call describes the request itself (a retry under other names calls it again).
+          onLookup: (info) => {
+            lookup ??= info;
+          },
         });
+        log(STAT_SONG, songStat(query, song, lookup, Date.now() - started));
         if (song && deps.onSongServed) await deps.onSongServed(song).catch((e: unknown) => log('surprise pool failed', String(e)));
         // A song that was identified (title + artist) but is shown without lyrics or chords, or not at all, is reported
         // automatically. A source the user picked by hand (chordsSource / picked sheet or lyrics) is their own choice.
@@ -387,16 +406,29 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         return error(500, 'internal');
       }
     },
+
+    // The app's usage report (sendBeacon when the user leaves a song): only logged, nothing is stored.
+    async stats(req) {
+      if (req.method !== 'POST') return error(405, 'method-not-allowed', { Allow: 'POST' });
+      const tooMany = limited(deps.statsLimiter, req);
+      if (tooMany) return tooMany;
+      if (Number(header(req, 'content-length')) > MAX_USAGE_BYTES) return error(413, 'too-large');
+      const usage = parseUsage(parseJsonBody(req.body));
+      if (!usage) return error(400, 'invalid-request');
+      log(STAT_USAGE, usage);
+      return { status: 204, json: null };
+    },
   };
 }
 
 /**
  * Default limits per minute per IP: 40 recognitions and 60 song lookups (the web app sends up to 3 clips
- * per listening window, up to 2 windows per listen), 10 feedbacks, 30 searches, 20 candidate and 20 video lookups.
+ * per listening window, up to 2 windows per listen), 10 feedbacks, 30 searches, 20 candidate and 20 video lookups,
+ * 30 usage reports.
  */
 export function createDefaultLimiters(): Pick<
   HandlerDeps,
-  'recognizeLimiter' | 'songLimiter' | 'feedbackLimiter' | 'searchLimiter' | 'candidatesLimiter' | 'videoLimiter' | 'surpriseLimiter'
+  'recognizeLimiter' | 'songLimiter' | 'feedbackLimiter' | 'searchLimiter' | 'candidatesLimiter' | 'videoLimiter' | 'surpriseLimiter' | 'statsLimiter'
 > {
   return {
     recognizeLimiter: new RateLimiter({ capacity: 40, windowMs: 60_000 }),
@@ -406,6 +438,7 @@ export function createDefaultLimiters(): Pick<
     candidatesLimiter: new RateLimiter({ capacity: 20, windowMs: 60_000 }),
     surpriseLimiter: new RateLimiter({ capacity: 30, windowMs: 60_000 }),
     videoLimiter: new RateLimiter({ capacity: 20, windowMs: 60_000 }),
+    statsLimiter: new RateLimiter({ capacity: 30, windowMs: 60_000 }),
   };
 }
 
@@ -441,7 +474,7 @@ export function isAllowedOrigin(origin: string, projectId: string | undefined, e
   return origin === `https://${projectId}.web.app` || origin === `https://${projectId}.firebaseapp.com`;
 }
 
-const ROUTES: readonly (keyof Handlers)[] = ['recognize', 'song', 'feedback', 'search', 'candidates', 'video', 'surprise'];
+const ROUTES: readonly (keyof Handlers)[] = ['recognize', 'song', 'feedback', 'search', 'candidates', 'video', 'surprise', 'stats'];
 
 /** `/api/song` via a Hosting rewrite, `/song` when the function URL is called directly. */
 export function routeName(path: string): keyof Handlers | null {

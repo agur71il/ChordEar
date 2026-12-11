@@ -44,4 +44,7 @@ lib
 feedback.csv
 feedback*.json
 
+# Statistics dashboard (npm run stats:dashboard): local log copy and the generated page
+/stats/
+
 dist-e2e

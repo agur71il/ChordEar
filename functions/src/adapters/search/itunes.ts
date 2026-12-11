@@ -8,6 +8,7 @@ export interface ItunesSong {
   collectionName?: string;
   trackTimeMillis?: number;
   artworkUrl100?: string;
+  primaryGenreName?: string;
 }
 
 const SEARCH_URL = 'https://itunes.apple.com/search';

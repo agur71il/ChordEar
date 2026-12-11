@@ -32,7 +32,7 @@ describe('search service (contract)', () => {
     expect(fetchFn).toHaveBeenCalledTimes(3);
     expect(results.length).toBeGreaterThan(3);
     expect(results.length).toBeLessThanOrEqual(10);
-    expect(results[0]).toMatchObject({ title: 'Yellow', artist: 'Coldplay', lang: 'en', source: 'itunes', id: expect.stringMatching(/^itunes:\d+$/) });
+    expect(results[0]).toMatchObject({ title: 'Yellow', artist: 'Coldplay', lang: 'en', source: 'itunes', genre: 'Alternative', id: expect.stringMatching(/^itunes:\d+$/) });
     expect(results[0]!.durationMs).toBeGreaterThan(200_000);
     expect(results[0]!.artworkUrl).toMatch(/^https:\/\/.*300x300bb\.jpg$/);
     const keys = results.map((r) => `${r.title.toLowerCase()}|${r.artist.toLowerCase()}`);

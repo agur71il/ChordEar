@@ -17,6 +17,7 @@ export interface ShazamResponse {
     title?: string;
     subtitle?: string;
     isrc?: string;
+    genres?: { primary?: string };
     sections?: { type?: string; metadata?: { title?: string; text?: string }[] }[];
     hub?: { actions?: { type?: string; id?: string }[] };
   };
@@ -96,10 +97,12 @@ export function toRecognitionMatch(response: ShazamResponse): RecognitionMatch |
   }
   const song = track.sections?.find((s) => s.type === 'SONG');
   const album = song?.metadata?.find((m) => m.title === 'Album')?.text;
+  const genre = typeof track.genres?.primary === 'string' ? track.genres.primary.trim().slice(0, 40) : '';
   return {
     title: track.title,
     artist: track.subtitle,
     ...(album ? { album } : {}),
+    ...(genre ? { genre } : {}),
     ...(track.isrc ? { isrc: track.isrc } : {}),
     offsetMs: Math.max(0, Math.round(match.offset * 1000)),
     provider: 'shazam',

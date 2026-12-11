@@ -1,0 +1,163 @@
+#!/usr/bin/env node
+// Song statistics dashboard (for the developer, not the app's users): one self-contained HTML file.
+//
+//   npm run stats:dashboard               # fetch new log entries, write stats/dashboard.html and open it
+//   npm run stats:dashboard -- --offline  # only what was fetched before (no request at all)
+//   npm run stats:dashboard -- --no-open
+//
+// No Firestore reads. The data comes from:
+//   * the function's log (Cloud Logging API; reading is free): `stat song` (every /song lookup: sources, time,
+//     cache, what each site answered), `stat usage` (how a song was used in the app: time open / played, how far,
+//     video, rating), `recognize`, `feedback` (ratings, comments, reports) and blocked-site marks;
+//   * data/surprise-pool.json, the pool backup the daily GitHub job commits (taken from origin/main).
+// Log entries are kept locally in stats/events.jsonl (not in git), so each run only fetches what is new and the
+// history outlives the log's 30-day retention. Auth: the Firebase CLI login (see tools/firestore.mjs).
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { accessToken, defaultProject, ROOT } from './firestore.mjs';
+
+const OUT_DIR = join(ROOT, 'stats');
+const EVENTS_FILE = join(OUT_DIR, 'events.jsonl');
+const OUT_FILE = join(OUT_DIR, 'dashboard.html');
+const TEMPLATE = join(ROOT, 'tools', 'stats-dashboard.html');
+const POOL_FILE = join(ROOT, 'data', 'surprise-pool.json');
+const LOG_RETENTION_DAYS = 30;
+/** The Logging API allows 60 reads a minute per project: stay far below. */
+const PAGE_GAP_MS = 1500;
+
+/** Log message → short event kind kept in events.jsonl. */
+export const KINDS = {
+  'stat song': 'song',
+  'stat usage': 'usage',
+  recognize: 'rec',
+  feedback: 'fb',
+  'song incomplete': 'inc',
+  'chord site marked as blocking our server: not requested any more': 'block',
+};
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export function readEvents(file = EVENTS_FILE) {
+  if (!existsSync(file)) return [];
+  return readFileSync(file, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .flatMap((line) => {
+      try {
+        return [JSON.parse(line)];
+      } catch {
+        return [];
+      }
+    });
+}
+
+/** A log entry → { _id, t, k, ...payload } (null for other messages). `_id` is the log's insertId (payloads have their own `id`). */
+export function toEvent(entry) {
+  const { message, ...data } = entry.jsonPayload ?? {};
+  const k = KINDS[message];
+  if (!k) return null;
+  return { ...data, _id: entry.insertId, t: entry.timestamp, k };
+}
+
+function logFilter(since) {
+  const messages = Object.keys(KINDS).map((m) => JSON.stringify(m)).join(' OR ');
+  return [
+    'resource.type="cloud_run_revision"',
+    'resource.labels.service_name="api"',
+    `jsonPayload.message=(${messages})`,
+    `timestamp>="${since}"`,
+  ].join(' AND ');
+}
+
+async function fetchNewEvents(known) {
+  const project = defaultProject();
+  const token = await accessToken();
+  const last = known.reduce((max, e) => (e.t > max ? e.t : max), '');
+  const oldest = new Date(Date.now() - LOG_RETENTION_DAYS * 86_400_000).toISOString();
+  const since = last && last > oldest ? last : oldest;
+  const seen = new Set(known.map((e) => e._id));
+  const fresh = [];
+  let pageToken;
+  let pages = 0;
+  do {
+    if (pages > 0) await sleep(PAGE_GAP_MS);
+    const body = { resourceNames: [`projects/${project}`], filter: logFilter(since), orderBy: 'timestamp asc', pageSize: 1000, ...(pageToken ? { pageToken } : {}) };
+    let res;
+    for (let attempt = 0; ; attempt++) {
+      res = await fetch('https://logging.googleapis.com/v2/entries:list', {
+        method: 'POST',
+        // The CLI's OAuth client belongs to another project: bill the quota to ours.
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'x-goog-user-project': project },
+        body: JSON.stringify(body),
+      });
+      if (res.status !== 429 || attempt >= 1) break;
+      console.error('Logging API quota: waiting a minute…');
+      await sleep(61_000);
+    }
+    if (!res.ok) throw new Error(`Logging API ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    const data = await res.json();
+    for (const entry of data.entries ?? []) {
+      const event = toEvent(entry);
+      if (event && !seen.has(event._id)) {
+        seen.add(event._id);
+        fresh.push(event);
+      }
+    }
+    pageToken = data.nextPageToken;
+    pages++;
+  } while (pageToken);
+  return { fresh, pages, since };
+}
+
+/** The latest pool backup: origin/main (the daily job commits it there), else the working copy. */
+function readPool() {
+  try {
+    execFileSync('git', ['fetch', '-q', 'origin', 'main'], { cwd: ROOT, stdio: 'ignore', timeout: 30_000 });
+    return { ...JSON.parse(execFileSync('git', ['show', 'origin/main:data/surprise-pool.json'], { cwd: ROOT, maxBuffer: 50e6 }).toString()), from: 'origin/main' };
+  } catch {
+    return existsSync(POOL_FILE) ? { ...JSON.parse(readFileSync(POOL_FILE, 'utf8')), from: 'working copy' } : { songs: [], from: 'missing' };
+  }
+}
+
+/** JSON safe inside <script>. */
+const embed = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
+
+export function renderDashboard(template, data) {
+  return template.replace('/*__DATA__*/null', () => embed(data));
+}
+
+function openFile(file) {
+  const [cmd, args] =
+    process.platform === 'win32' ? ['cmd', ['/c', 'start', '', file]] : process.platform === 'darwin' ? ['open', [file]] : ['xdg-open', [file]];
+  spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref();
+}
+
+async function main() {
+  const offline = process.argv.includes('--offline');
+  mkdirSync(OUT_DIR, { recursive: true });
+  const known = readEvents();
+  if (!offline) {
+    const { fresh, pages, since } = await fetchNewEvents(known);
+    if (fresh.length) appendFileSync(EVENTS_FILE, fresh.map((e) => JSON.stringify(e)).join('\n') + '\n');
+    console.log(`Log: ${fresh.length} new entries since ${since} (${pages} request${pages === 1 ? '' : 's'}).`);
+    known.push(...fresh);
+  }
+  const pool = readPool();
+  const counts = Object.fromEntries(Object.values(KINDS).map((k) => [k, known.filter((e) => e.k === k).length]));
+  console.log(`Events: ${known.length} ${JSON.stringify(counts)}; pool: ${pool.songs.length} songs (${pool.from}).`);
+  const html = renderDashboard(readFileSync(TEMPLATE, 'utf8'), {
+    generatedAt: new Date().toISOString(),
+    events: known,
+    pool: pool.songs,
+    poolFrom: pool.from,
+  });
+  writeFileSync(OUT_FILE, html);
+  console.log(`Wrote ${OUT_FILE}`);
+  if (!process.argv.includes('--no-open')) openFile(OUT_FILE);
+}
+
+main().catch((error) => {
+  console.error(error.message ?? error);
+  process.exit(1);
+});

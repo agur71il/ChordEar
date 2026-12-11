@@ -94,6 +94,8 @@ export interface SongServiceDeps {
   onCacheError?: (error: unknown) => void;
   /** Called when a song is served without lyrics or chords, with what each source answered (for diagnosis). */
   onIncomplete?: (info: { title: string; artist: string; lyrics: Attempt[]; chords: Attempt[] }) => void;
+  /** Called when the lookup is answered (statistics): from the cache, or with what each source answered. */
+  onLookup?: (info: { cached: true } | { cached: false; lyrics: Attempt[]; chords: Attempt[] }) => void;
   /**
    * Other names for a Hebrew song (e.g. its Latin store names), tried on LRCLIB when no synced lyrics
    * were found under the requested names. Best effort; omitted = no lookup.
@@ -194,7 +196,10 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
     try {
       const cached = await deps.cache.get(key);
       // Incomplete entries (no lyrics or no chords) are looked up again: sources and our matching improve.
-      if (cached && isComplete(cached)) return cached;
+      if (cached && isComplete(cached)) {
+        deps.onLookup?.({ cached: true });
+        return cached;
+      }
     } catch (error) {
       deps.onCacheError?.(error);
     }
@@ -222,6 +227,7 @@ export async function getSong(query: SongRequest, deps: SongServiceDeps): Promis
         ? { result: null, attempts: [] }
         : deps.chords.first(chordsQuery, query.chordsSource),
   ]);
+  deps.onLookup?.({ cached: false, lyrics: lyricsHit.attempts, chords: chordsHit.attempts });
 
   const resolved = chordsHit.result?.value;
   let lyricsResult = lyricsHit.result;

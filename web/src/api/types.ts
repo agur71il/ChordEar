@@ -8,6 +8,8 @@ export interface Recognition {
   offsetMs: number
   /** Recognizer that matched (e.g. 'shazam', 'audd'), when the backend reports it. */
   provider?: string
+  /** The recognizer's primary genre for the song, when known (statistics only). */
+  genre?: string
 }
 
 export interface SongData {
@@ -60,6 +62,8 @@ export interface SearchResult {
   album?: string
   durationMs?: number
   artworkUrl?: string
+  /** The store's primary genre (iTunes results), statistics only. */
+  genre?: string
   lang: 'he' | 'en'
   source: 'itunes' | 'lrclib' | 'surprise' | ChordsCandidate['source']
   /** What the lyrics / chord sites have for the song (a hint from the search). */

@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ChordEar – סטטיסטיקת שירים</title>
+<style>
+  :root { --bg:#0f1419; --card:#18212b; --line:#2a3644; --text:#e6edf3; --dim:#8b9bab; --teal:#2ec4b6; --orange:#ff9f43; --red:#ff6b6b; --green:#51cf66; --blue:#4dabf7; --violet:#b197fc; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui, "Segoe UI", Arial, sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:#0b1015ee; backdrop-filter:blur(6px); border-bottom:1px solid var(--line); padding:10px 18px; display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; }
+  header h1 { font-size:18px; margin:0; } header h1 span { color:var(--teal); }
+  header .meta { color:var(--dim); font-size:12px; }
+  .filters { display:flex; gap:8px; flex-wrap:wrap; margin-inline-start:auto; }
+  select, input[type=search] { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:5px 8px; font:inherit; }
+  nav { display:flex; gap:4px; padding:10px 18px 0; flex-wrap:wrap; }
+  nav button { background:none; border:1px solid var(--line); border-bottom:none; color:var(--dim); padding:7px 14px; border-radius:10px 10px 0 0; cursor:pointer; font:inherit; }
+  nav button.on { background:var(--card); color:var(--text); border-color:var(--teal); }
+  main { padding:16px 18px 40px; display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:14px; align-items:start; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; min-width:0; }
+  .card.wide { grid-column:1 / -1; }
+  .card h2 { font-size:14px; margin:0 0 10px; color:var(--teal); font-weight:600; }
+  .card .note { color:var(--dim); font-size:12px; margin:-6px 0 8px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; }
+  .kpi { background:#111a22; border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .kpi b { display:block; font-size:22px; } .kpi span { color:var(--dim); font-size:12px; } .kpi i { display:block; font-style:normal; color:var(--dim); font-size:11px; }
+  .bar { display:grid; grid-template-columns:minmax(90px, 38%) 1fr auto; gap:8px; align-items:center; margin:4px 0; font-size:13px; }
+  .bar .label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bar .track { background:#0e151c; border-radius:6px; height:14px; overflow:hidden; }
+  .bar .fill { height:100%; border-radius:6px; background:var(--teal); }
+  .bar .val { color:var(--dim); font-variant-numeric:tabular-nums; min-width:70px; text-align:left; direction:ltr; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { padding:5px 6px; border-bottom:1px solid var(--line); text-align:right; vertical-align:top; }
+  th { color:var(--dim); font-weight:600; cursor:pointer; user-select:none; white-space:nowrap; position:sticky; top:0; background:var(--card); }
+  th.sorted::after { content:" ▾"; } th.sorted.asc::after { content:" ▴"; }
+  td.num, th.num { font-variant-numeric:tabular-nums; direction:ltr; text-align:left; white-space:nowrap; }
+  .scroll { max-height:460px; overflow:auto; }
+  .empty { color:var(--dim); padding:14px 0; text-align:center; }
+  .pill { display:inline-block; padding:0 7px; border-radius:10px; font-size:11px; background:#22303d; color:var(--dim); margin-inline-end:3px; }
+  .pill.ok { background:#1d3a2a; color:var(--green); } .pill.bad { background:#3d2020; color:var(--red); } .pill.wait { background:#3b3020; color:var(--orange); }
+  .legend { display:flex; gap:12px; font-size:12px; color:var(--dim); margin-bottom:6px; } .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-inline-end:4px; vertical-align:-1px; }
+  svg text { fill:var(--dim); font-size:10px; }
+  .progress { height:16px; background:#0e151c; border-radius:8px; overflow:hidden; margin:6px 0; } .progress div { height:100%; background:linear-gradient(90deg, var(--teal), var(--green)); }
+  .search { margin-bottom:8px; width:100%; }
+  .comment { white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎸 ChordEar – <span>סטטיסטיקת שירים</span></h1>
+  <div class="meta" id="meta"></div>
+  <div class="filters">
+    <select id="f-days" title="תקופה">
+      <option value="1">24 שעות</option><option value="7">7 ימים</option><option value="30" selected>30 יום</option><option value="90">90 יום</option><option value="0">הכול</option>
+    </select>
+    <select id="f-lang" title="שפת השיר"><option value="all">כל השפות</option><option value="he">עברית</option><option value="en">אנגלית</option></select>
+    <select id="f-list" title="מקור השיר ברשימה"><option value="all">כל השירים</option><option value="seed">רשימת 1500 המקורית</option><option value="user">נוספו ע״י משתמשים</option><option value="none">לא ברשימה</option></select>
+  </div>
+</header>
+<nav id="tabs"></nav>
+<main id="app"></main>
+<script>const DATA = /*__DATA__*/null;</script>
+<script>
+'use strict';
+const SITE = { lrclib: 'LRCLIB', tab4u: 'Tab4U', nagnu: 'Nagnu', 'ultimate-guitar': 'Ultimate Guitar', 'e-chords': 'E-Chords', tavimlekulam: 'תווים לכולם', unichord: 'Unichord', tabs4acoustic: 'Tabs4Acoustic' };
+const OUTCOME = { found: 'נמצא', 'not-found': 'לא נמצא', transient: 'תקלה / timeout', 'rate-limited': 'חסימה / עומס', 'format-changed': 'מבנה השתנה', error: 'שגיאה' };
+const ORIGIN = { mic: 'מיקרופון', search: 'חיפוש', surprise: 'תפתיע אותי', recent: 'אחרונים', favorite: 'מועדפים' };
+const LANG = { he: 'עברית', en: 'אנגלית' };
+const LIST = { seed: 'רשימת 1500 המקורית', user: 'נוסף ע״י משתמשים', none: 'לא ברשימה' };
+const LIST_SHORT = { seed: 'מקורית', user: 'ממשתמשים', none: '—' };
+const MODE = { full: 'חיפוש רגיל', quick: 'מילים קודם (מהיר)', 'free-text': 'טקסט חופשי', 'picked-sheet': 'דף אקורדים שנבחר', 'picked-lyrics': 'מילים שנבחרו', 'picked-source': 'אתר שנבחר' };
+const MISSING = { lyrics: 'חסרות מילים', chords: 'חסרים אקורדים', both: 'לא נמצא כלל' };
+const KIND = { song: 'דירוג שיר', general: 'הערה / הצעה', report: 'דיווח בעיה' };
+const STATUS = { ok: 'מאושר', pending: 'ממתין לבדיקה', rejected: 'נפסל' };
+const REASON = { 'few lines with chords': 'מעט שורות עם אקורדים', 'no chords': 'אין אקורדים', 'not synced': 'מילים לא מסונכרנות', 'not found': 'לא נמצא', 'sites busy': 'אתרים עמוסים', 'low rating': 'דירוג נמוך' };
+const RATING = { detection: 'זיהוי', lyrics: 'מילים', sync: 'סנכרון', key: 'סולם', chords: 'אקורדים' };
+const TARGET = 1500;
+const site = (id) => SITE[id] || id;
+
+// ---------- data ----------
+const norm = (s) => String(s || '').normalize('NFKD').replace(/[\u0591-\u05C7]/g, '').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+const songKey = (title, artist) => `${norm(artist)}|${norm(title)}`.slice(0, 300);
+const hebrew = (s) => /[\u0590-\u05FF]/.test(s || '');
+const pool = new Map((DATA.pool || []).map((s) => [songKey(s.title, s.artist), s]));
+const listOf = (k) => { const p = pool.get(k); return !p ? 'none' : p.origin === 'seed' ? 'seed' : 'user'; };
+
+const ALL = (DATA.events || []).map((e) => {
+  const x = { ...e, time: Date.parse(e.t) };
+  if (e.k === 'fb' && typeof e.song === 'string') {
+    const i = e.song.indexOf(' – ');
+    if (i > 0) { x.artist = e.song.slice(0, i); x.title = e.song.slice(i + 3); }
+  }
+  if (x.title) {
+    x.key = songKey(x.title, x.artist);
+    x.list = listOf(x.key);
+    x.lang = x.lang || (hebrew(`${x.title} ${x.artist}`) ? 'he' : 'en');
+  }
+  return x;
+});
+// A song view may be reported twice (app sent to the background, then left): keep the latest.
+const usageById = new Map();
+for (const e of ALL) if (e.k === 'usage') { const prev = usageById.get(e.sid); if (!prev || e.openMs >= prev.openMs) usageById.set(e.sid, e); }
+const EVENTS = ALL.filter((e) => e.k !== 'usage' || usageById.get(e.sid) === e);
+// Genre per song: the recognizer (Shazam) or the store search (iTunes) named it in some event.
+const genreOf = new Map();
+for (const e of EVENTS) if (e.genre && e.key && !genreOf.has(e.key)) genreOf.set(e.key, e.genre);
+const firstStatSong = Math.min(...EVENTS.filter((e) => e.k === 'song').map((e) => e.time), Infinity);
+
+// ---------- helpers ----------
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const count = (list, f) => { const m = new Map(); for (const x of list) { const ks = [].concat(f(x)); for (const k of ks) if (k !== undefined && k !== null && k !== '') m.set(k, (m.get(k) || 0) + 1); } return [...m].sort((a, b) => b[1] - a[1]); };
+const sum = (list, f) => list.reduce((s, x) => s + (f(x) || 0), 0);
+const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '–');
+const quant = (values, q) => { const v = values.filter((x) => typeof x === 'number').sort((a, b) => a - b); if (!v.length) return null; return v[Math.min(v.length - 1, Math.floor(q * v.length))]; };
+const secs = (ms) => (ms == null ? '–' : ms < 10_000 ? `${(ms / 1000).toFixed(1)} ש׳` : `${Math.round(ms / 1000)} ש׳`);
+const dur = (ms) => { if (ms == null) return '–'; const s = Math.round(ms / 1000); if (s < 60) return `${s} ש׳`; const m = Math.floor(s / 60); if (m < 60) return `${m}:${String(s % 60).padStart(2, '0')} דק׳`; return `${(m / 60).toFixed(1)} שע׳`; };
+const num = (n) => (n == null ? '–' : Number(n).toLocaleString('he-IL'));
+const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const when = (t) => new Date(t).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' });
+const progress = (e) => (e.lines > 1 ? Math.min(1, e.maxLine / (e.lines - 1)) : e.playedMs > 0 ? 1 : 0);
+
+function card(title, body, { wide = false, note = '' } = {}) {
+  return `<section class="card${wide ? ' wide' : ''}"><h2>${esc(title)}</h2>${note ? `<div class="note">${esc(note)}</div>` : ''}${body}</section>`;
+}
+function kpis(items) {
+  return `<div class="kpis">${items.map(([label, value, sub]) => `<div class="kpi"><b>${value}</b><span>${esc(label)}</span>${sub ? `<i>${esc(sub)}</i>` : ''}</div>`).join('')}</div>`;
+}
+function bars(entries, { total, color, fmt, limit = 12 } = {}) {
+  if (!entries.length) return '<div class="empty">אין נתונים</div>';
+  const top = entries.slice(0, limit);
+  const max = Math.max(...top.map((e) => e[1]));
+  const all = total ?? sum(entries, (e) => e[1]);
+  return top.map(([label, value, c]) => `<div class="bar"><span class="label" title="${esc(label)}">${esc(label)}</span><span class="track"><span class="fill" style="display:block;width:${max ? (value / max) * 100 : 0}%;background:${c || color || 'var(--teal)'}"></span></span><span class="val">${fmt ? fmt(value) : `${num(value)} · ${pct(value, all)}`}</span></div>`).join('') + (entries.length > limit ? `<div class="note">ועוד ${entries.length - limit}…</div>` : '');
+}
+function buckets(values, edges, label) {
+  const out = edges.map((edge, i) => [label(i, edges), 0]);
+  out.push([label(edges.length, edges), 0]);
+  for (const v of values) { let i = edges.findIndex((edge) => v < edge); if (i < 0) i = edges.length; out[i][1]++; }
+  return out;
+}
+/** Columns per day; series: [[name, color, (event) => boolean]]. */
+function daily(list, series, days) {
+  if (!list.length) return '<div class="empty">אין נתונים</div>';
+  const end = Date.now();
+  const first = Math.min(...list.map((e) => e.time));
+  const span = Math.max(1, Math.min(days || 3650, Math.ceil((end - first) / 86_400_000) + 1));
+  const keys = []; for (let i = span - 1; i >= 0; i--) keys.push(day(end - i * 86_400_000));
+  const rows = keys.map((k) => series.map(([, , f]) => list.filter((e) => day(e.time) === k && f(e)).length));
+  const max = Math.max(1, ...rows.map((r) => r.reduce((a, b) => a + b, 0)));
+  const w = 760, h = 150, pad = 18, bw = (w - pad) / keys.length;
+  const cols = rows.map((r, i) => { let y = h - pad; return r.map((v, j) => { const bh = ((h - pad - 6) * v) / max; y -= bh; return v ? `<rect x="${pad + i * bw + 1}" y="${y}" width="${Math.max(1, bw - 2)}" height="${bh}" fill="${series[j][1]}"><title>${keys[i]} · ${series[j][0]}: ${v}</title></rect>` : ''; }).join(''); }).join('');
+  const step = Math.ceil(keys.length / 10);
+  const labels = keys.map((k, i) => (i % step === 0 ? `<text x="${pad + i * bw + bw / 2}" y="${h - 4}" text-anchor="middle">${k.slice(5)}</text>` : '')).join('');
+  const legend = `<div class="legend">${series.map(([name, color]) => `<span><i style="background:${color}"></i>${esc(name)}</span>`).join('')}</div>`;
+  return `${legend}<svg viewBox="0 0 ${w} ${h}" width="100%" style="direction:ltr"><text x="0" y="10">${max}</text>${cols}${labels}</svg>`;
+}
+let tableId = 0;
+const tables = new Map();
+/** columns: [label, (row) => value, { num, fmt, html }] */
+function table(columns, rows, { limit = 200, search = false, sort = 0, desc = true } = {}) {
+  if (!rows.length) return '<div class="empty">אין נתונים</div>';
+  const id = `t${++tableId}`;
+  tables.set(id, { columns, rows, limit, sortCol: sort, desc, q: '' });
+  return `${search ? `<input type="search" class="search" placeholder="סינון…" data-table="${id}">` : ''}<div class="scroll" id="${id}">${tableHtml(id)}</div>`;
+}
+function tableHtml(id) {
+  const t = tables.get(id);
+  const [, get] = t.columns[t.sortCol];
+  let rows = t.q ? t.rows.filter((r) => t.columns.some(([, g]) => String(g(r) ?? '').toLowerCase().includes(t.q))) : t.rows.slice();
+  rows.sort((a, b) => { const x = get(a), y = get(b); const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? ''), 'he'); return t.desc ? -c : c; });
+  const head = t.columns.map(([label, , o = {}], i) => `<th data-table="${id}" data-col="${i}" class="${o.num ? 'num ' : ''}${i === t.sortCol ? `sorted${t.desc ? '' : ' asc'}` : ''}">${esc(label)}</th>`).join('');
+  const body = rows.slice(0, t.limit).map((r) => `<tr>${t.columns.map(([, g, o = {}]) => { const v = g(r); return `<td class="${o.num ? 'num' : ''}${o.cls ? ` ${o.cls}` : ''}">${o.html ? o.html(r) : esc(o.fmt ? o.fmt(v, r) : v ?? '')}</td>`; }).join('')}</tr>`).join('');
+  return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${rows.length > t.limit ? `<div class="note">מוצגות ${t.limit} מתוך ${rows.length}</div>` : ''}`;
+}
+document.addEventListener('click', (ev) => {
+  const th = ev.target.closest('th[data-table]'); if (!th) return;
+  const t = tables.get(th.dataset.table); const col = Number(th.dataset.col);
+  t.desc = t.sortCol === col ? !t.desc : true; t.sortCol = col;
+  document.getElementById(th.dataset.table).innerHTML = tableHtml(th.dataset.table);
+});
+document.addEventListener('input', (ev) => {
+  const id = ev.target.dataset?.table; if (!id) return;
+  tables.get(id).q = ev.target.value.trim().toLowerCase();
+  document.getElementById(id).innerHTML = tableHtml(id);
+});
+
+// ---------- filters ----------
+const state = { days: 30, lang: 'all', list: 'all', tab: location.hash.slice(1) || 'overview' };
+function filtered() {
+  const from = state.days ? Date.now() - state.days * 86_400_000 : 0;
+  return EVENTS.filter((e) => e.time >= from && (state.lang === 'all' || !e.title || e.lang === state.lang) && (state.list === 'all' || !e.title || e.list === state.list));
+}
+const of = (list, k) => list.filter((e) => e.k === k);
+
+// ---------- tabs ----------
+const TABS = [
+  ['overview', 'סקירה'],
+  ['download', 'הורדה ומקורות'],
+  ['usage', 'שימוש'],
+  ['songs', 'שירים'],
+  ['pool', 'רשימת 1500'],
+];
+
+function overview(ev) {
+  const songs = of(ev, 'song').filter((e) => e.mode !== 'quick');
+  const usage = of(ev, 'usage');
+  const rec = of(ev, 'rec');
+  const fb = of(ev, 'fb');
+  const complete = songs.filter((e) => e.found && !e.missing);
+  const fresh = songs.filter((e) => e.cached === false);
+  return [
+    card('תמונת מצב', kpis([
+      ['חיפושי שיר (הורדות)', num(songs.length), `${num(new Set(songs.map((e) => e.key)).size)} שירים שונים`],
+      ['נמצאו מילים + אקורדים', pct(complete.length, songs.length), `${num(complete.length)} חיפושים`],
+      ['נענו מהמטמון', pct(songs.filter((e) => e.cached).length, songs.length)],
+      ['זמן הורדה (חציון)', secs(quant(fresh.map((e) => e.ms), 0.5)), `90%: ${secs(quant(fresh.map((e) => e.ms), 0.9))} · בלי מטמון`],
+      ['צפיות בשירים', num(usage.length), `${num(new Set(usage.map((e) => e.device)).size)} מכשירים`],
+      ['זמן נגינה כולל', dur(sum(usage, (e) => e.playedMs)), `ממוצע לצפייה: ${dur(usage.length ? sum(usage, (e) => e.playedMs) / usage.length : null)}`],
+      ['זיהויים במיקרופון', num(rec.length), `הצלחה: ${pct(rec.filter((e) => e.found).length, rec.length)}`],
+      ['משובים ודיווחים', num(fb.length), `${num(fb.filter((e) => e.comment).length)} עם הערה`],
+      ['רשימת השירים', `${num((DATA.pool || []).length)} מתוך ${num(TARGET)}`, `${num((DATA.pool || []).filter((s) => s.status === 'ok').length)} מאושרים`],
+    ]), { wide: true }),
+    card('פעילות לפי יום', daily([...songs, ...usage, ...rec], [['חיפושי שיר', 'var(--blue)', (e) => e.k === 'song'], ['צפיות', 'var(--teal)', (e) => e.k === 'usage'], ['זיהויים במיקרופון', 'var(--violet)', (e) => e.k === 'rec']], state.days), { wide: true }),
+    card('צפיות לפי שפה', bars(count(usage, (e) => LANG[e.lang]))),
+    card('צפיות לפי מקור השיר', bars(count(usage, (e) => LIST[e.list]))),
+    card('צפיות לפי דרך הפתיחה', bars(count(usage, (e) => (e.surprise ? ORIGIN.surprise : ORIGIN[e.origin])))),
+  ].join('');
+}
+
+function siteTable(songs, field) {
+  const m = new Map();
+  for (const e of songs) for (const s of e[field] || []) {
+    const [id, outcome] = s.split(':');
+    const row = m.get(id) || { id, tries: 0 };
+    row.tries++; row[outcome] = (row[outcome] || 0) + 1; m.set(id, row);
+  }
+  const rows = [...m.values()];
+  const cols = [['אתר', (r) => site(r.id)], ['ניסיונות', (r) => r.tries, { num: true }]];
+  for (const [k, label] of Object.entries(OUTCOME)) if (rows.some((r) => r[k])) cols.push([label, (r) => r[k] || 0, { num: true }]);
+  cols.push(['הצלחה', (r) => (r.found || 0) / r.tries, { num: true, fmt: (v) => `${Math.round(v * 100)}%` }]);
+  return table(cols, rows, { sort: 1 });
+}
+
+function download(ev) {
+  const all = of(ev, 'song');
+  const songs = all.filter((e) => e.mode !== 'quick');
+  const fresh = songs.filter((e) => e.cached === false);
+  const found = songs.filter((e) => e.found);
+  const missing = songs.filter((e) => e.missing);
+  const rec = of(ev, 'rec');
+  const timeEdges = [1000, 3000, 6000, 10_000, 20_000];
+  const timeLabel = (i, e) => (i === 0 ? `עד ${e[0] / 1000} ש׳` : i === e.length ? `מעל ${e[e.length - 1] / 1000} ש׳` : `${e[i - 1] / 1000}–${e[i] / 1000} ש׳`);
+  const byMode = count(all, (e) => e.mode).map(([mode]) => { const l = all.filter((e) => e.mode === mode); const f = l.filter((e) => e.cached === false); return { mode, n: l.length, found: l.filter((e) => e.found).length, complete: l.filter((e) => e.found && !e.missing).length, cached: l.filter((e) => e.cached).length, med: quant(f.map((e) => e.ms), 0.5), p90: quant(f.map((e) => e.ms), 0.9) }; });
+  const problemSongs = [...missing.reduce((m, e) => { const r = m.get(e.key) || { title: e.title, artist: e.artist, lang: e.lang, list: e.list, n: 0, kinds: new Set(), last: 0, sites: new Set() }; r.n++; r.kinds.add(e.missing); r.last = Math.max(r.last, e.time); (e.unavailable || []).forEach((s) => r.sites.add(site(s))); m.set(e.key, r); return m; }, new Map()).values()];
+  // Before `stat song` existed, the server only logged incomplete songs.
+  const legacy = of(ev, 'inc').filter((e) => e.time < firstStatSong);
+  const blocks = of(ev, 'block');
+  return [
+    card('הורדות – סיכום', kpis([
+      ['חיפושי שיר', num(songs.length), `+ ${num(all.length - songs.length)} בקשות "מילים קודם"`],
+      ['נמצא משהו', pct(found.length, songs.length)],
+      ['מילים + אקורדים', pct(songs.filter((e) => e.found && !e.missing).length, songs.length)],
+      ['חסרות מילים', num(missing.filter((e) => e.missing === 'lyrics').length)],
+      ['חסרים אקורדים', num(missing.filter((e) => e.missing === 'chords').length)],
+      ['לא נמצא כלל', num(missing.filter((e) => e.missing === 'both').length)],
+      ['מהמטמון', pct(songs.filter((e) => e.cached).length, songs.length), 'שיר שלם שנשמר ב-30 הימים האחרונים'],
+      ['זמן (חציון / 90%)', `${secs(quant(fresh.map((e) => e.ms), 0.5))}`, `90%: ${secs(quant(fresh.map((e) => e.ms), 0.9))} · בלי מטמון`],
+      ['מילים מסונכרנות', pct(found.filter((e) => e.synced).length, found.length)],
+    ]), { wide: true }),
+    card('הורדות לפי יום', daily(songs, [['מלא', 'var(--green)', (e) => e.found && !e.missing], ['חלקי', 'var(--orange)', (e) => e.found && e.missing], ['לא נמצא', 'var(--red)', (e) => !e.found]], state.days), { wide: true }),
+    card('מקור המילים', bars(count(songs.filter((e) => e.found), (e) => (e.lyrics ? site(e.lyrics) : 'ללא מילים')))),
+    card('מקור האקורדים', bars(count(songs.filter((e) => e.found), (e) => (e.chords ? site(e.chords) : 'ללא אקורדים')))),
+    card('זמן הורדה', bars(buckets(fresh.map((e) => e.ms), timeEdges, timeLabel), { color: 'var(--blue)', limit: 20 }), { note: 'רק חיפושים שלא נענו מהמטמון' }),
+    card('בעיות', bars(count(missing, (e) => MISSING[e.missing]), { total: songs.length, color: 'var(--red)' }), { note: 'אחוז מכלל חיפושי השיר' }),
+    card('מקור השיר ברשימה', bars(count(songs, (e) => LIST[e.list]))),
+    card('אתרי אקורדים – מה ענה כל אתר', siteTable(fresh, 'chordsTried'), { wide: true, note: 'כל ניסיון של אתר בחיפוש שלא נענה מהמטמון. אתר חסום או בהמתנה לא נשאל ולא נספר.' }),
+    card('אתרי מילים', siteTable(fresh, 'lyricsTried')),
+    card('אתרים שלא ענו (כשלא נמצאו אקורדים)', bars(count(songs, (e) => (e.unavailable || []).map(site)), { color: 'var(--orange)' })),
+    card('לפי סוג חיפוש', table([
+      ['סוג', (r) => MODE[r.mode] || r.mode], ['בקשות', (r) => r.n, { num: true }], ['נמצא', (r) => r.found / r.n, { num: true, fmt: (v) => `${Math.round(v * 100)}%` }],
+      ['מלא', (r) => r.complete / r.n, { num: true, fmt: (v) => `${Math.round(v * 100)}%` }], ['מטמון', (r) => r.cached / r.n, { num: true, fmt: (v) => `${Math.round(v * 100)}%` }],
+      ['חציון', (r) => r.med, { num: true, fmt: secs }], ['90%', (r) => r.p90, { num: true, fmt: secs }],
+    ], byMode, { sort: 1 }), { wide: true }),
+    card('שירים עם בעיות', table([
+      ['שיר', (r) => r.title], ['אמן', (r) => r.artist], ['שפה', (r) => LANG[r.lang]], ['ברשימה', (r) => LIST[r.list]], ['פעמים', (r) => r.n, { num: true }],
+      ['מה חסר', (r) => [...r.kinds].map((k) => MISSING[k]).join(', ')], ['אתרים שלא ענו', (r) => [...r.sites].join(', ')], ['לאחרונה', (r) => r.last, { num: true, fmt: when }],
+    ], problemSongs, { search: true, sort: 4 }), { wide: true }),
+    legacy.length ? card('שירים חסרים לפני תחילת המדידה', table([['שיר', (r) => r.title], ['אמן', (r) => r.artist], ['מתי', (r) => r.time, { num: true, fmt: when }]], legacy, { sort: 2 }), { wide: true, note: 'מהלוג "song incomplete" (לפני שנוספה מדידת ההורדות)' }) : '',
+    card('זיהוי במיקרופון', kpis([
+      ['ניסיונות זיהוי', num(rec.length)], ['זוהה שיר', pct(rec.filter((e) => e.found).length, rec.length)],
+      ['קטעים שקטים (לא זוהה)', num(rec.filter((e) => !e.found && typeof e.rms === 'number' && e.rms < 0.01).length)],
+    ]) + bars(count(rec.filter((e) => e.found), (e) => e.provider || e.attempts?.find((a) => a.outcome === 'found')?.recognizerId || '?'))),
+    card('אתרים שסומנו כחוסמים', blocks.length ? table([['אתר', (r) => site(r.id)], ['מתי', (r) => r.time, { num: true, fmt: when }], ['סיבה', (r) => r.reason || r.detail || '']], blocks, { sort: 1 }) : '<div class="empty">לא סומן אתר בתקופה</div>'),
+  ].join('');
+}
+
+function usage(ev) {
+  const u = of(ev, 'usage');
+  const fb = of(ev, 'fb');
+  const openEdges = [30_000, 60_000, 120_000, 240_000, 480_000];
+  const minLabel = (i, e) => { const m = (ms) => (ms < 60_000 ? `${ms / 1000} ש׳` : `${ms / 60_000} דק׳`); return i === 0 ? `עד ${m(e[0])}` : i === e.length ? `מעל ${m(e[e.length - 1])}` : `${m(e[i - 1])}–${m(e[i])}`; };
+  const played = u.filter((e) => e.playedMs > 0);
+  const ratingRows = Object.entries(RATING).map(([k, label]) => { const v = fb.map((e) => e.ratings?.[k]).filter((x) => typeof x === 'number'); return [label, v.length ? sum(v, (x) => x) / v.length : 0, v.length]; }).filter((r) => r[2]);
+  return [
+    card('שימוש – סיכום', kpis([
+      ['צפיות בשירים', num(u.length), 'פתיחה של 3 שניות ומעלה'],
+      ['מכשירים', num(new Set(u.map((e) => e.device)).size), 'מזהה אקראי, לא אישי'],
+      ['זמן פתוח (חציון)', dur(quant(u.map((e) => e.openMs), 0.5)), `ממוצע: ${dur(u.length ? sum(u, (e) => e.openMs) / u.length : null)}`],
+      ['זמן נגינה (חציון)', dur(quant(played.map((e) => e.playedMs), 0.5)), `${pct(played.length, u.length)} מהצפיות התנגנו`],
+      ['הגיעו לסוף השיר', pct(u.filter((e) => progress(e) >= 0.9).length, u.length), 'לפחות 90% מהשורות'],
+      ['דירגו', pct(u.filter((e) => e.rated).length, u.length)],
+      ['ניגנו עם סרטון', pct(u.filter((e) => e.video).length, u.length)],
+      ['החליפו מקור אקורדים', pct(u.filter((e) => e.sourceChanges > 0).length, u.length)],
+    ]), { wide: true }),
+    card('צפיות לפי יום', daily(u, [['התנגן', 'var(--teal)', (e) => e.playedMs > 0], ['רק נפתח', 'var(--dim)', (e) => !(e.playedMs > 0)]], state.days), { wide: true }),
+    card('כמה זמן השיר היה פתוח', bars(buckets(u.map((e) => e.openMs), openEdges, minLabel), { limit: 20 })),
+    card('כמה זמן התנגן', bars(buckets(played.map((e) => e.playedMs), openEdges, minLabel), { limit: 20, color: 'var(--green)' })),
+    card('עד איפה הגיעו בשיר', bars(buckets(u.map((e) => progress(e) * 100), [10, 25, 50, 75, 90], (i, e) => (i === 0 ? `עד ${e[0]}%` : i === e.length ? `${e[e.length - 1]}% ומעלה` : `${e[i - 1]}–${e[i]}%`)), { limit: 20, color: 'var(--violet)' })),
+    card('איך נפתח השיר', bars(count(u, (e) => (e.surprise ? ORIGIN.surprise : ORIGIN[e.origin])))),
+    card('פעולות בשיר', bars([
+      ['דירוג', u.filter((e) => e.rated).length], ['סרטון', u.filter((e) => e.video).length], ['החלפת מקור אקורדים', u.filter((e) => e.sourceChanges > 0).length],
+      ['סנכרון מחדש במיקרופון', u.filter((e) => e.resyncs > 0).length], ['יצירת אקורדים מהשמע', u.filter((e) => e.generated).length], ['מילים קודם, אקורדים אחר כך', u.filter((e) => e.chordsPending).length],
+    ].sort((a, b) => b[1] - a[1]), { total: u.length })),
+    card('מכשירים', bars([...count(u, (e) => (e.mobile ? 'נייד' : 'מחשב')), ...count(u, (e) => (e.standalone ? 'אפליקציה מותקנת' : null))], { total: u.length })),
+    card('שפת הממשק', bars(count(u, (e) => (e.uiLang ? e.uiLang.slice(0, 2) : '?')))),
+    card('גרסת האפליקציה', bars(count(u, (e) => e.version || '?'))),
+    card('משובים ודיווחים', bars(count(fb, (e) => (e.kind === 'general' && e.category ? `${KIND.general} · ${e.category}` : KIND[e.kind] || e.kind)))),
+    card('דירוג ממוצע (1–5)', bars(ratingRows.map(([l, v, n]) => [`${l} (${n})`, v]), { fmt: (v) => v.toFixed(2), color: 'var(--orange)' })),
+    card('הערות אחרונות', table([
+      ['מתי', (r) => r.time, { num: true, fmt: when }], ['סוג', (r) => KIND[r.kind] || r.kind], ['שיר', (r) => r.song || ''], ['הערה', (r) => r.comment, { cls: 'comment' }],
+    ], fb.filter((e) => e.comment), { search: true, limit: 100 }), { wide: true }),
+  ].join('');
+}
+
+function songs(ev) {
+  const lookups = of(ev, 'song').filter((e) => e.mode !== 'quick');
+  const u = of(ev, 'usage');
+  const fb = of(ev, 'fb');
+  const rows = new Map();
+  const row = (e) => { let r = rows.get(e.key); if (!r) { r = { key: e.key, title: e.title, artist: e.artist, lang: e.lang, list: e.list, lookups: 0, complete: 0, views: 0, devices: new Set(), playedMs: 0, progress: 0, ratings: [], chords: new Map() }; rows.set(e.key, r); } return r; };
+  for (const e of lookups) { const r = row(e); r.lookups++; if (e.found && !e.missing) r.complete++; if (e.chords) r.chords.set(e.chords, (r.chords.get(e.chords) || 0) + 1); }
+  for (const e of u) { const r = row(e); r.views++; r.devices.add(e.device); r.playedMs += e.playedMs; r.progress += progress(e); }
+  for (const e of fb) if (e.key && e.ratings) { const v = Object.values(e.ratings).filter((x) => typeof x === 'number'); if (v.length) row(e).ratings.push(sum(v, (x) => x) / v.length); }
+  const list = [...rows.values()].map((r) => ({ ...r, genre: genreOf.get(r.key) || '', rating: r.ratings.length ? sum(r.ratings, (x) => x) / r.ratings.length : null, avgProgress: r.views ? r.progress / r.views : null, source: [...r.chords].sort((a, b) => b[1] - a[1])[0]?.[0] }));
+  const artists = [...list.reduce((m, r) => { const a = m.get(r.artist) || { artist: r.artist, lang: r.lang, songs: 0, views: 0, lookups: 0, playedMs: 0 }; a.songs++; a.views += r.views; a.lookups += r.lookups; a.playedMs += r.playedMs; m.set(r.artist, a); return m; }, new Map()).values()];
+  return [
+    card('שירים – סיכום', kpis([
+      ['שירים שונים', num(list.length)], ['שירים שנוגנו', num(list.filter((r) => r.playedMs > 0).length)], ['אמנים', num(artists.length)],
+      ['עם ז׳אנר ידוע', pct(list.filter((r) => r.genre).length, list.length), 'מ-Shazam או מחיפוש iTunes'],
+    ]), { wide: true }),
+    card('לפי שפה (צפיות)', bars(count(u, (e) => LANG[e.lang]))),
+    card('לפי שפה (חיפושים)', bars(count(lookups, (e) => LANG[e.lang]))),
+    card('לפי ז׳אנר (צפיות)', bars(count(u, (e) => genreOf.get(e.key) || 'לא ידוע'))),
+    card('לפי מקור ברשימה (שירים)', bars(count(list, (r) => LIST[r.list]))),
+    card('אמנים מובילים', table([
+      ['אמן', (r) => r.artist], ['שפה', (r) => LANG[r.lang]], ['שירים', (r) => r.songs, { num: true }], ['צפיות', (r) => r.views, { num: true }], ['חיפושים', (r) => r.lookups, { num: true }], ['נוגן', (r) => r.playedMs, { num: true, fmt: dur }],
+    ], artists, { search: true, sort: 3, limit: 100 }), { wide: true }),
+    card('כל השירים', table([
+      ['שיר', (r) => r.title], ['אמן', (r) => r.artist], ['שפה', (r) => LANG[r.lang]], ['ז׳אנר', (r) => r.genre], ['ברשימה', (r) => LIST_SHORT[r.list]],
+      ['חיפושים', (r) => r.lookups, { num: true }], ['מלא', (r) => (r.lookups ? r.complete / r.lookups : null), { num: true, fmt: (v) => (v == null ? '–' : `${Math.round(v * 100)}%`) }],
+      ['אקורדים מאתר', (r) => site(r.source || '')], ['צפיות', (r) => r.views, { num: true }], ['מכשירים', (r) => r.devices.size, { num: true }], ['נוגן', (r) => r.playedMs, { num: true, fmt: dur }],
+      ['הגיעו עד', (r) => r.avgProgress, { num: true, fmt: (v) => (v == null ? '–' : `${Math.round(v * 100)}%`) }], ['דירוג', (r) => r.rating, { num: true, fmt: (v) => (v == null ? '–' : v.toFixed(1)) }],
+    ], list, { search: true, sort: 8, limit: 300 }), { wide: true }),
+  ].join('');
+}
+
+function poolTab(ev) {
+  const all = DATA.pool || [];
+  const p = state.lang === 'all' ? all : all.filter((s) => s.lang === state.lang);
+  const u = of(ev, 'usage');
+  const played = new Map(); for (const e of u) played.set(e.key, (played.get(e.key) || 0) + 1);
+  const userAdded = p.filter((s) => s.origin === 'played');
+  const statusRows = ['he', 'en'].map((lang) => { const l = p.filter((s) => s.lang === lang); return { lang, total: l.length, ok: l.filter((s) => s.status === 'ok').length, pending: l.filter((s) => s.status === 'pending').length, rejected: l.filter((s) => s.status === 'rejected').length, seed: l.filter((s) => s.origin === 'seed').length, user: l.filter((s) => s.origin === 'played').length }; }).filter((r) => r.total);
+  const rated = p.filter((s) => s.ratings);
+  const pill = (s) => `<span class="pill ${s.status === 'ok' ? 'ok' : s.status === 'rejected' ? 'bad' : 'wait'}">${esc(STATUS[s.status] || s.status)}</span>`;
+  const avg = (r) => (r && r.count ? r.sum / r.count : null);
+  return [
+    card('רשימת "תפתיע אותי"', `${kpis([
+      ['שירים ברשימה', `${num(p.length)} מתוך ${num(TARGET)}`, `חסרים ${num(Math.max(0, TARGET - p.length))}`],
+      ['מאושרים', num(p.filter((s) => s.status === 'ok').length)], ['ממתינים לבדיקה', num(p.filter((s) => s.status === 'pending').length)],
+      ['נפסלו', num(p.filter((s) => s.status === 'rejected').length)], ['נוספו ע״י משתמשים', num(userAdded.length), 'שירים שנוגנו והיו טובים'],
+      ['שירי הרשימה שנוגנו', num(p.filter((s) => played.has(songKey(s.title, s.artist))).length), 'בתקופה שנבחרה'],
+    ])}<div class="progress"><div style="width:${Math.min(100, (p.length / TARGET) * 100)}%"></div></div><div class="note">מקור: ${esc(DATA.poolFrom || '')} (גיבוי יומי של הרשימה, ללא קריאה מ-Firestore)</div>`, { wide: true }),
+    card('מצב לפי שפה', table([
+      ['שפה', (r) => LANG[r.lang]], ['סה״כ', (r) => r.total, { num: true }], ['מאושרים', (r) => r.ok, { num: true }], ['ממתינים', (r) => r.pending, { num: true }], ['נפסלו', (r) => r.rejected, { num: true }], ['מקורית', (r) => r.seed, { num: true }], ['ממשתמשים', (r) => r.user, { num: true }],
+    ], statusRows, { sort: 1 })),
+    card('סיבות פסילה', bars(count(p.filter((s) => s.status === 'rejected'), (s) => REASON[s.reason] || s.reason || '?'), { color: 'var(--red)' })),
+    card('מקור השירים', bars(count(p, (s) => (s.origin === 'seed' ? LIST.seed : LIST.user)))),
+    card('שירים שנוספו ע״י משתמשים לפי יום', daily(userAdded.filter((s) => s.checkedAt).map((s) => ({ time: s.checkedAt })), [['נוספו', 'var(--violet)', () => true]], state.days), { wide: true, note: 'לפי מועד ההוספה (קיים לשירים שהוחלט עליהם מאז שנוסף התאריך לגיבוי)' }),
+    card('הרשימה המלאה', table([
+      ['שיר', (s) => s.title], ['אמן', (s) => s.artist], ['שפה', (s) => LANG[s.lang]], ['ז׳אנר', (s) => genreOf.get(songKey(s.title, s.artist)) || ''],
+      ['מצב', (s) => STATUS[s.status] || s.status, { html: pill }], ['מקור', (s) => (s.origin === 'seed' ? 'מקורית' : 'משתמשים')], ['סיבה', (s) => REASON[s.reason] || s.reason || ''],
+      ['צפיות', (s) => played.get(songKey(s.title, s.artist)) || 0, { num: true }],
+      ['דירוג מילים', (s) => avg(s.ratings?.lyrics), { num: true, fmt: (v) => (v == null ? '' : v.toFixed(1)) }], ['דירוג אקורדים', (s) => avg(s.ratings?.chords), { num: true, fmt: (v) => (v == null ? '' : v.toFixed(1)) }],
+    ], p, { search: true, sort: 7, limit: 2000 }), { wide: true, note: rated.length ? `${rated.length} שירים דורגו` : '' }),
+  ].join('');
+}
+
+const RENDER = { overview, download, usage, songs, pool: poolTab };
+function render() {
+  tables.clear();
+  $('#tabs').innerHTML = TABS.map(([id, label]) => `<button type="button" data-tab="${id}" class="${id === state.tab ? 'on' : ''}">${esc(label)}</button>`).join('');
+  $('#app').innerHTML = (RENDER[state.tab] || overview)(filtered());
+}
+$('#tabs').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-tab]'); if (!b) return; state.tab = b.dataset.tab; history.replaceState(null, '', `#${state.tab}`); render(); });
+window.addEventListener('hashchange', () => { state.tab = location.hash.slice(1) || 'overview'; render(); });
+for (const [id, keyName] of [['#f-days', 'days'], ['#f-lang', 'lang'], ['#f-list', 'list']]) {
+  $(id).addEventListener('change', (ev) => { state[keyName] = keyName === 'days' ? Number(ev.target.value) : ev.target.value; render(); });
+}
+const times = ALL.map((e) => e.time).filter(Number.isFinite);
+$('#meta').textContent = `נוצר ${when(Date.parse(DATA.generatedAt))} · ${num(ALL.length)} אירועים${times.length ? ` · ${when(Math.min(...times))} – ${when(Math.max(...times))}` : ''}`;
+render();
+</script>
+</body>
+</html>

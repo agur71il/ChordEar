@@ -50,9 +50,11 @@ Live: **https://chordear.web.app** · Repo: https://github.com/agur71il/ChordEar
 │  /api/video      → YouTube (Data API v3 if key, else results page)                │
 │  /api/surprise   → 5 random checked songs from the `surprise` pool                │
 │  /api/feedback   → ratings, comments, problem reports (validated) + metadata      │
+│  /api/stats      → the app's anonymous usage report of a song view: log only      │
 │ per-IP rate limits · SSRF-checked source URLs · per-host outbound limits ·        │
 │ chord-site circuit breaker → `blockedSites` marks (a blocking site is skipped)    │
 │ songs served without lyrics / chords → automatic `feedback` report                │
+│ statistics → Cloud Logging only (`stat song` per lookup, `stat usage` per view)   │
 └──────────────────────────────────┬────────────────────────────────────────────────┘
                                    ▼
    Firestore: `songs` (30-day cache) · `videos` (30-day cache) · `feedback` (ratings, comments, reports, auto
@@ -70,6 +72,11 @@ Deploy: every push to `main` → GitHub Actions (`ci.yml`: `npm run check` + one
 Firebase (in use); else `VERCEL_TOKEN` → Vercel backend; else demo-only site. Optional secrets
 `YOUTUBE_API_KEY` / `AUDD_API_TOKEN` → `functions/.env.chordear` at deploy. Blaze plan with a $1 budget alert.
 `surprise-backup.yml` (daily) commits the Surprise-me pool to `data/surprise-pool.json` when it changes.
+
+Statistics (developer only): `npm run stats:dashboard` reads the function's statistics log through the Logging API
+(only the new entries, kept in the git-ignored `stats/events.jsonl`) and the pool backup from git, and writes
+`stats/dashboard.html`, with tabs for overview, download & sources, usage, songs and the 1500 list, filtered by
+period, language and list membership. It makes no Firestore reads.
 
 ## Sources (decided by `experiments/DECISIONS.md`)
 

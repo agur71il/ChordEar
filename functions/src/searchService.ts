@@ -22,6 +22,8 @@ export interface SearchResult {
   album?: string;
   durationMs?: number;
   artworkUrl?: string;
+  /** The store's primary genre (iTunes), for the statistics. */
+  genre?: string;
   lang: Lang;
   source: 'itunes' | 'lrclib' | 'surprise' | ChordsSourceId;
   /** What the lyrics / chord sites have for this song. */
@@ -109,6 +111,9 @@ function fromItunes(song: ItunesSong): SearchResult {
     ...(song.collectionName ? { album: song.collectionName } : {}),
     ...(typeof song.trackTimeMillis === 'number' && song.trackTimeMillis > 0 ? { durationMs: song.trackTimeMillis } : {}),
     ...(art ? { artworkUrl: art } : {}),
+    ...(typeof song.primaryGenreName === 'string' && song.primaryGenreName.trim()
+      ? { genre: song.primaryGenreName.trim().slice(0, 40) }
+      : {}),
     lang: detectLang(`${song.trackName} ${song.artistName}`),
     source: 'itunes',
   };

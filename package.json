@@ -21,7 +21,8 @@
     "feedback:report": "node tools/feedback-report.mjs",
     "surprise:export": "node tools/surprise-export.mjs",
     "surprise:status": "node tools/surprise-status.mjs",
-    "sites:status": "node tools/sites-status.mjs"
+    "sites:status": "node tools/sites-status.mjs",
+    "stats:dashboard": "node tools/stats-dashboard.mjs"
   },
   "devDependencies": {
     "vitest": "^4.0.0"
