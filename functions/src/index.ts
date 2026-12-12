@@ -15,7 +15,7 @@ import { createVideoListService, createVideoService } from './videoService';
 import { BlockList } from './blockedSites';
 import { encodeJson } from './compress';
 import { STAT_POOL, STAT_VIDEO } from './stats';
-import { addPlayed, addRating, createSurpriseSampler, isGoodForSurprise, poolKey } from './surprisePool';
+import { addRating, createPoolRecorder, createSurpriseSampler } from './surprisePool';
 import { FirestorePoolStore } from './surpriseStore';
 
 let handlers: Handlers | undefined;
@@ -36,7 +36,6 @@ function getHandlers(): Handlers {
     });
     const songDeps = createDefaultSongDeps(cache, blockList);
     const poolStore = new FirestorePoolStore(db);
-    const pooled = new Set<string>();
     // The pool's song list is read once per instance (and every few hours), not on every draw.
     const surprise = createSurpriseSampler({ store: poolStore });
     const videoList = createVideoListService({
@@ -69,18 +68,11 @@ function getHandlers(): Handlers {
       ...createDefaultLimiters(),
       surprise: ({ lang, exclude }) => surprise(lang, 5, exclude),
       // Songs users play join the pool from the data they were served: no extra request to any site.
-      onSongServed: async (song) => {
-        // Only good songs can join; a song served without them (no chords yet, other sheet) may be good next time.
-        if (!isGoodForSurprise(song)) return;
-        const key = poolKey(song.title, song.artist);
-        // One pool write per good song per server instance is enough.
-        if (pooled.has(key)) return;
-        pooled.add(key);
-        if (pooled.size > 5000) pooled.clear();
-        const outcome = await addPlayed({ store: poolStore }, song);
+      onSongServed: createPoolRecorder({
+        store: poolStore,
         // The dashboard sees songs joining the pool from the log at once (the git backup is daily).
-        if (outcome) logger.info(STAT_POOL, { title: song.title, artist: song.artist, lang: song.lang, outcome });
-      },
+        onChange: (song, outcome) => logger.info(STAT_POOL, { title: song.title, artist: song.artist, lang: song.lang, outcome }),
+      }),
       onSongRated: (song, ratings) => addRating({ store: poolStore }, song, ratings),
       // Identified songs served without lyrics or chords (or not found): one document per song per day, counting repeats.
       onSongIncomplete: async (info) => {

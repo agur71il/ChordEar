@@ -54,19 +54,37 @@ export interface PoolStore {
 /** Same key for the same song however it is spelled (case, niqqud, punctuation). */
 export const poolKey = (title: string, artist: string) => `${normalizeText(artist)}|${normalizeText(title)}`.slice(0, 300);
 
-/** Lowest share of lyric lines with chords for a song to be offered. */
-export const MIN_MATCHED_SHARE = 0.7;
+/**
+ * Lowest share of sung lines with chords for a song to be offered. Empty lines (instrumental breaks) and fillers
+ * ("la la la", "oh yeah", "לה לה") don't count: they carry no chords on a sheet. Measured 2026-12-12 on 183 songs:
+ * bad sheets sit at 0–43%, songs users found good at 64% and up (at 70% of all lines, Wonderwall, Hallelujah and
+ * Karma Police were rejected).
+ */
+export const MIN_MATCHED_SHARE = 0.6;
 /** Ratings (1..5) below this average, over at least MIN_RATINGS ratings, take a song out of the pool. */
 export const MIN_AVERAGE_RATING = 2;
 export const MIN_RATINGS = 5;
 /** Background checks that may be retried (site busy) before a seed song is given up. */
 export const MAX_ATTEMPTS = 4;
 
-/** Synced lyrics and chords from a chord site on most lines. */
+const FILLER_WORD = /^(la+|na+|o+h*|ah+|yeah|yea|ye+|hey|whoa|woah|wo+|uh+|mm+|hm+|da+|doo+|ba+|לה|נה|או+|אה|הו|הי|יה|אוו|אייה|דה|בה|ממ+)$/;
+
+/** A line of only vocal fillers ("La, la, la", "Oh, yeah", "או-או"). */
+export function isFillerLine(text: string): boolean {
+  const words = normalizeText(text).split(' ').filter(Boolean);
+  return words.length > 0 && words.every((w) => FILLER_WORD.test(w));
+}
+
+/** Share of the sung lines (not empty, not fillers) matched to the chord sheet. */
+export function matchedShare(song: SongData): number {
+  const sung = song.lines.filter((l) => l.text.trim() && !isFillerLine(l.text));
+  return sung.length ? sung.filter((l) => l.matched).length / sung.length : 0;
+}
+
+/** Synced lyrics and chords from a chord site on most sung lines. */
 export function isGoodForSurprise(song: SongData): boolean {
   if (!song.sources.lyrics || !song.sources.chords || song.sources.chords === 'generated' || !song.synced) return false;
-  const matched = song.lines.filter((l) => l.matched).length;
-  return song.lines.length > 0 && matched / song.lines.length >= MIN_MATCHED_SHARE;
+  return matchedShare(song) >= MIN_MATCHED_SHARE;
 }
 
 /** Adds a rating; rejects the song once enough ratings average below MIN_AVERAGE_RATING for lyrics or chords. */
@@ -110,6 +128,26 @@ export async function addPlayed(deps: PoolDeps, song: SongData): Promise<'added'
     return entry.status === 'pending' ? { ...entry, status: 'ok', checkedAt: now() } : null;
   });
   return outcome;
+}
+
+/**
+ * onSongServed for one server instance: each good song is written to the pool once (addPlayed). A song served without
+ * being good (e.g. no chords yet) is not remembered, so a later good version of it still joins.
+ */
+export function createPoolRecorder(
+  deps: PoolDeps & { maxRemembered?: number; onChange?: (song: SongData, outcome: 'added' | 'approved') => void },
+): (song: SongData) => Promise<void> {
+  const { maxRemembered = 5000, onChange } = deps;
+  const pooled = new Set<string>();
+  return async (song) => {
+    if (!isGoodForSurprise(song)) return;
+    const key = poolKey(song.title, song.artist);
+    if (pooled.has(key)) return;
+    pooled.add(key);
+    if (pooled.size > maxRemembered) pooled.clear();
+    const outcome = await addPlayed(deps, song);
+    if (outcome) onChange?.(song, outcome);
+  };
 }
 
 /** Records a user's rating of a pooled song (songs not in the pool are ignored). */

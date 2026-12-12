@@ -189,6 +189,19 @@ site not marked as blocked gets **at most one song lookup**, and the songs' lyri
 chord site; songs without synced lyrics are given up before any chord site is asked). A song tries its language's
 sites in priority order, one per round, and is given up after the last one without a good fit. Songs users play
 still join the pool, judged on the data they were served, with no extra request to any site.
+
+**What makes a song good for the pool** (`isGoodForSurprise` in `functions/src/surprisePool.ts`): synced lyrics,
+chords from a chord site (not created from the audio), and at least **60% of the sung lines** matched to the chord
+sheet. Empty lines (instrumental breaks) and filler lines ("la la la", "oh yeah", "לה לה", "או-או") are not counted.
+Until 2026-12-12 it was 70% of all lines, which rejected songs such as Wonderwall, Hallelujah and Karma Police only
+because of their fillers. A song rated below 2 on average after 5 ratings leaves the pool.
+
+**Songs users play:** only the full `/api/song` answer is offered to the pool. The app's quick `lyricsOnly` look
+(sent beside the full request when the mic identifies a song) has no chords and is never judged. Each server
+instance writes a good song once (`createPoolRecorder`). From 2026-12-09 to 2026-12-12 the quick look was judged
+first and blocked the full answer, so songs identified by the mic never joined; the 19 missed songs were added from
+the log and the song cache, and regression tests in `handlers.test.ts` / `surprisePool.test.ts` play the mic flow.
+Every song that joins is logged (`stat pool`), so the dashboard shows it before the daily backup.
 A copy is kept in git as `data/surprise-pool.json`: the **Surprise pool backup** workflow runs daily and commits the
 file whenever it changes. By hand: `npm run surprise:export`. Counts per language and status, and how many songs were
 checked lately: `npm run surprise:status` (`-- --hours 6` for a longer window; count queries, a few reads).
@@ -279,11 +292,19 @@ page with period / language / list filters and six tabs:
   proactive search of the pool check), the song, the kind (find, replace a video that wouldn't play, list versions),
   the result and the quota units. Shown in the Costs tab under "YouTube searches". Plays of a stored video never ask
   YouTube and aren't listed.
+- `stat pool`: a song a user played joined the "Surprise me" pool (`outcome: added`) or approved a waiting seed song
+  (`approved`). The dashboard adds these to the daily git backup of the pool, so new songs show at once.
 - Genre comes from data already fetched: Shazam's `genres.primary` and the iTunes search's `primaryGenreName`.
 
-The tool reads these logs through the Logging API, together with `recognize`, `feedback` and blocked-site entries.
-Each run fetches only the entries newer than the last run (usually 1 request) and keeps them in `stats/events.jsonl`,
-so history outlives the log's 30-day retention. The pool comes from `data/surprise-pool.json` on `origin/main`.
+The tool reads these logs through the Logging API, together with `recognize`, `feedback` and blocked-site entries,
+from the `api` service and the pool check (`checksurprisesongs`). Each run fetches only the entries newer than the
+last run (usually 1 request), looking 15 minutes back for entries that reach the log late, and keeps them in
+`stats/events.jsonl` (each entry once, by its log id; one run at a time, `stats/.lock`), so history outlives the
+log's 30-day retention. Days are Israel calendar days, except the daily free quotas (Firestore, Hosting, YouTube),
+which are counted on the quota day that resets at midnight Pacific time (10:00 in Israel in winter): counts are read
+hourly from Cloud Monitoring, and CPU time is weighed by the CPU / memory of the revision that ran each hour. The
+pool comes from `data/surprise-pool.json` on
+`origin/main` (the backup job runs late in the day on GitHub) plus the `stat pool` entries since.
 `-- --offline` makes no request at all; `-- --no-open` only writes the file.
 
 ## API
@@ -297,7 +318,7 @@ All endpoints are `POST` (other methods → 405), rate-limited per IP (429 with 
 | `/api/song` | `{ title, artist, durationMs?, chordsSource?, chordsId?, lyricsId?, lyricsOnly? }` → `SongData` (with `capo?`, `key?`) | 60/min · 400 invalid, 404 `not-found` |
 | `/api/search` | `{ query?, title?, artist?, lang?: 'he'\|'en' }` (query or title required) → `{ results: SearchResult[] }` (≤ 10) | 30/min · 400, 502 every provider failed |
 | `/api/candidates` | `{ title, artist, durationMs? }` → `{ lyrics: LyricsCandidate[] (≤ 8), chords: ChordsCandidate[] (≤ 12) }` | 20/min · 400 |
-| `/api/video` | `{ title, artist, durationMs? }` → `{ video: { provider: 'youtube', id, title, channel?, durationMs? } \| null }` | 20/min · 400, 502 YouTube blocked the request |
+| `/api/video` | `{ title, artist, durationMs?, list?, exclude?, device? }` → `{ video: { provider: 'youtube', id, title, channel?, durationMs? } \| null }` (`list: true` → `{ videos }`; `exclude`: ≤ 10 ids that wouldn't play, replaced by the next version; `device`: the app's random id, for the statistics) | 20/min · 400, 502 YouTube blocked the request |
 | `/api/surprise` | `{ lang: 'he'\|'en', exclude?: string[] (≤ 30) }` → `{ results: SearchResult[] }` (5 checked songs: 3 in `lang`, 2 in the other) | 30/min · 400 |
 | `/api/feedback` | `kind`: `song` (ratings), `general` (category + comment) or `report` (comment optional) + `context` → 201 `{ id }` | 10/min · 400 invalid, 413 body over 16 KB |
 | `/api/stats` | the app's usage report of a song view (`UsageStat` in `functions/src/stats.ts`; JSON, also as `text/plain` from `sendBeacon`), or a step of installing the app (`InstallStat`: `kind: 'install'`, stage, browser) → 204; only logged | 30/min · 400 invalid or unknown field, 413 over 4 KB |

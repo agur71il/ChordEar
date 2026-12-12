@@ -7,8 +7,9 @@ interface PoolSong {
 }
 
 /**
- * Songs checked against the live server (synced lyrics + chords on ≥ 70% of the lines). Add songs only after
- * checking them the same way, so "Surprise me" never offers a song without chords.
+ * Songs checked against the live server (synced lyrics + chords on ≥ 70% of the lines when they were added; the
+ * server's rule is now ≥ 60% of the sung lines, see isGoodForSurprise). Add songs only after checking them the same
+ * way, so "Surprise me" never offers a song without chords.
  */
 export const SURPRISE_POOL: readonly PoolSong[] = [
   { lang: 'he', title: 'אהבת נעוריי', artist: 'אריק איינשטיין' },

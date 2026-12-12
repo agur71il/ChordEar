@@ -7,6 +7,8 @@ import type { LyricsResult } from './adapters/lyrics/lrclib';
 import { MemoryCache, songCacheKey } from './cache';
 import { hashIp, type FeedbackRecord, type FeedbackStore } from './feedback';
 import { RateLimiter } from './rateLimit';
+import type { SongData } from './songService';
+import { createPoolRecorder, isGoodForSurprise, MemoryPoolStore, poolKey } from './surprisePool';
 
 const MATCH = { title: 'Yellow', artist: 'Coldplay', durationMs: 266_000, offsetMs: 42_000, provider: 'shazam', album: 'Parachutes' };
 
@@ -621,5 +623,46 @@ describe('parseVideoRequest', () => {
     expect(parseVideoRequest({ ...base, exclude: 'aaaaaaaaaaa' })).toBeNull();
     expect(parseVideoRequest({ ...base, device: 'b3c1a2f0-1111' })).toEqual({ ...base, device: 'b3c1a2f0-1111' });
     expect(parseVideoRequest({ ...base, device: 'not a device id' })).toBeNull();
+  });
+});
+
+describe('mic flow and the Surprise me pool (regression: songs identified by the mic never joined)', () => {
+  // The app asks for the lyrics alone and for the full song at once; only the full answer (with chords) is good.
+  const lyricsLines = [
+    { timeMs: 0, text: 'Look at the stars' },
+    { timeMs: 5_000, text: 'Look how they shine for you' },
+    { timeMs: 10_000, text: 'And everything you do' },
+  ];
+  function micSetup() {
+    const store = new MemoryPoolStore();
+    const lyrics = new SourceRouter<LyricsResult>([{ id: 'lrclib', langs: ['en'], fetch: async () => ({ synced: true, instrumental: false, lines: lyricsLines }) }]);
+    const chords = new SourceRouter([
+      { id: 'tab4u', langs: ['en'], fetch: async () => ({ chordPro: '[G]Look at the stars\n[D]Look how they shine for you\n[Em]And everything you do', url: 'u' }) },
+    ]);
+    const { handlers } = setup({ song: { lyrics, chords }, onSongServed: createPoolRecorder({ store }) });
+    return { handlers, store };
+  }
+
+  it('the full song is good for the pool (the fixture really qualifies)', async () => {
+    const { handlers } = micSetup();
+    const full = (await handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay' }))).json as SongData;
+    expect(isGoodForSurprise(full)).toBe(true);
+  });
+
+  it('adds the song when the quick lyrics-only answer comes first and the full one after it', async () => {
+    const { handlers, store } = micSetup();
+    expect((await handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay', lyricsOnly: true }))).status).toBe(200);
+    expect(store.entries.size).toBe(0);
+    expect((await handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay' }))).status).toBe(200);
+    expect(store.entries.get(poolKey('Yellow', 'Coldplay'))).toMatchObject({ origin: 'played', status: 'ok' });
+  });
+
+  it('adds the song when both requests run at the same time', async () => {
+    const { handlers, store } = micSetup();
+    await Promise.all([
+      handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay', lyricsOnly: true })),
+      handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay' })),
+    ]);
+    expect(store.entries.get(poolKey('Yellow', 'Coldplay'))).toMatchObject({ origin: 'played', status: 'ok' });
   });
 });

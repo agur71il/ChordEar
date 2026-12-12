@@ -40,6 +40,9 @@ server for hours).
   run at most 10 songs, one at a time, at least 10 s apart.
 - **Live smoke tests** (`npm run test:smoke`) only when a site adapter changed, one file at a time, never in
   parallel with other live checks, and not in CI.
+- **Never run Vitest on a bare path that includes the smoke files** (e.g. `npx vitest run functions/src`): the path
+  filter also selects the `smoke` project and calls the live sites. Use `--project functions` (or `npm test`, which
+  excludes them). This happened once by mistake (2026-12-12).
 - **Outbound requests are rate limited per host** in `functions/src/hostLimiter.ts` (every `getText` /
   `postJson` call). New external sites get a modest entry in `HOST_LIMITS_PER_MINUTE`; never raise limits to
   make a test pass. Chord sites also have a circuit breaker (`adapters/chords/breaker.ts`).

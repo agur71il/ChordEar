@@ -1,12 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SongData } from './songService';
 import { seedSongs, MAX_SEED_SONGS } from './surpriseSeed';
 import {
   addPlayed,
   addRating,
   checkSeedRound,
+  createPoolRecorder,
   createSurpriseSampler,
   drawSurprise,
+  isFillerLine,
+  isGoodForSurprise,
+  matchedShare,
   LYRICS_CHECKS_PER_SITE,
   MAX_ATTEMPTS,
   MemoryPoolStore,
@@ -32,6 +36,91 @@ const entry = (over: Partial<PoolEntry>): PoolEntry => ({ title: 't', artist: 'a
 
 let seq = 0;
 const random = () => ((seq = (seq * 9301 + 49297) % 233280) / 233280);
+
+describe('good for "Surprise me"', () => {
+  const line = (text: string, matched: boolean) => ({ timeMs: 0, text, segments: [{ text }], matched });
+
+  it('counts only sung lines: empty lines and fillers ("la la la", "oh yeah", "לה לה") are left out', () => {
+    expect(isFillerLine('La, la, la, la')).toBe(true);
+    expect(isFillerLine('Oh, yeah, yeah')).toBe(true);
+    expect(isFillerLine('לה, לה, לה')).toBe(true);
+    expect(isFillerLine('או-או')).toBe(true);
+    expect(isFillerLine('Oh, baby I get by')).toBe(false);
+    expect(isFillerLine('')).toBe(false);
+    // Like משינה – הכוכבים דולקים על אש קטנה: 20 of 29 lines matched (69%), but 20 of its 21 sung lines.
+    const lines = [
+      ...Array.from({ length: 20 }, (_, i) => line(`שורה ${i}`, true)),
+      line('', false), line('', false), line('', false), line(' ', false),
+      line('לה, לה, לה, לה', false), line('לה, לה, לה, לה', false), line('לה, לה, לה, לה', false), line('או-או', false),
+      line('והיא הייתה כי לא הייתה תלונה', false),
+    ];
+    const s = song({ lines });
+    expect(matchedShare(s)).toBeCloseTo(20 / 21);
+    expect(isGoodForSurprise(s)).toBe(true);
+  });
+
+  it('needs at least 60% of the sung lines with chords', () => {
+    const share = (matched: number) => song({ lines: Array.from({ length: 10 }, (_, i) => line(`l${i}`, i < matched)) });
+    expect(isGoodForSurprise(share(6))).toBe(true);
+    expect(isGoodForSurprise(share(5))).toBe(false);
+    expect(isGoodForSurprise(song({ lines: [line('', false), line('La la', false)] }))).toBe(false);
+  });
+});
+
+describe('createPoolRecorder', () => {
+  const setupRecorder = () => {
+    const store = new MemoryPoolStore();
+    const update = vi.spyOn(store, 'update');
+    const onChange = vi.fn();
+    return { store, update, onChange, record: createPoolRecorder({ store, random, onChange }) };
+  };
+
+  it('adds the good version of a song served first without chords (the mic quick look, then the full song)', async () => {
+    const { store, onChange, record } = setupRecorder();
+    await record(song({ sources: { lyrics: 'lrclib' }, lines: song().lines.map((l) => ({ ...l, segments: [{ text: l.text }], matched: false })) }));
+    expect(store.entries.size).toBe(0);
+    await record(song());
+    expect(store.entries.get(poolKey('ירח', 'שלמה ארצי'))).toMatchObject({ origin: 'played', status: 'ok' });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'ירח' }), 'added');
+  });
+
+  it('writes the same good song once per instance', async () => {
+    const { update, onChange, record } = setupRecorder();
+    await record(song());
+    await record(song({ title: 'ירח!' }));
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('approves a waiting seed song', async () => {
+    const { store, onChange, record } = setupRecorder();
+    await store.put(poolKey('Yellow', 'Coldplay'), entry({ title: 'Yellow', artist: 'Coldplay', lang: 'en', status: 'pending' }));
+    await record(song({ title: 'Yellow', artist: 'Coldplay', lang: 'en' }));
+    expect(store.entries.get(poolKey('Yellow', 'Coldplay'))).toMatchObject({ origin: 'seed', status: 'ok' });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'Yellow' }), 'approved');
+  });
+
+  it('does not write or report songs that are not good, or songs already in the pool', async () => {
+    const { store, update, onChange, record } = setupRecorder();
+    await record(song({ sources: { lyrics: 'lrclib' } }));
+    await record(song({ synced: false }));
+    await record(song({ sources: { lyrics: 'lrclib', chords: 'generated' } }));
+    expect(update).not.toHaveBeenCalled();
+    await store.put(poolKey('Yellow', 'Coldplay'), entry({ title: 'Yellow', artist: 'Coldplay', lang: 'en' }));
+    await record(song({ title: 'Yellow', artist: 'Coldplay', lang: 'en' }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('forgets the remembered songs when there are too many', async () => {
+    const store = new MemoryPoolStore();
+    const update = vi.spyOn(store, 'update');
+    const record = createPoolRecorder({ store, random, maxRemembered: 1 });
+    await record(song({ title: 'a' }));
+    await record(song({ title: 'b' }));
+    await record(song({ title: 'a' }));
+    expect(update).toHaveBeenCalledTimes(3);
+  });
+});
 
 describe('surprise pool', () => {
   it('adds songs users open only when they came out well, and confirms waiting seed songs', async () => {

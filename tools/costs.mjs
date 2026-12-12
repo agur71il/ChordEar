@@ -117,23 +117,36 @@ const total = (list) => list.reduce((sum, s) => sum + s.points.reduce((a, p) => 
 const latest = (s) => s.points.at(-1)?.v ?? 0;
 const average = (s) => (s.points.length ? s.points.reduce((a, p) => a + p.v, 0) / s.points.length : 0);
 const israelDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' });
-/** The Israel calendar day of a bucket (by its middle: hourly buckets fall on the right day). */
-export function dayOf(point) {
+/** Daily free quotas (Firestore, Hosting, YouTube) reset at midnight Pacific time (10:00 / 09:00 in Israel). */
+const quotaDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' });
+const middle = (point) => {
   const end = Date.parse(point.t);
   const start = point.start ? Date.parse(point.start) : end;
-  return israelDate.format(new Date((start + end) / 2));
+  return new Date((start + end) / 2);
+};
+/** The Israel calendar day of a bucket (by its middle: hourly buckets fall on the right day). */
+export function dayOf(point) {
+  return israelDate.format(middle(point));
 }
-/** Daily totals across all series, by Israel calendar day. */
-function daily(list) {
+/**
+ * Daily totals across all series: by Israel calendar day, or (`quota`) by the quota day that resets at midnight
+ * Pacific time – the day a daily free quota is counted on. Quota days are marked so the projection uses them right.
+ */
+function daily(list, { quota = false } = {}) {
   const days = new Map();
-  for (const s of list) for (const p of s.points) days.set(dayOf(p), (days.get(dayOf(p)) ?? 0) + p.v);
-  return [...days].sort().map(([day, v]) => ({ day, v }));
+  for (const s of list) {
+    for (const p of s.points) {
+      const day = (quota ? quotaDate : israelDate).format(middle(p));
+      days.set(day, (days.get(day) ?? 0) + p.v);
+    }
+  }
+  return [...days].sort().map(([day, v]) => ({ day, v, ...(quota ? { quota: true } : {}) }));
 }
 
-/** Milliseconds since midnight in Israel. */
-function sinceIsraelMidnight(now) {
+/** Milliseconds since midnight in `timeZone`. */
+function sinceMidnight(now, timeZone) {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' })
+    new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' })
       .formatToParts(new Date(now))
       .filter((p) => p.type !== 'literal')
       .map((p) => [p.type, Number(p.value)]),
@@ -177,11 +190,14 @@ export function computeCosts(usage, prices, { now = Date.now(), monthStart, days
   const elapsed = Math.max(0.01, (now - monthStart) / DAY);
   const scale = daysInMonth / elapsed;
   const remaining = Math.max(0, daysInMonth - elapsed);
-  // The month's end is projected from the current pace: today's (Israel day) when 4+ hours of it have passed, else the
-  // last 3 full days. A change deployed yesterday shows at once.
-  const today = israelDate.format(new Date(now));
-  const todayShare = sinceIsraelMidnight(now) / DAY;
+  // The month's end is projected from the current pace: today's when 4+ hours of it have passed, else the last 3 full
+  // days. "Today" is the Israel day, or the quota day (from midnight Pacific) for daily-quota series.
+  const todayOf = (quota) => (quota ? quotaDate : israelDate).format(new Date(now));
+  const shareOf = (quota) => sinceMidnight(now, quota ? 'America/Los_Angeles' : 'Asia/Jerusalem') / DAY;
   const recent = (days, f = (v) => v) => {
+    const quota = Boolean(days[0]?.quota);
+    const today = todayOf(quota);
+    const todayShare = shareOf(quota);
     const last = days.at(-1);
     if (last && last.day === today && todayShare >= 4 / 24) return f(last.v / todayShare);
     const full = days.filter((d) => d.day !== today).slice(-3);
@@ -296,25 +312,27 @@ export async function collectCosts({ token, project, cacheFile }) {
   const firestoreRegion = db.locationId ?? 'europe-west1';
   const runRegions = new Set();
   const runConfig = new Map();
+  // Counts are read hourly and summed per Israel calendar day (daily buckets would be rolling 24-hour windows).
+  const hourly = { ...range, period: 3600 };
   const [reads, writes, deletes, fsStorage, requests, seconds, sent, logs, ar, gcs, hostingSent, hostingStorage, youtube] = await Promise.all([
-    series(headers, project, 'firestore.googleapis.com/document/read_count', range),
-    series(headers, project, 'firestore.googleapis.com/document/write_count', range),
-    series(headers, project, 'firestore.googleapis.com/document/delete_count', range),
+    series(headers, project, 'firestore.googleapis.com/document/read_count', hourly),
+    series(headers, project, 'firestore.googleapis.com/document/write_count', hourly),
+    series(headers, project, 'firestore.googleapis.com/document/delete_count', hourly),
     series(headers, project, 'firestore.googleapis.com/storage/data_and_index_storage_bytes', { ...range, aligner: 'ALIGN_MAX' }),
-    series(headers, project, 'run.googleapis.com/request_count', { ...range, group: ['resource.label.service_name', 'resource.label.location'] }),
+    series(headers, project, 'run.googleapis.com/request_count', { ...hourly, group: ['resource.label.service_name', 'resource.label.location'] }),
     series(headers, project, 'run.googleapis.com/container/billable_instance_time', {
       ...range,
       // Hourly and per revision: each hour is billed at the CPU / memory of the revision that ran then.
       period: 3600,
       group: ['resource.label.service_name', 'resource.label.location', 'resource.label.revision_name'],
     }),
-    series(headers, project, 'run.googleapis.com/container/network/sent_bytes_count', { ...range, group: ['resource.label.service_name', 'resource.label.location'] }),
+    series(headers, project, 'run.googleapis.com/container/network/sent_bytes_count', { ...hourly, group: ['resource.label.service_name', 'resource.label.location'] }),
     series(headers, project, 'logging.googleapis.com/billing/monthly_bytes_ingested', { ...range, aligner: 'ALIGN_MAX' }),
     series(headers, project, 'artifactregistry.googleapis.com/repository/size', { ...range, aligner: 'ALIGN_MAX', group: ['resource.label.repository_id', 'resource.label.location'] }),
     series(headers, project, 'storage.googleapis.com/storage/total_bytes', { ...range, aligner: 'ALIGN_MAX', group: ['resource.label.bucket_name', 'resource.label.location'] }),
-    series(headers, project, 'firebasehosting.googleapis.com/network/sent_bytes_count', range),
+    series(headers, project, 'firebasehosting.googleapis.com/network/sent_bytes_count', hourly),
     series(headers, project, 'firebasehosting.googleapis.com/storage/total_bytes', { ...range, aligner: 'ALIGN_MAX' }),
-    series(headers, project, 'serviceruntime.googleapis.com/api/request_count', { ...range, group: ['resource.label.method'], extra: ' AND resource.labels.service="youtube.googleapis.com"' }),
+    series(headers, project, 'serviceruntime.googleapis.com/api/request_count', { ...hourly, group: ['resource.label.method'], extra: ' AND resource.labels.service="youtube.googleapis.com"' }),
   ]);
   for (const s of [...requests, ...seconds]) runRegions.add(s.labels.location);
   const limitsOf = (resources) => {
@@ -373,7 +391,7 @@ export async function collectCosts({ token, project, cacheFile }) {
   }
 
   const usage = {
-    firestore: { reads: daily(reads), writes: daily(writes), deletes: daily(deletes), storageBytes: fsStorage.reduce((a, s) => a + latest(s), 0) },
+    firestore: { reads: daily(reads, { quota: true }), writes: daily(writes, { quota: true }), deletes: daily(deletes, { quota: true }), storageBytes: fsStorage.reduce((a, s) => a + latest(s), 0) },
     run: { services: runServices },
     logging: { monthlyBytes: logs.reduce((m, s) => Math.max(m, latest(s)), 0) },
     // Stored amounts are billed by the month's average (GB-months); the daily points are each day's peak.
@@ -381,11 +399,11 @@ export async function collectCosts({ token, project, cacheFile }) {
     storage: gcs.map((s) => ({ bucket: s.labels.bucket_name, region: (s.labels.location ?? '').toLowerCase(), bytes: average(s), now: latest(s) })),
     build: await cloudBuildMinutes(headers, project, runRegions, start),
     scheduler: { jobs: schedulerJobs.length, names: schedulerJobs },
-    hosting: { sent: daily(hostingSent), storageBytes: hostingStorage.reduce((a, s) => a + latest(s), 0) },
+    hosting: { sent: daily(hostingSent, { quota: true }), storageBytes: hostingStorage.reduce((a, s) => a + latest(s), 0) },
     youtube: (() => {
       // Quota units: search.list 100, videos.list 1.
       const units = youtube.map((s) => ({ ...s, points: s.points.map((p) => ({ ...p, v: p.v * (/Search/i.test(s.labels.method) ? 100 : 1) })) }));
-      return daily(units);
+      return daily(units, { quota: true });
     })(),
   };
   // Current sizes from the registry itself (the metric's daily points are peaks before the daily cleanup).
