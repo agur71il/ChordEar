@@ -93,13 +93,13 @@ export async function loadPrices(headers, { firestoreRegion, functionsRegion, ca
   return result;
 }
 
-/** Daily (or latest) values of one metric this month, per group. */
-async function series(headers, project, type, { start, end, aligner = 'ALIGN_SUM', group = [], extra = '' }) {
+/** Values of one metric this month, per group, in `period`-second buckets (aligned to the interval's end). */
+async function series(headers, project, type, { start, end, aligner = 'ALIGN_SUM', group = [], extra = '', period = 86400 }) {
   const params = new URLSearchParams({
     filter: `metric.type="${type}"${extra}`,
     'interval.startTime': start.toISOString(),
     'interval.endTime': end.toISOString(),
-    'aggregation.alignmentPeriod': '86400s',
+    'aggregation.alignmentPeriod': `${period}s`,
     'aggregation.perSeriesAligner': aligner,
     'aggregation.crossSeriesReducer': aligner === 'ALIGN_SUM' ? 'REDUCE_SUM' : 'REDUCE_MAX',
   });
@@ -108,7 +108,7 @@ async function series(headers, project, type, { start, end, aligner = 'ALIGN_SUM
   return (data.timeSeries ?? []).map((s) => ({
     labels: { ...s.metric.labels, ...s.resource.labels },
     points: s.points
-      .map((p) => ({ t: p.interval.endTime, v: Number(p.value.int64Value ?? p.value.doubleValue ?? 0) }))
+      .map((p) => ({ t: p.interval.endTime, start: p.interval.startTime, v: Number(p.value.int64Value ?? p.value.doubleValue ?? 0) }))
       .reverse(),
   }));
 }
@@ -116,11 +116,29 @@ async function series(headers, project, type, { start, end, aligner = 'ALIGN_SUM
 const total = (list) => list.reduce((sum, s) => sum + s.points.reduce((a, p) => a + p.v, 0), 0);
 const latest = (s) => s.points.at(-1)?.v ?? 0;
 const average = (s) => (s.points.length ? s.points.reduce((a, p) => a + p.v, 0) / s.points.length : 0);
-/** Daily totals across all series (by day of the point's end). */
+const israelDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' });
+/** The Israel calendar day of a bucket (by its middle: hourly buckets fall on the right day). */
+export function dayOf(point) {
+  const end = Date.parse(point.t);
+  const start = point.start ? Date.parse(point.start) : end;
+  return israelDate.format(new Date((start + end) / 2));
+}
+/** Daily totals across all series, by Israel calendar day. */
 function daily(list) {
   const days = new Map();
-  for (const s of list) for (const p of s.points) days.set(p.t.slice(0, 10), (days.get(p.t.slice(0, 10)) ?? 0) + p.v);
+  for (const s of list) for (const p of s.points) days.set(dayOf(p), (days.get(dayOf(p)) ?? 0) + p.v);
   return [...days].sort().map(([day, v]) => ({ day, v }));
+}
+
+/** Milliseconds since midnight in Israel. */
+function sinceIsraelMidnight(now) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' })
+      .formatToParts(new Date(now))
+      .filter((p) => p.type !== 'literal')
+      .map((p) => [p.type, Number(p.value)]),
+  );
+  return ((parts.hour * 60 + parts.minute) * 60 + parts.second) * 1000;
 }
 
 async function cloudBuildMinutes(headers, project, regions, since) {
@@ -159,10 +177,15 @@ export function computeCosts(usage, prices, { now = Date.now(), monthStart, days
   const elapsed = Math.max(0.01, (now - monthStart) / DAY);
   const scale = daysInMonth / elapsed;
   const remaining = Math.max(0, daysInMonth - elapsed);
-  // The month's end is projected from the last 3 days (a job deployed mid-month counts at its current pace).
+  // The month's end is projected from the current pace: today's (Israel day) when 4+ hours of it have passed, else the
+  // last 3 full days. A change deployed yesterday shows at once.
+  const today = israelDate.format(new Date(now));
+  const todayShare = sinceIsraelMidnight(now) / DAY;
   const recent = (days, f = (v) => v) => {
-    const last = days.slice(-3);
-    return last.length ? last.reduce((a, d) => a + f(d.v), 0) / last.length : 0;
+    const last = days.at(-1);
+    if (last && last.day === today && todayShare >= 4 / 24) return f(last.v / todayShare);
+    const full = days.filter((d) => d.day !== today).slice(-3);
+    return full.length ? full.reduce((a, d) => a + f(d.v), 0) / full.length : 0;
   };
   const P = prices.prices;
   const items = [];
@@ -205,16 +228,17 @@ export function computeCosts(usage, prices, { now = Date.now(), monthStart, days
   // Cloud Run (Cloud Functions v2): requests, CPU and memory while handling requests, outbound traffic.
   const services = usage.run.services;
   const label = (s) => `${s.name} (${s.region})`;
-  // Services that no longer exist add nothing from now on.
-  const pace = (s) => (s.deployed ? recent(s.daily ?? []) : 0);
-  const rate = (f) => services.reduce((a, s) => a + pace(s) * f(s), 0);
+  // Services that no longer exist add nothing from now on. The pace is per vCPU / GiB already (each revision's setting).
+  const paceOf = (s, days) => (s.deployed ? recent(days ?? []) : 0);
+  const vcpuOf = (s) => s.vcpuSeconds ?? s.seconds * s.cpu;
+  const gibOf = (s) => s.gibSeconds ?? s.seconds * s.memoryGiB;
   monthlyItem('Cloud Functions', 'בקשות', 'בקשות', services.reduce((a, s) => a + s.requests, 0), 2_000_000, price(P.runRequests));
-  monthlyItem('Cloud Functions', 'זמן מעבד', 'vCPU-שניות', services.reduce((a, s) => a + s.seconds * s.cpu, 0), 180_000, price(P.runCpu), {
-    breakdown: services.map((s) => ({ name: label(s), value: s.seconds * s.cpu, perDay: pace(s) * s.cpu, note: `${s.cpu} vCPU` })),
-  }, rate((s) => s.cpu));
-  monthlyItem('Cloud Functions', 'זיכרון', 'GiB-שניות', services.reduce((a, s) => a + s.seconds * s.memoryGiB, 0), 360_000, price(P.runMemory), {
-    breakdown: services.map((s) => ({ name: label(s), value: s.seconds * s.memoryGiB, perDay: pace(s) * s.memoryGiB, note: `${s.memoryGiB} GiB` })),
-  }, rate((s) => s.memoryGiB));
+  monthlyItem('Cloud Functions', 'זמן מעבד', 'vCPU-שניות', services.reduce((a, s) => a + vcpuOf(s), 0), 180_000, price(P.runCpu), {
+    breakdown: services.map((s) => ({ name: label(s), value: vcpuOf(s), perDay: paceOf(s, s.dailyVcpu), note: `היום: ${s.cpu} vCPU` })),
+  }, services.reduce((a, s) => a + paceOf(s, s.dailyVcpu), 0));
+  monthlyItem('Cloud Functions', 'זיכרון', 'GiB-שניות', services.reduce((a, s) => a + gibOf(s), 0), 360_000, price(P.runMemory), {
+    breakdown: services.map((s) => ({ name: label(s), value: gibOf(s), perDay: paceOf(s, s.dailyGib), note: `היום: ${s.memoryGiB} GiB` })),
+  }, services.reduce((a, s) => a + paceOf(s, s.dailyGib), 0));
   monthlyItem('Cloud Functions', 'תעבורה יוצאת', 'GiB', services.reduce((a, s) => a + s.sentBytes, 0) / GiB, 0, price(P.runEgress), {
     note: 'הערכה עליונה: המכסה החינמית (1 GiB) רק מצפון אמריקה; חלק מהתעבורה פנימית לגוגל וחינמית',
   });
@@ -278,7 +302,12 @@ export async function collectCosts({ token, project, cacheFile }) {
     series(headers, project, 'firestore.googleapis.com/document/delete_count', range),
     series(headers, project, 'firestore.googleapis.com/storage/data_and_index_storage_bytes', { ...range, aligner: 'ALIGN_MAX' }),
     series(headers, project, 'run.googleapis.com/request_count', { ...range, group: ['resource.label.service_name', 'resource.label.location'] }),
-    series(headers, project, 'run.googleapis.com/container/billable_instance_time', { ...range, group: ['resource.label.service_name', 'resource.label.location'] }),
+    series(headers, project, 'run.googleapis.com/container/billable_instance_time', {
+      ...range,
+      // Hourly and per revision: each hour is billed at the CPU / memory of the revision that ran then.
+      period: 3600,
+      group: ['resource.label.service_name', 'resource.label.location', 'resource.label.revision_name'],
+    }),
     series(headers, project, 'run.googleapis.com/container/network/sent_bytes_count', { ...range, group: ['resource.label.service_name', 'resource.label.location'] }),
     series(headers, project, 'logging.googleapis.com/billing/monthly_bytes_ingested', { ...range, aligner: 'ALIGN_MAX' }),
     series(headers, project, 'artifactregistry.googleapis.com/repository/size', { ...range, aligner: 'ALIGN_MAX', group: ['resource.label.repository_id', 'resource.label.location'] }),
@@ -288,32 +317,51 @@ export async function collectCosts({ token, project, cacheFile }) {
     series(headers, project, 'serviceruntime.googleapis.com/api/request_count', { ...range, group: ['resource.label.method'], extra: ' AND resource.labels.service="youtube.googleapis.com"' }),
   ]);
   for (const s of [...requests, ...seconds]) runRegions.add(s.labels.location);
+  const limitsOf = (resources) => {
+    const limits = resources?.limits ?? {};
+    const mem = /^(\d+(?:\.\d+)?)(Mi|Gi)$/.exec(limits.memory ?? '');
+    return { cpu: Number(limits.cpu ?? 1) || 1, memoryGiB: mem ? Number(mem[1]) / (mem[2] === 'Mi' ? 1024 : 1) : 0.5 };
+  };
+  /** CPU / memory per revision (`service|region|revision`). */
+  const revisionConfig = new Map();
   for (const region of runRegions) {
     const list = await api(`https://run.googleapis.com/v2/projects/${project}/locations/${region}/services`, headers).catch(() => ({}));
     for (const svc of list.services ?? []) {
-      const limits = svc.template?.containers?.[0]?.resources?.limits ?? {};
-      const mem = /^(\d+(?:\.\d+)?)(Mi|Gi)$/.exec(limits.memory ?? '');
-      runConfig.set(`${svc.name.split('/').pop()}|${region}`, {
-        cpu: Number(limits.cpu ?? 1) || 1,
-        memoryGiB: mem ? Number(mem[1]) / (mem[2] === 'Mi' ? 1024 : 1) : 0.5,
-      });
+      const name = svc.name.split('/').pop();
+      runConfig.set(`${name}|${region}`, limitsOf(svc.template?.containers?.[0]?.resources));
+      const revisions = await api(`https://run.googleapis.com/v2/${svc.name}/revisions?pageSize=200`, headers).catch(() => ({}));
+      for (const rev of revisions.revisions ?? []) {
+        revisionConfig.set(`${name}|${region}|${rev.name.split('/').pop()}`, limitsOf(rev.containers?.[0]?.resources));
+      }
     }
   }
   const keyOf = (s) => `${s.labels.service_name}|${s.labels.location}`;
   const serviceKeys = [...new Set([...requests, ...seconds, ...sent].map(keyOf))];
   const of = (list, key) => list.filter((s) => keyOf(s) === key);
+  // Instance seconds × the revision's vCPU / GiB (a deleted service's revisions are unknown: 1 vCPU, 512 MiB).
+  const scaled = (key, field) =>
+    of(seconds, key).map((s) => {
+      const config = revisionConfig.get(`${key}|${s.labels.revision_name}`) ?? { cpu: 1, memoryGiB: 0.5 };
+      return { ...s, points: s.points.map((p) => ({ ...p, v: p.v * config[field] })) };
+    });
   const runServices = serviceKeys.map((key) => {
     const [name, region] = key.split('|');
+    const vcpu = scaled(key, 'cpu');
+    const gib = scaled(key, 'memoryGiB');
     return {
       name,
       region,
       requests: total(of(requests, key)),
       seconds: total(of(seconds, key)),
+      vcpuSeconds: total(vcpu),
+      gibSeconds: total(gib),
       sentBytes: total(of(sent, key)),
       cpu: runConfig.get(key)?.cpu ?? 1,
       memoryGiB: runConfig.get(key)?.memoryGiB ?? 0.5,
       deployed: runConfig.has(key),
       daily: daily(of(seconds, key)),
+      dailyVcpu: daily(vcpu),
+      dailyGib: daily(gib),
     };
   });
   const activeRegions = new Set(runServices.filter((s) => s.deployed).map((s) => s.region));
@@ -389,7 +437,7 @@ export async function collectCosts({ token, project, cacheFile }) {
   if (![...activeRegions].includes(firestoreRegion)) notes.push(`Firestore נמצא ב-${firestoreRegion} והפונקציות ב-${[...activeRegions].join(', ')}: כל קריאה חוצה אזור (זמן תגובה; התעבורה עד 10 GiB לחודש חינם).`);
   const cpuPerDayFree = 180_000 / daysInMonth;
   for (const s of runServices.filter((x) => x.deployed)) {
-    const perDay = (s.daily.slice(-3).reduce((a, d) => a + d.v, 0) / Math.max(1, s.daily.slice(-3).length)) * s.cpu;
+    const perDay = computed.items.find((i) => i.name === 'זמן מעבד')?.breakdown?.find((b) => b.name === `${s.name} (${s.region})`)?.perDay ?? 0;
     if (perDay > 0.5 * cpuPerDayFree) {
       notes.push(`השירות ${s.name} צורך ${Math.round(perDay / 60)} דקות vCPU ביום (המכסה החינמית: ${Math.round(cpuPerDayFree / 60)} ליום לכל השירותים יחד). השירות מחויב גם על זמן ההמתנה בתוך בקשה, למשל המתנה בין בקשות לאתרים.`);
     }

@@ -436,8 +436,14 @@ function costsTab(ev = []) {
   const over = paid.filter((i) => i.kind !== 'quota' && i.projectedCost > 0);
   const nearest = paid.filter((i) => Number.isFinite(i.share) && i.share < 1 && i.free).sort((a, b) => b.share - a.share)[0];
   const cpu = c.items.find((i) => i.name === 'זמן מעבד');
-  const services = c.usage.run.services.filter((s) => s.daily.length);
-  const cpuDays = [...services.reduce((m, s) => { for (const d of s.daily) m.set(d.day, (m.get(d.day) || 0) + d.v * s.cpu); return m; }, new Map())].sort().map(([day, v]) => ({ day, v: v / 60 }));
+  const services = c.usage.run.services.filter((s) => (s.dailyVcpu ?? s.daily).length);
+  const vcpuDays = (s) => s.dailyVcpu ?? s.daily.map((d) => ({ ...d, v: d.v * s.cpu }));
+  const cpuDays = [...services.reduce((m, s) => { for (const d of vcpuDays(s)) m.set(d.day, (m.get(d.day) || 0) + d.v); return m; }, new Map())].sort().map(([day, v]) => ({ day, v: v / 60 }));
+  const cpuByService = cpuDays.slice(-7).reverse().map(({ day, v }) => ({
+    day,
+    total: v,
+    ...Object.fromEntries(services.map((s) => [`${s.name}|${s.region}`, (vcpuDays(s).find((d) => d.day === day)?.v ?? 0) / 60])),
+  }));
   const rows = paid.map((i) => ({ ...i }));
   return [
     card(`עלויות ${c.month}`, kpis([
@@ -458,7 +464,12 @@ function costsTab(ev = []) {
       ['צפי לחודש', (r) => r.projectedCost, { num: true, fmt: usd }],
       ['מחיר מעבר לחינם', (r) => r.price ?? null, { num: true, fmt: (v, r) => (!v ? '' : r.unit === 'MB' ? `$${+(v * 1000).toPrecision(3)} ל-GB` : v < 0.001 ? `$${+(v * 1e5).toPrecision(3)} ל-100K ${r.unit}` : `$${+v.toPrecision(3)} ל-${r.unit}${r.kind === 'level' ? ' לחודש' : ''}`) }],
     ], rows, { sort: 6, limit: 100, tall: true }), { wide: true, note: 'Firestore ו-Hosting נמדדים לפי יום (ניצול = השיא היומי חלקי המכסה היומית); השאר לפי חודש (ניצול = הצפי לסוף החודש חלקי המכסה).' }),
-    card('זמן מעבד לפי יום (דקות vCPU)', limitChart(cpuDays, 180_000 / c.daysInMonth / 60, { color: 'var(--violet)', fmt: (v) => `${Math.round(v)} דק׳` }), { wide: true, note: 'הקו: החלק היומי של המכסה החינמית (180,000 vCPU-שניות לחודש). אדום = מעל הקצב החינמי.' }),
+    card('זמן מעבד לפי יום (דקות vCPU)', limitChart(cpuDays, 180_000 / c.daysInMonth / 60, { color: 'var(--violet)', fmt: (v) => `${Math.round(v)} דק׳` }), { wide: true, note: 'ימים לפי שעון ישראל (חצות עד חצות). כל שעה מחושבת לפי הגדרת המעבד שהייתה בה. הקו: החלק היומי של המכסה החינמית (180,000 vCPU-שניות לחודש). אדום = מעל הקצב החינמי.' }),
+    card('זמן מעבד לפי שירות – 7 ימים אחרונים (דקות vCPU)', table([
+      ['יום', (r) => r.day],
+      ...services.filter((s) => cpuByService.some((r) => r[`${s.name}|${s.region}`] > 0.05)).map((s) => [`${s.name} (${s.region})`, (r) => r[`${s.name}|${s.region}`], { num: true, fmt: (v) => v.toFixed(1) }]),
+      ['סה״כ', (r) => r.total, { num: true, fmt: (v) => v.toFixed(1) }],
+    ], cpuByService, { sort: 0, tall: true }), { wide: true, note: 'api = בקשות של משתמשים; checksurprisesongs = הבדיקה ברקע של רשימת "תפתיע אותי". היום חלקי.' }),
     card('זמן מעבד לפי שירות', bars((cpu?.breakdown || []).filter((b) => b.value > 0).map((b) => [`${b.name} · ${Math.round(b.perDay / 60)} דק׳ ליום כעת`, b.value / 60]).sort((a, b) => b[1] - a[1]), { fmt: (v) => `${Math.round(v)} דק׳`, color: 'var(--violet)' })),
     card('Artifact Registry לפי מאגר', bars((c.items.find((i) => i.group === 'Artifact Registry')?.breakdown || []).map((b) => [b.name, b.value]), { fmt: (v) => `${v.toFixed(2)} GB`, color: 'var(--orange)' }), { note: '0.5 GB חינם; $0.10 לכל GB נוסף לחודש' }),
     card('קריאות Firestore ליום', limitChart(c.usage.firestore.reads, 50_000, { w: 380 }), { note: 'מכסה חינמית: 50,000 קריאות ביום' }),
