@@ -1,8 +1,8 @@
 {
- "total": 1535,
- "ok": 721,
- "pending": 461,
- "rejected": 353,
+ "total": 1540,
+ "ok": 752,
+ "pending": 456,
+ "rejected": 332,
  "songs": [
   {
    "title": "Be Like That",
@@ -176,9 +176,8 @@
    "artist": "Adele",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796621295729
+   "status": "ok",
+   "checkedAt": 1797091792346
   },
   {
    "title": "Rolling in the Deep",
@@ -399,6 +398,14 @@
    "status": "pending"
   },
   {
+   "title": "This Is The Life",
+   "artist": "Amy Macdonald",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1796849535095
+  },
+  {
    "title": "Con te partirò",
    "artist": "Andrea Bocelli",
    "lang": "en",
@@ -591,9 +598,8 @@
    "artist": "Bastille",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796590467723
+   "status": "ok",
+   "checkedAt": 1797091792567
   },
   {
    "title": "How Deep Is Your Love",
@@ -1066,9 +1072,8 @@
    "artist": "Bon Iver",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796599930095
+   "status": "ok",
+   "checkedAt": 1797091793144
   },
   {
    "title": "Re: Stacks",
@@ -1279,9 +1284,8 @@
    "artist": "Bryan Adams",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796597661772
+   "status": "ok",
+   "checkedAt": 1797091793307
   },
   {
    "title": "Have You Ever Really Loved a Woman?",
@@ -2229,9 +2233,8 @@
    "artist": "Ed Sheeran",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796603652208
+   "status": "ok",
+   "checkedAt": 1797091793487
   },
   {
    "title": "Happier",
@@ -2895,7 +2898,8 @@
    "artist": "fun.",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797095526673
   },
   {
    "title": "Friends in Low Places",
@@ -3116,9 +3120,8 @@
    "artist": "Guns N' Roses",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796585300550
+   "status": "ok",
+   "checkedAt": 1797091793864
   },
   {
    "title": "November Rain",
@@ -3246,9 +3249,8 @@
    "artist": "Howie Day",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796611698641
+   "status": "ok",
+   "checkedAt": 1797091794057
   },
   {
    "title": "Cherry Wine",
@@ -3684,6 +3686,14 @@
    "status": "pending"
   },
   {
+   "title": "With a Little Help from My Friends",
+   "artist": "Joe Cocker",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797091797465
+  },
+  {
    "title": "Annie's Song",
    "artist": "John Denver",
    "lang": "en",
@@ -3712,7 +3722,8 @@
    "artist": "John Legend",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797090188453
   },
   {
    "title": "Save Room",
@@ -3974,9 +3985,8 @@
    "artist": "Kansas",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796653517764
+   "status": "ok",
+   "checkedAt": 1797091794395
   },
   {
    "title": "Dark Horse",
@@ -4215,9 +4225,8 @@
    "artist": "Leonard Cohen",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796583621445
+   "status": "ok",
+   "checkedAt": 1797091794587
   },
   {
    "title": "So Long, Marianne",
@@ -4638,6 +4647,14 @@
    "status": "pending"
   },
   {
+   "title": "Lift Me Up",
+   "artist": "Maverick City Music",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797094229496
+  },
+  {
    "title": "Bitch",
    "artist": "Meredith Brooks",
    "lang": "en",
@@ -4736,9 +4753,8 @@
    "artist": "Michael Jackson",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796612782455
+   "status": "ok",
+   "checkedAt": 1797091794831
   },
   {
    "title": "Earth Song",
@@ -5037,9 +5053,8 @@
    "artist": "Nirvana",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796591901184
+   "status": "ok",
+   "checkedAt": 1797091794990
   },
   {
    "title": "Where Did You Sleep Last Night",
@@ -5115,9 +5130,8 @@
    "artist": "Oasis",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796607986000
+   "status": "ok",
+   "checkedAt": 1797091795153
   },
   {
    "title": "Dirty Paws",
@@ -5379,9 +5393,8 @@
    "artist": "Pink Floyd",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796658691405
+   "status": "ok",
+   "checkedAt": 1797091795313
   },
   {
    "title": "Comfortably Numb",
@@ -5581,9 +5594,8 @@
    "artist": "R.E.M.",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796582671402
+   "status": "ok",
+   "checkedAt": 1797091795502
   },
   {
    "title": "Everybody Hurts",
@@ -5635,9 +5647,8 @@
    "artist": "Radiohead",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796603176095
+   "status": "ok",
+   "checkedAt": 1797091795659
   },
   {
    "title": "High and Dry",
@@ -5652,9 +5663,8 @@
    "artist": "Radiohead",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796625374862
+   "status": "ok",
+   "checkedAt": 1797091795812
   },
   {
    "title": "No Surprises",
@@ -5669,9 +5679,8 @@
    "artist": "Radiohead",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796611941198
+   "status": "ok",
+   "checkedAt": 1797091795972
   },
   {
    "title": "Street Spirit (Fade Out)",
@@ -5692,7 +5701,8 @@
    "artist": "Ray Charles",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797093618730
   },
   {
    "title": "Hit the Road Jack",
@@ -5911,7 +5921,8 @@
    "artist": "Sam Smith",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797090060072
   },
   {
    "title": "Under the Sea",
@@ -6109,9 +6120,8 @@
    "artist": "Simon & Garfunkel",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796640384517
+   "status": "ok",
+   "checkedAt": 1797091796137
   },
   {
    "title": "Mrs. Robinson",
@@ -6127,9 +6137,8 @@
    "artist": "Simon & Garfunkel",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796660957985
+   "status": "ok",
+   "checkedAt": 1797091796287
   },
   {
    "title": "The Boxer",
@@ -6783,9 +6792,8 @@
    "artist": "The Beatles",
    "lang": "en",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796623938274
+   "status": "ok",
+   "checkedAt": 1797091796449
   },
   {
    "title": "Yesterday",
@@ -7022,7 +7030,8 @@
    "artist": "The Killers",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797093659589
   },
   {
    "title": "Lola",
@@ -7854,6 +7863,14 @@
    "origin": "played",
    "status": "ok",
    "checkedAt": 1796988489480
+  },
+  {
+   "title": "הריקוד המוזר של הלב",
+   "artist": "Rona Kenan",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797094083086
   },
   {
    "title": "אור הירח",
@@ -8775,9 +8792,8 @@
    "artist": "אריק איינשטיין",
    "lang": "he",
    "origin": "seed",
-   "status": "rejected",
-   "reason": "few lines with chords",
-   "checkedAt": 1796604018584
+   "status": "ok",
+   "checkedAt": 1797091796699
   },
   {
    "title": "אמא שלי",
@@ -10357,6 +10373,14 @@
    "status": "rejected",
    "reason": "not found",
    "checkedAt": 1796978716379
+  },
+  {
+   "title": "הכוכבים דולקים על אש קטנה",
+   "artist": "משינה",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797091797558
   },
   {
    "title": "ימי התום",
