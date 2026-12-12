@@ -52,7 +52,7 @@
   <div class="meta" id="meta"></div>
   <div class="filters">
     <select id="f-days" title="תקופה">
-      <option value="1">24 שעות</option><option value="7">7 ימים</option><option value="30" selected>30 יום</option><option value="90">90 יום</option><option value="0">הכול</option>
+      <option value="-1">היום</option><option value="1">24 שעות</option><option value="7">7 ימים</option><option value="30" selected>30 יום</option><option value="90">90 יום</option><option value="0">הכול</option>
     </select>
     <select id="f-lang" title="שפת השיר"><option value="all">כל השפות</option><option value="he">עברית</option><option value="en">אנגלית</option></select>
     <select id="f-list" title="מקור השיר ברשימה"><option value="all">כל השירים</option><option value="seed">רשימת 1500 המקורית</option><option value="user">נוספו ע״י משתמשים</option><option value="none">לא ברשימה</option></select>
@@ -145,7 +145,7 @@ function daily(list, series, days) {
   if (!list.length) return '<div class="empty">אין נתונים</div>';
   const end = Date.now();
   const first = Math.min(...list.map((e) => e.time));
-  const span = Math.max(1, Math.min(days || 3650, Math.ceil((end - first) / 86_400_000) + 1));
+  const span = Math.max(1, Math.min(days < 0 ? 1 : days || 3650, Math.ceil((end - first) / 86_400_000) + 1));
   const keys = []; for (let i = span - 1; i >= 0; i--) keys.push(day(end - i * 86_400_000));
   const rows = keys.map((k) => series.map(([, , f]) => list.filter((e) => day(e.time) === k && f(e)).length));
   const max = Math.max(1, ...rows.map((r) => r.reduce((a, b) => a + b, 0)));
@@ -188,8 +188,10 @@ document.addEventListener('input', (ev) => {
 
 // ---------- filters ----------
 const state = { days: 30, lang: 'all', list: 'all', tab: location.hash.slice(1) || 'overview' };
+/** Start of the chosen period: -1 = today (since local midnight), 0 = everything. */
+const periodStart = () => (state.days === -1 ? new Date().setHours(0, 0, 0, 0) : state.days ? Date.now() - state.days * 86_400_000 : 0);
 function filtered() {
-  const from = state.days ? Date.now() - state.days * 86_400_000 : 0;
+  const from = periodStart();
   return EVENTS.filter((e) => e.time >= from && (state.lang === 'all' || !e.title || e.lang === state.lang) && (state.list === 'all' || !e.title || e.list === state.list));
 }
 const of = (list, k) => list.filter((e) => e.k === k);

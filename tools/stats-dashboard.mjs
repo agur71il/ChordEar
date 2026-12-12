@@ -13,13 +13,16 @@
 // Log entries are kept locally in stats/events.jsonl (not in git), so each run only fetches what is new and the
 // history outlives the log's 30-day retention. Auth: the Firebase CLI login (see tools/firestore.mjs).
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { accessToken, defaultProject, ROOT } from './firestore.mjs';
 import { collectCosts } from './costs.mjs';
 
 const OUT_DIR = join(ROOT, 'stats');
 const EVENTS_FILE = join(OUT_DIR, 'events.jsonl');
+const LOCK_FILE = join(OUT_DIR, '.lock');
+/** A lock older than this was left by a run that crashed. */
+const LOCK_STALE_MS = 10 * 60_000;
 const COSTS_FILE = join(OUT_DIR, 'costs.json');
 const PRICES_FILE = join(OUT_DIR, 'prices.json');
 const OUT_FILE = join(OUT_DIR, 'dashboard.html');
@@ -43,19 +46,27 @@ export const KINDS = {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Events from the local copy, each log entry once (by its insertId). */
 export function readEvents(file = EVENTS_FILE) {
   if (!existsSync(file)) return [];
+  const seen = new Set();
   return readFileSync(file, 'utf8')
     .split('\n')
     .filter(Boolean)
     .flatMap((line) => {
       try {
-        return [JSON.parse(line)];
+        const event = JSON.parse(line);
+        if (event._id && seen.has(event._id)) return [];
+        if (event._id) seen.add(event._id);
+        return [event];
       } catch {
         return [];
       }
     });
 }
+
+/** Log entries can arrive a few minutes after their timestamp: every fetch looks back this far (duplicates dropped). */
+const LATE_ENTRIES_MS = 15 * 60_000;
 
 /** A log entry → { _id, t, k, ...payload } (null for other messages). `_id` is the log's insertId (payloads have their own `id`). */
 export function toEvent(entry) {
@@ -80,7 +91,8 @@ async function fetchNewEvents(known) {
   const token = await accessToken();
   const last = known.reduce((max, e) => (e.t > max ? e.t : max), '');
   const oldest = new Date(Date.now() - LOG_RETENTION_DAYS * 86_400_000).toISOString();
-  const since = last && last > oldest ? last : oldest;
+  const lookBack = last ? new Date(Date.parse(last) - LATE_ENTRIES_MS).toISOString() : '';
+  const since = lookBack && lookBack > oldest ? lookBack : oldest;
   const seen = new Set(known.map((e) => e._id));
   const fresh = [];
   let pageToken;
@@ -138,15 +150,37 @@ function openFile(file) {
   spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref();
 }
 
+/** One run at a time: two runs at once would both add the same new entries. */
+function takeLock() {
+  try {
+    if (existsSync(LOCK_FILE) && Date.now() - statSync(LOCK_FILE).mtimeMs > LOCK_STALE_MS) unlinkSync(LOCK_FILE);
+    closeSync(openSync(LOCK_FILE, 'wx'));
+    return () => rmSync(LOCK_FILE, { force: true });
+  } catch {
+    throw new Error('Another stats:dashboard run is in progress (stats/.lock). Wait for it to finish.');
+  }
+}
+
 async function main() {
   const offline = process.argv.includes('--offline');
   mkdirSync(OUT_DIR, { recursive: true });
+  const release = takeLock();
+  try {
+    await run(offline);
+  } finally {
+    release();
+  }
+}
+
+async function run(offline) {
   const known = readEvents();
   if (!offline) {
     const { fresh, pages, since } = await fetchNewEvents(known);
-    if (fresh.length) appendFileSync(EVENTS_FILE, fresh.map((e) => JSON.stringify(e)).join('\n') + '\n');
-    console.log(`Log: ${fresh.length} new entries since ${since} (${pages} request${pages === 1 ? '' : 's'}).`);
     known.push(...fresh);
+    // Rewritten whole (deduplicated), via a temporary file so an interrupted run can't leave half a file.
+    writeFileSync(`${EVENTS_FILE}.tmp`, known.map((e) => JSON.stringify(e)).join('\n') + '\n');
+    renameSync(`${EVENTS_FILE}.tmp`, EVENTS_FILE);
+    console.log(`Log: ${fresh.length} new entries since ${since} (${pages} request${pages === 1 ? '' : 's'}).`);
   }
   const pool = readPool();
   // Costs: this month's usage from Cloud Monitoring and list prices; one snapshot per month is kept.
