@@ -101,7 +101,10 @@ Personal, non-profit project. Free services only.
   steps in the browser's menu: iOS "Share → Add to Home Screen", Samsung Internet "☰ → Add page to → Home screen",
   Chrome / Firefox ⋮; also after a failed install), Wake Lock while a song plays.
 - **Updates in prompt mode:** a "New version available – Update" banner, plus **Check for updates** and the
-  version (`__APP_VERSION__` from `web/package.json`, build time, git sha) in *About & your data*.
+  version (`__APP_VERSION__` from `web/package.json`, build time, git sha) in *About & your data*. Versions from before
+  5.12.2026 updated by themselves and have no such banner, so the new version waited behind them for ever (a browser
+  kept showing – and installing – the old app with its old icon); `web/public/sw-takeover.js` (imported by the
+  service worker) detects them by their precached `/registerSW.js`, takes over at once and reloads their windows.
 - **Storage:** favorites, recent songs and settings live in `localStorage` on the device only (no account).
   The app asks for `navigator.storage.persist()` when installed or when the first favorite is added, and
   shows the storage status. **Export / import** the songs as a JSON file. Note: on **iPhone, the installed

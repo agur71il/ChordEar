@@ -173,7 +173,8 @@ gives none on a first visit), and always after a failed install. Each step (offe
 error with its message, installed, menu steps shown) goes to the recent events and, as `stat install` with the browser,
 to the server's log (`/api/stats`), so a failed install can be seen without a report.
 Mic help: HTTPS-required hint on insecure origins; iOS denied → Settings → Safari → Microphone; "the mic heard
-almost nothing" when the clip is silent. Updates: banner "New version available – Update" + "Check for updates".
+almost nothing" when the clip is silent. Updates: banner "New version available – Update" + "Check for updates"; the oldest versions (before 5.12, no banner)
+are replaced at once by `sw-takeover.js`.
 
 ### Screens
 0. **Top bar** (every screen except the song screen) – ChordEar logo (→ home), 💬 comments & suggestions,
