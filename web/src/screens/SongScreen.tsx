@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { displayChord, type SyncClock } from '@chordear/core'
+import { detectDirection, displayChord, lineText, type SyncClock } from '@chordear/core'
 import type { SongData } from '../api/types'
 import { CHORD_SOURCES } from '../chordSources'
 import { ChordDialog } from '../components/ChordDiagram'
@@ -127,7 +127,7 @@ export function SongScreen({
   const menuRef = useRef<HTMLDivElement>(null)
   const footerRef = useRef<HTMLElement>(null)
   const keyCapoId = useId()
-  const dir = song.lang === 'he' ? 'rtl' : 'ltr'
+  const dir = detectDirection(song.lines.map((line) => lineText(line.segments)).join('\n'))
   const key = firstChord(song)
   const keyText = key ? displayChord(key, { transpose }) : String(transpose)
   useWakeLock()

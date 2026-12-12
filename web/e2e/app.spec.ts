@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test'
+import { RECENT_KEY } from '../src/hooks/useRecentSongs'
+import { SONG_CACHE_KEY, SONG_CACHE_VERSION, songKey } from '../src/songCache'
 import {
   DEMO_TITLE,
   chordsOfLine,
@@ -59,6 +61,33 @@ test.describe('song screen', () => {
     await expect(lyrics(page).locator('li')).toHaveCount(7)
     expect(await chordsOfLine(page, 4)).toEqual(['C', 'G/B'])
   })
+
+  for (const { lang, text, dir } of [
+    { lang: 'en', text: 'שורה בעברית לצורך בדיקה', dir: 'rtl' },
+    { lang: 'he', text: 'An English line for this test', dir: 'ltr' },
+  ] as const) {
+    test(`cached lyrics use displayed ${dir} words instead of ${lang} metadata`, async ({ page }) => {
+      const song = {
+        title: 'Cached song',
+        artist: 'Cached artist',
+        lang,
+        synced: true,
+        sources: { lyrics: 'demo', chords: 'demo' },
+        lines: [{ timeMs: 0, text: 'Outdated lyric text', matched: true, segments: [{ chord: 'G/B', text }] }],
+      }
+      await page.evaluate(({ song, recentKey, cacheKey, version, key }) => {
+        localStorage.setItem(recentKey, JSON.stringify([{ title: song.title, artist: song.artist }]))
+        localStorage.setItem(cacheKey, JSON.stringify({ [key]: { song, savedAt: Date.now(), v: version } }))
+      }, { song, recentKey: RECENT_KEY, cacheKey: SONG_CACHE_KEY, version: SONG_CACHE_VERSION, key: songKey(song) })
+      await page.reload()
+      await page.getByRole('button', { name: /^Cached song/ }).click()
+
+      await expect(lyrics(page)).toHaveAttribute('dir', dir)
+      await expect(lyrics(page).locator('.lyric')).toHaveText(text)
+      await expect(lyrics(page).locator('.chord bdi')).toHaveAttribute('dir', 'ltr')
+      await expect(lyrics(page).locator('.chord bdi')).toHaveText('G/B')
+    })
+  }
 
   test('highlighted line advances over time', async ({ page }) => {
     await searchDemoSong(page)

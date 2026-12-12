@@ -1,7 +1,7 @@
 {
- "total": 1535,
+ "total": 1536,
  "ok": 721,
- "pending": 461,
+ "pending": 462,
  "rejected": 353,
  "songs": [
   {
@@ -8887,6 +8887,13 @@
    "status": "rejected",
    "reason": "not found",
    "checkedAt": 1796944079460
+  },
+  {
+   "title": "רואה לך בעיניים",
+   "artist": "אתי אנקרי",
+   "lang": "he",
+   "origin": "seed",
+   "status": "pending"
   },
   {
    "title": "אנחנו קטנים",

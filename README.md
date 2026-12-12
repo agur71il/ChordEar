@@ -8,6 +8,7 @@ Personal, non-profit project. Free services only.
 ## Docs
 - [Design](docs/DESIGN.md) – architecture, sources, sync, data model, GUI
 - [Work plan](docs/WORK_PLAN.md) – status, phases, experiments, test plan (Hebrew)
+- [Feedback status](docs/FEEDBACK_STATUS.md) – reviewed reports, decisions, Hebrew-direction fix and regression tests (Hebrew)
 - [Decisions](experiments/DECISIONS.md) – which source won for each interface, with coverage numbers
 
 ## Features
@@ -70,6 +71,8 @@ Personal, non-profit project. Free services only.
 - **Follow-scroll:** the current line is kept in view until you scroll; **⤓ Back to current line** resumes it.
 - **Key & capo popover** (non-modal): transpose, capo, text size (14–40 px), 🎤 *Detect key*.
 - Tap a chord → **fingering diagram**. **⋮ menu**: switch chord source, rate, "find other lyrics/chords".
+- Lyrics direction follows the displayed words, not the recognition title or saved language, so Hebrew lyrics
+  remain right-to-left even in older cached songs marked as English. Chord names stay left-to-right.
 - **No chord site has the chords** → *Create chords from the playing song*: while the song plays (mic, or ▶ in the
   background), 8 s chunks are analysed in the browser (chroma vs 24 major/minor triads + Viterbi smoothing,
   `packages/core/src/chordRecognition.ts`) and the chords are added to the lyrics as source *auto (from audio)*,

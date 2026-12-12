@@ -33,6 +33,25 @@ describe('SongScreen', () => {
     expect(screen.getAllByRole('listitem')[0]!.querySelector('bdi')).toHaveAttribute('dir', 'ltr')
   })
 
+  it.each([
+    { lang: 'en', text: 'שורה בעברית לצורך בדיקה', dir: 'rtl' },
+    { lang: 'he', text: 'An English line for this test', dir: 'ltr' },
+    { lang: 'en', text: 'שורה בעברית עם המילה rock לצורך בדיקה', dir: 'rtl' },
+  ] as const)('uses displayed words ($dir), not cached language ($lang), for lyrics direction', ({ lang, text, dir }) => {
+    const song = {
+      ...demoSong,
+      title: 'Cached song',
+      artist: 'Cached artist',
+      lang,
+      lines: [{ timeMs: 0, text: 'Outdated lyric text', matched: true, segments: [{ chord: 'G/B', text }] }],
+    }
+    render(<SongScreen song={song} clock={new SyncClock(now)} />)
+
+    expect(screen.getByRole('list')).toHaveAttribute('dir', dir)
+    expect(screen.getByText(text)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'G/B' }).querySelector('bdi')).toHaveAttribute('dir', 'ltr')
+  })
+
   it('uses the chorus chords for the repeated chorus line', () => {
     renderSong()
     expect(chordsOfLine(4)).toEqual(['C', 'G/B'])
