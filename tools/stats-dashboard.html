@@ -82,7 +82,24 @@ const site = (id) => SITE[id] || id;
 const norm = (s) => String(s || '').normalize('NFKD').replace(/[\u0591-\u05C7]/g, '').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 const songKey = (title, artist) => `${norm(artist)}|${norm(title)}`.slice(0, 300);
 const hebrew = (s) => /[\u0590-\u05FF]/.test(s || '');
-const pool = new Map((DATA.pool || []).map((s) => [songKey(s.title, s.artist), s]));
+// The pool = the daily git backup, updated with what the server logged since (songs users played joining it).
+const POOL = (DATA.pool || []).map((s) => ({ ...s }));
+{
+  const byKey = new Map(POOL.map((s) => [songKey(s.title, s.artist), s]));
+  for (const e of (DATA.events || []).filter((x) => x.k === 'pool').sort((a, b) => a.t.localeCompare(b.t))) {
+    const k = songKey(e.title, e.artist);
+    const at = Date.parse(e.t);
+    const known = byKey.get(k);
+    if (!known && e.outcome === 'added') {
+      const s = { title: e.title, artist: e.artist, lang: e.lang, origin: 'played', status: 'ok', checkedAt: at, fromLog: true };
+      POOL.push(s);
+      byKey.set(k, s);
+    } else if (known && e.outcome === 'approved' && known.status === 'pending') {
+      Object.assign(known, { status: 'ok', checkedAt: at, fromLog: true });
+    }
+  }
+}
+const pool = new Map(POOL.map((s) => [songKey(s.title, s.artist), s]));
 const listOf = (k) => { const p = pool.get(k); return !p ? 'none' : p.origin === 'seed' ? 'seed' : 'user'; };
 
 const ALL = (DATA.events || []).map((e) => {
@@ -223,7 +240,7 @@ function overview(ev) {
       ['זמן נגינה כולל', dur(sum(usage, (e) => e.playedMs)), `ממוצע לצפייה: ${dur(usage.length ? sum(usage, (e) => e.playedMs) / usage.length : null)}`],
       ['זיהויים במיקרופון', num(rec.length), `הצלחה: ${pct(rec.filter((e) => e.found).length, rec.length)}`],
       ['משובים ודיווחים', num(fb.length), `${num(fb.filter((e) => e.comment).length)} עם הערה`],
-      ['רשימת השירים', `${num((DATA.pool || []).length)} מתוך ${num(TARGET)}`, `${num((DATA.pool || []).filter((s) => s.status === 'ok').length)} מאושרים`],
+      ['רשימת השירים', `${num(POOL.length)} מתוך ${num(TARGET)}`, `${num(POOL.filter((s) => s.status === 'ok').length)} מאושרים`],
       ...(DATA.costs ? [['עלות החודש (צפי)', usd(DATA.costs.projectedCost), `עד היום ${usd(DATA.costs.cost)} · פרטים בלשונית עלויות`]] : []),
     ]), { wide: true }),
     card('פעילות לפי יום', daily([...songs, ...usage, ...rec], [['חיפושי שיר', 'var(--blue)', (e) => e.k === 'song'], ['צפיות', 'var(--teal)', (e) => e.k === 'usage'], ['זיהויים במיקרופון', 'var(--violet)', (e) => e.k === 'rec']], state.days), { wide: true }),
@@ -371,7 +388,7 @@ function songs(ev) {
 }
 
 function poolTab(ev) {
-  const all = DATA.pool || [];
+  const all = POOL;
   const p = state.lang === 'all' ? all : all.filter((s) => s.lang === state.lang);
   const u = of(ev, 'usage');
   const played = new Map(); for (const e of u) played.set(e.key, (played.get(e.key) || 0) + 1);
@@ -386,13 +403,17 @@ function poolTab(ev) {
       ['מאושרים', num(p.filter((s) => s.status === 'ok').length)], ['ממתינים לבדיקה', num(p.filter((s) => s.status === 'pending').length)],
       ['נפסלו', num(p.filter((s) => s.status === 'rejected').length)], ['נוספו ע״י משתמשים', num(userAdded.length), 'שירים שנוגנו והיו טובים'],
       ['שירי הרשימה שנוגנו', num(p.filter((s) => played.has(songKey(s.title, s.artist))).length), 'בתקופה שנבחרה'],
-    ])}<div class="progress"><div style="width:${Math.min(100, (p.length / TARGET) * 100)}%"></div></div><div class="note">מקור: ${esc(DATA.poolFrom || '')} (גיבוי יומי של הרשימה, ללא קריאה מ-Firestore)</div>`, { wide: true }),
+    ])}<div class="progress"><div style="width:${Math.min(100, (p.length / TARGET) * 100)}%"></div></div><div class="note">מקור: ${esc(DATA.poolFrom || '')} (גיבוי יומי של הרשימה), ועוד ${num(all.filter((s) => s.fromLog).length)} שינויים מהלוג של השרת מאז הגיבוי – ללא קריאה מ-Firestore</div>`, { wide: true }),
     card('מצב לפי שפה', table([
       ['שפה', (r) => LANG[r.lang]], ['סה״כ', (r) => r.total, { num: true }], ['מאושרים', (r) => r.ok, { num: true }], ['ממתינים', (r) => r.pending, { num: true }], ['נפסלו', (r) => r.rejected, { num: true }], ['מקורית', (r) => r.seed, { num: true }], ['ממשתמשים', (r) => r.user, { num: true }],
     ], statusRows, { sort: 1 })),
     card('סיבות פסילה', bars(count(p.filter((s) => s.status === 'rejected'), (s) => REASON[s.reason] || s.reason || '?'), { color: 'var(--red)' })),
     card('מקור השירים', bars(count(p, (s) => (s.origin === 'seed' ? LIST.seed : LIST.user)))),
-    card('שירים שנוספו ע״י משתמשים לפי יום', daily(userAdded.filter((s) => s.checkedAt).map((s) => ({ time: s.checkedAt })), [['נוספו', 'var(--violet)', () => true]], state.days), { wide: true, note: 'לפי מועד ההוספה (קיים לשירים שהוחלט עליהם מאז שנוסף התאריך לגיבוי)' }),
+    card('שירים שנוספו ע״י משתמשים לפי יום', daily(userAdded.filter((s) => s.checkedAt).map((s) => ({ time: s.checkedAt })), [['נוספו', 'var(--violet)', () => true]], state.days), { wide: true, note: 'לפי מועד ההוספה: מהגיבוי היומי, ומהלוג של השרת לשירים שנוספו מאז' }),
+    card('נוספו לאחרונה ע״י משתמשים', table([
+      ['מתי', (s) => s.checkedAt ?? 0, { num: true, fmt: (v) => (v ? when(v) : '') }], ['שיר', (s) => s.title], ['אמן', (s) => s.artist], ['שפה', (s) => LANG[s.lang]],
+      ['מקור הנתון', (s) => (s.fromLog ? 'לוג השרת (מאז הגיבוי)' : 'גיבוי יומי')],
+    ], userAdded, { sort: 0, limit: 50 }), { wide: true }),
     card('הרשימה המלאה', table([
       ['שיר', (s) => s.title], ['אמן', (s) => s.artist], ['שפה', (s) => LANG[s.lang]], ['ז׳אנר', (s) => genreOf.get(songKey(s.title, s.artist)) || ''],
       ['מצב', (s) => STATUS[s.status] || s.status, { html: pill }], ['מקור', (s) => (s.origin === 'seed' ? 'מקורית' : 'משתמשים')], ['סיבה', (s) => REASON[s.reason] || s.reason || ''],

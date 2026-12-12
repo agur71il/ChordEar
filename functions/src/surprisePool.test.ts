@@ -36,15 +36,16 @@ const random = () => ((seq = (seq * 9301 + 49297) % 233280) / 233280);
 describe('surprise pool', () => {
   it('adds songs users open only when they came out well, and confirms waiting seed songs', async () => {
     const store = new MemoryPoolStore();
-    await addPlayed({ store, random }, song());
-    await addPlayed({ store, random }, song({ title: 'בלי אקורדים', sources: { lyrics: 'lrclib' } }));
+    expect(await addPlayed({ store, random }, song())).toBe('added');
+    expect(await addPlayed({ store, random }, song())).toBeNull();
+    expect(await addPlayed({ store, random }, song({ title: 'בלי אקורדים', sources: { lyrics: 'lrclib' } }))).toBeNull();
     await addPlayed({ store, random }, song({ title: 'מעט שורות', lines: song().lines.map((l, i) => ({ ...l, matched: i < 5 })) }));
     await addPlayed({ store, random }, song({ title: 'נוצר', sources: { lyrics: 'lrclib', chords: 'generated' } }));
     expect([...store.entries.keys()]).toEqual([poolKey('ירח', 'שלמה ארצי')]);
     expect(store.entries.get(poolKey('ירח', 'שלמה ארצי'))).toMatchObject({ origin: 'played', status: 'ok' });
 
     await store.put(poolKey('Yellow', 'Coldplay'), entry({ title: 'Yellow', artist: 'Coldplay', lang: 'en', status: 'pending' }));
-    await addPlayed({ store, random }, song({ title: 'Yellow', artist: 'Coldplay', lang: 'en' }));
+    expect(await addPlayed({ store, random }, song({ title: 'Yellow', artist: 'Coldplay', lang: 'en' }))).toBe('approved');
     expect(store.entries.get(poolKey('Yellow', 'Coldplay'))).toMatchObject({ origin: 'seed', status: 'ok' });
   });
 

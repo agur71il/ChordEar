@@ -10,6 +10,8 @@ export const STAT_SONG = 'stat song';
 export const STAT_USAGE = 'stat usage';
 /** One YouTube search: `source` user (with the app's device id) or auto (the proactive search), song, kind, units. */
 export const STAT_VIDEO = 'stat video';
+/** A song a user was served joined the "Surprise me" pool (`outcome: added`) or approved a waiting seed song. */
+export const STAT_POOL = 'stat pool';
 export const STAT_INSTALL = 'stat install';
 export const STAT_PLAYER = 'stat player';
 

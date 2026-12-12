@@ -43,6 +43,7 @@ export const KINDS = {
   'song incomplete': 'inc',
   'chord site marked as blocking our server: not requested any more': 'block',
   'stat video': 'yt',
+  'stat pool': 'pool',
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

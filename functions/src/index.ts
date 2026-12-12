@@ -14,8 +14,8 @@ import { createDefaultSongDeps } from './songService';
 import { createVideoListService, createVideoService } from './videoService';
 import { BlockList } from './blockedSites';
 import { encodeJson } from './compress';
-import { STAT_VIDEO } from './stats';
-import { addPlayed, addRating, createSurpriseSampler, poolKey } from './surprisePool';
+import { STAT_POOL, STAT_VIDEO } from './stats';
+import { addPlayed, addRating, createSurpriseSampler, isGoodForSurprise, poolKey } from './surprisePool';
 import { FirestorePoolStore } from './surpriseStore';
 
 let handlers: Handlers | undefined;
@@ -70,12 +70,16 @@ function getHandlers(): Handlers {
       surprise: ({ lang, exclude }) => surprise(lang, 5, exclude),
       // Songs users play join the pool from the data they were served: no extra request to any site.
       onSongServed: async (song) => {
+        // Only good songs can join; a song served without them (no chords yet, other sheet) may be good next time.
+        if (!isGoodForSurprise(song)) return;
         const key = poolKey(song.title, song.artist);
-        // One pool write per song per server instance is enough.
+        // One pool write per good song per server instance is enough.
         if (pooled.has(key)) return;
         pooled.add(key);
         if (pooled.size > 5000) pooled.clear();
-        await addPlayed({ store: poolStore }, song);
+        const outcome = await addPlayed({ store: poolStore }, song);
+        // The dashboard sees songs joining the pool from the log at once (the git backup is daily).
+        if (outcome) logger.info(STAT_POOL, { title: song.title, artist: song.artist, lang: song.lang, outcome });
       },
       onSongRated: (song, ratings) => addRating({ store: poolStore }, song, ratings),
       // Identified songs served without lyrics or chords (or not found): one document per song per day, counting repeats.

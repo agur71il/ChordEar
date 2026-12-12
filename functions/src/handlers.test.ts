@@ -469,6 +469,18 @@ describe('POST /api/surprise', () => {
     expect(onSongServed).toHaveBeenCalledWith(expect.objectContaining({ title: 'Yellow' }));
   });
 
+  it('does not offer the lyrics-only quick look to the pool (the full request with the chords is judged)', async () => {
+    const onSongServed = vi.fn(async () => {});
+    const lyrics = new SourceRouter<LyricsResult>([
+      { id: 'lrclib', langs: ['en'], fetch: async () => ({ synced: true, instrumental: false, lines: [{ timeMs: 0, text: 'Look at the stars' }] }) },
+    ]);
+    const { handlers } = setup({ onSongServed, song: { ...songDepsWith(new MemoryCache()), lyrics } });
+    expect((await handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay', lyricsOnly: true }))).status).toBe(200);
+    expect(onSongServed).not.toHaveBeenCalled();
+    expect((await handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay' }))).status).toBe(200);
+    expect(onSongServed).toHaveBeenCalledTimes(1);
+  });
+
   it('reports an identified song shown without lyrics or chords, or not found, with what each source answered', async () => {
     const onSongIncomplete = vi.fn(async () => {});
     const { handlers } = setup({ onSongIncomplete });

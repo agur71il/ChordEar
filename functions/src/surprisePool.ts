@@ -92,16 +92,24 @@ export interface PoolDeps {
   now?: () => number;
 }
 
-/** Records a song a user opened: good songs join the pool (seed songs waiting for their check are confirmed). */
-export async function addPlayed(deps: PoolDeps, song: SongData): Promise<void> {
-  if (!isGoodForSurprise(song)) return;
+/**
+ * A song a user was served joins the pool when it is good for "Surprise me" (or approves a waiting seed song).
+ * Returns what happened: 'added' (new in the pool), 'approved' (a waiting seed song) or null (no change).
+ */
+export async function addPlayed(deps: PoolDeps, song: SongData): Promise<'added' | 'approved' | null> {
+  if (!isGoodForSurprise(song)) return null;
   const { random = Math.random, now = Date.now } = deps;
+  // The transaction may run the change more than once: the last run is the one stored.
+  let outcome: 'added' | 'approved' | null = null;
   await deps.store.update(poolKey(song.title, song.artist), (entry) => {
     if (!entry) {
+      outcome = 'added';
       return { title: song.title, artist: song.artist, lang: song.lang, origin: 'played', status: 'ok', rand: random(), checkedAt: now() };
     }
+    outcome = entry.status === 'pending' ? 'approved' : null;
     return entry.status === 'pending' ? { ...entry, status: 'ok', checkedAt: now() } : null;
   });
+  return outcome;
 }
 
 /** Records a user's rating of a pooled song (songs not in the pool are ignored). */

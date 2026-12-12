@@ -337,7 +337,8 @@ export function createHandlers(deps: HandlerDeps): Handlers {
           },
         });
         log(STAT_SONG, songStat(query, song, lookup, Date.now() - started));
-        if (song && deps.onSongServed) await deps.onSongServed(song).catch((e: unknown) => log('surprise pool failed', String(e)));
+        // A lyrics-only quick look is not the song the user gets: the full request (with the chords) is the one judged.
+        if (song && deps.onSongServed && !query.lyricsOnly) await deps.onSongServed(song).catch((e: unknown) => log('surprise pool failed', String(e)));
         // A song that was identified (title + artist) but is shown without lyrics or chords, or not at all, is reported
         // automatically. A source the user picked by hand (chordsSource / picked sheet or lyrics) is their own choice.
         const missing = !song ? 'both' : !song.sources.lyrics ? 'lyrics' : !song.sources.chords ? 'chords' : null;
