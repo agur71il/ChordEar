@@ -213,6 +213,42 @@ function filtered() {
 }
 const of = (list, k) => list.filter((e) => e.k === k);
 
+// ---------- mic listens ----------
+/**
+ * Recognition clips grouped into listens (one tap on the mic sends up to 3 clips a window, up to 2 windows, and stops
+ * at the first match). The clips carry no device id: clips up to 25 s apart are one listen.
+ */
+function micListens(rec) {
+  const listens = [];
+  for (const e of [...rec].sort((a, b) => a.time - b.time)) {
+    const last = listens.at(-1);
+    const sameListen = last && e.time - last.end <= 25_000 && !(last.found && e.found && e.title !== last.title);
+    if (sameListen) {
+      last.clips.push(e);
+      last.end = e.time;
+      if (e.found && !last.found) Object.assign(last, { found: true, title: e.title });
+    } else {
+      listens.push({ start: e.time, end: e.time, clips: [e], found: Boolean(e.found), title: e.found ? e.title : null });
+    }
+  }
+  return listens;
+}
+const quietListen = (l) => l.clips.every((c) => !c.found && typeof c.rms === 'number' && c.rms < 0.01);
+
+function micSummary(rec) {
+  const listens = micListens(rec);
+  const found = listens.filter((l) => l.found);
+  const missed = listens.filter((l) => !l.found);
+  const firstClip = found.filter((l) => l.clips.length === 1).length;
+  return kpis([
+    ['האזנות (הקשות על המיקרופון)', num(listens.length), `${num(rec.length)} קטעים נשלחו`],
+    ['זוהה שיר', pct(found.length, listens.length), `${num(found.length)} האזנות`],
+    ['זוהה כבר בקטע הראשון', pct(firstClip, found.length), 'אחרי 4 שניות'],
+    ['לא זוהה', num(missed.length), `${num(missed.filter(quietListen).length)} מהן שקטות (המיקרופון כמעט לא שמע)`],
+    ['קטעים שזוהו', pct(rec.filter((e) => e.found).length, rec.length), 'מתוך כל הקטעים (לא מדד הצלחה)'],
+  ]);
+}
+
 // ---------- tabs ----------
 const TABS = [
   ['overview', 'סקירה'],
@@ -269,13 +305,13 @@ function overview(ev) {
       ['זמן הורדה (חציון)', secs(quant(fresh.map((e) => e.ms), 0.5)), `90%: ${secs(quant(fresh.map((e) => e.ms), 0.9))} · בלי מטמון`],
       ['צפיות בשירים', num(usage.length), `${num(new Set(usage.map((e) => e.device)).size)} מכשירים`],
       ['זמן נגינה כולל', dur(sum(usage, (e) => e.playedMs)), `ממוצע לצפייה: ${dur(usage.length ? sum(usage, (e) => e.playedMs) / usage.length : null)}`],
-      ['זיהויים במיקרופון', num(rec.length), `הצלחה: ${pct(rec.filter((e) => e.found).length, rec.length)}`],
+      ['האזנות במיקרופון', num(micListens(rec).length), `זוהו: ${pct(micListens(rec).filter((l) => l.found).length, micListens(rec).length)} · ${num(rec.length)} קטעים`],
       ['משובים ודיווחים', num(fb.length), `${num(fb.filter((e) => e.comment).length)} עם הערה`],
       ['רשימת השירים', `${num(POOL.length)} מתוך ${num(TARGET)}`, `${num(POOL.filter((s) => s.status === 'ok').length)} מאושרים`],
       ...(DATA.costs ? [['עלות החודש (צפי)', usd(DATA.costs.projectedCost), `עד היום ${usd(DATA.costs.cost)} · פרטים בלשונית עלויות`]] : []),
     ]), { wide: true }),
     devicesAndSongs(ev),
-    card('פעילות לפי יום', daily([...songs, ...usage, ...rec], [['חיפושי שיר', 'var(--blue)', (e) => e.k === 'song'], ['צפיות', 'var(--teal)', (e) => e.k === 'usage'], ['זיהויים במיקרופון', 'var(--violet)', (e) => e.k === 'rec']], state.days), { wide: true }),
+    card('פעילות לפי יום', daily([...songs, ...usage, ...micListens(rec).map((l) => ({ k: 'listen', time: l.start }))], [['חיפושי שיר', 'var(--blue)', (e) => e.k === 'song'], ['צפיות', 'var(--teal)', (e) => e.k === 'usage'], ['האזנות במיקרופון', 'var(--violet)', (e) => e.k === 'listen']], state.days), { wide: true }),
     card('צפיות לפי שפה', bars(count(usage, (e) => LANG[e.lang]))),
     card('צפיות לפי מקור השיר', bars(count(usage, (e) => LIST[e.list]))),
     card('צפיות לפי דרך הפתיחה', bars(count(usage, (e) => (e.surprise ? ORIGIN.surprise : ORIGIN[e.origin])))),
@@ -341,10 +377,7 @@ function download(ev) {
       ['מה חסר', (r) => [...r.kinds].map((k) => MISSING[k]).join(', ')], ['אתרים שלא ענו', (r) => [...r.sites].join(', ')], ['לאחרונה', (r) => r.last, { num: true, fmt: when }],
     ], problemSongs, { search: true, sort: 4 }), { wide: true }),
     legacy.length ? card('שירים חסרים לפני תחילת המדידה', table([['שיר', (r) => r.title], ['אמן', (r) => r.artist], ['מתי', (r) => r.time, { num: true, fmt: when }]], legacy, { sort: 2 }), { wide: true, note: 'מהלוג "song incomplete" (לפני שנוספה מדידת ההורדות)' }) : '',
-    card('זיהוי במיקרופון', kpis([
-      ['ניסיונות זיהוי', num(rec.length)], ['זוהה שיר', pct(rec.filter((e) => e.found).length, rec.length)],
-      ['קטעים שקטים (לא זוהה)', num(rec.filter((e) => !e.found && typeof e.rms === 'number' && e.rms < 0.01).length)],
-    ]) + bars(count(rec.filter((e) => e.found), (e) => e.provider || e.attempts?.find((a) => a.outcome === 'found')?.recognizerId || '?'))),
+    card('זיהוי במיקרופון', micSummary(rec) + bars(count(rec.filter((e) => e.found), (e) => e.provider || e.attempts?.find((a) => a.outcome === 'found')?.recognizerId || '?')), { note: 'הקשה אחת על המיקרופון שולחת עד 3 קטעים בכל סבב (4, 7 ו-10 שניות), ועד 2 סבבים; עוצרת בזיהוי הראשון. הקטעים מקובצים להאזנות לפי זמן (עד 25 שניות ביניהם).' }),
     card('אתרים שסומנו כחוסמים', blocks.length ? table([['אתר', (r) => site(r.id)], ['מתי', (r) => r.time, { num: true, fmt: when }], ['סיבה', (r) => r.reason || r.detail || '']], blocks, { sort: 1 }) : '<div class="empty">לא סומן אתר בתקופה</div>'),
   ].join('');
 }
