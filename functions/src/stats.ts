@@ -8,6 +8,8 @@ import type { SongData, SongRequest } from './songService';
  */
 export const STAT_SONG = 'stat song';
 export const STAT_USAGE = 'stat usage';
+/** One YouTube search: `source` user (with the app's device id) or auto (the proactive search), song, kind, units. */
+export const STAT_VIDEO = 'stat video';
 export const STAT_INSTALL = 'stat install';
 export const STAT_PLAYER = 'stat player';
 

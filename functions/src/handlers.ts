@@ -206,16 +206,22 @@ export function parseCandidatesRequest(body: unknown): CandidatesRequest | null 
   return object && parseSongNames(object);
 }
 
-/** `{ title, artist, durationMs?, list?, exclude? }`; `exclude`: up to 10 video ids that would not play on the device. */
-export function parseVideoRequest(body: unknown): (VideoRequest & { list?: boolean; exclude?: string[] }) | null {
+/** `{ title, artist, durationMs?, list?, exclude?, device? }`; `exclude`: up to 10 video ids that would not play on the device. */
+export function parseVideoRequest(body: unknown): (VideoRequest & { list?: boolean; exclude?: string[]; device?: string }) | null {
   const names = parseCandidatesRequest(body);
   if (!names) return null;
-  const { list, exclude } = body as { list?: unknown; exclude?: unknown };
+  const { list, exclude, device } = body as { list?: unknown; exclude?: unknown; device?: unknown };
   if (list !== undefined && typeof list !== 'boolean') return null;
   if (exclude !== undefined && (!Array.isArray(exclude) || exclude.length > 10 || !exclude.every((id) => typeof id === 'string' && /^[A-Za-z0-9_-]{11}$/.test(id)))) {
     return null;
   }
-  return { ...names, ...(list ? { list } : {}), ...(Array.isArray(exclude) && exclude.length ? { exclude: exclude as string[] } : {}) };
+  if (device !== undefined && (typeof device !== 'string' || !/^[\w-]{1,64}$/.test(device))) return null;
+  return {
+    ...names,
+    ...(list ? { list } : {}),
+    ...(Array.isArray(exclude) && exclude.length ? { exclude: exclude as string[] } : {}),
+    ...(device ? { device } : {}),
+  };
 }
 
 export function createHandlers(deps: HandlerDeps): Handlers {

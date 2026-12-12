@@ -74,8 +74,8 @@ describe('createHttpApi', () => {
     await expect(api.video!({ title: 'T', artist: 'A', durationMs: 1 })).resolves.toEqual(video)
     await expect(api.videos!({ title: 'T', artist: 'A' })).resolves.toEqual([video])
     expect(fetchFn.mock.calls.map(([url]) => url)).toEqual(['/api/search', '/api/candidates', '/api/video', '/api/video'])
-    expect(JSON.parse(fetchFn.mock.calls[2]![1]!.body as string)).toEqual({ title: 'T', artist: 'A', durationMs: 1 })
-    expect(JSON.parse(fetchFn.mock.calls[3]![1]!.body as string)).toEqual({ title: 'T', artist: 'A', list: true })
+    expect(JSON.parse(fetchFn.mock.calls[2]![1]!.body as string)).toEqual({ title: 'T', artist: 'A', durationMs: 1, device: expect.stringMatching(/^[\w-]+$/) })
+    expect(JSON.parse(fetchFn.mock.calls[3]![1]!.body as string)).toEqual({ title: 'T', artist: 'A', list: true, device: expect.stringMatching(/^[\w-]+$/) })
   })
 
   it('maps search / video errors like the other endpoints', async () => {

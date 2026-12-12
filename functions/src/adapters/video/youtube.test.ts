@@ -184,6 +184,22 @@ describe('video service', () => {
     await expect(blocked(yellow)).rejects.toBeInstanceOf(SourceError);
   });
 
+  it('reports every YouTube search (who, song, units) and nothing for answers from the cache', async () => {
+    const cache = new MemoryCache<VideoInfo>();
+    const onSearch = vi.fn();
+    const fetchFn = vi.fn(async (input: string | URL | Request) =>
+      new URL(String(input)).pathname.endsWith('/videos')
+        ? Response.json({ items: [{ id: OFFICIAL, contentDetails: { duration: 'PT4M33S' } }] })
+        : Response.json({ items: [{ id: { videoId: OFFICIAL }, snippet: { title: 'Coldplay - Yellow (Official Video)', channelTitle: 'Coldplay' } }] }),
+    );
+    const find = createVideoService({ cache, apiKey: 'KEY', http: { fetchFn }, onSearch });
+    await find({ ...yellow, device: 'dev-1' });
+    expect(onSearch).toHaveBeenCalledWith({ title: yellow.title, artist: yellow.artist, kind: 'find', device: 'dev-1', apiCalls: 1, scrapes: 0, units: 101, found: true, videoId: OFFICIAL });
+    await find({ ...yellow, device: 'dev-2' });
+    await createVideoService({ cache, apiKey: 'KEY', http: { fetchFn }, onSearch })(yellow);
+    expect(onSearch).toHaveBeenCalledTimes(1);
+  });
+
   it('replaces a stored video that would not play with the next version, and keeps it when there is none', async () => {
     const cache = new MemoryCache<VideoInfo>();
     const v = (id: string): VideoInfo => ({ provider: 'youtube', id, title: 'Coldplay - Yellow', channel: 'Coldplay' });

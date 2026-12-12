@@ -429,7 +429,7 @@ function limitChart(days, limit, { color = 'var(--blue)', fmt = (v) => num(Math.
   return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="direction:ltr">${cols}${line}${labels}</svg>`;
 }
 
-function costsTab() {
+function costsTab(ev = []) {
   const c = DATA.costs;
   if (!c) return card('עלויות', '<div class="empty">אין עדיין נתוני עלויות – הרץ npm run stats:dashboard (לא במצב --offline)</div>', { wide: true });
   const paid = c.items.filter((i) => i.kind !== 'free');
@@ -464,10 +464,36 @@ function costsTab() {
     card('קריאות Firestore ליום', limitChart(c.usage.firestore.reads, 50_000, { w: 380 }), { note: 'מכסה חינמית: 50,000 קריאות ביום' }),
     card('כתיבות Firestore ליום', limitChart(c.usage.firestore.writes, 20_000, { color: 'var(--teal)', w: 380 }), { note: 'מכסה חינמית: 20,000 כתיבות ביום' }),
     card('YouTube – יחידות מכסה ליום', limitChart(c.usage.youtube, 10_000, { color: 'var(--blue)', w: 380 }), { note: 'חיפוש = 100 יחידות. מעבר למכסה אין חיוב, רק סירוב' }),
+    youtubeSearches(ev),
     card('שירותים חינמיים', table([['שירות', (r) => r.group], ['שימוש', (r) => r.name], ['למה חינם', (r) => r.note]], c.items.filter((i) => i.kind === 'free'), { sort: 0, desc: false })),
     (DATA.costHistory || []).length > 1 ? card('לפי חודש', table([['חודש', (r) => r.month], ['עלות (הערכה)', (r) => r.cost, { num: true, fmt: usd }], ['צפי שחושב', (r) => r.projectedCost, { num: true, fmt: usd }], ['נמדד', (r) => Date.parse(r.at), { num: true, fmt: when }]], DATA.costHistory, { sort: 0 })) : '',
     card('איך זה מחושב', `<div class="note" style="margin:0">שימוש: Cloud Monitoring (קריאה חינמית, בלי קריאות Firestore) · מחירים: קטלוג המחירים של Google Cloud (${esc(when(Date.parse(c.pricesAt)))}) · Firestore ב-${esc(c.firestoreRegion)}, פונקציות ב-${esc(c.regions.join(', '))}. החשבון האמיתי רק ב<a href="https://console.cloud.google.com/billing" target="_blank" rel="noopener" style="color:var(--teal)">מסוף החיוב</a> (המכסות החינמיות הן לכל חשבון החיוב). נמדד: ${esc(when(Date.parse(c.at)))}.</div>`, { wide: true }),
   ].join('');
+}
+
+const YT_KIND = { find: 'חיפוש סרטון לשיר', replace: 'החלפת סרטון שלא התנגן', list: 'רשימת גרסאות לבחירה' };
+const ytSource = (e) => (e.source === 'auto' ? 'אוטומטי (תפתיע אותי)' : `משתמש${e.device ? ` · מכשיר ${e.device.slice(0, 8)}` : ''}`);
+
+/** Every YouTube search in the period: who (a user's device or the proactive search), which song, when, what it cost. */
+function youtubeSearches(ev) {
+  const yt = of(ev, 'yt');
+  if (!yt.length) return card('חיפושים ב-YouTube – מי, איזה שיר ומתי', '<div class="empty">אין חיפושים בתקופה (הרישום התחיל ב-12.12.2026)</div>', { wide: true });
+  const users = yt.filter((e) => e.source !== 'auto');
+  const auto = yt.filter((e) => e.source === 'auto');
+  return card('חיפושים ב-YouTube – מי, איזה שיר ומתי', kpis([
+    ['חיפושים', num(yt.length), `${num(sum(yt, (e) => e.units))} יחידות`],
+    ['של משתמשים', num(users.length), `${num(new Set(users.map((e) => e.device)).size)} מכשירים · ${num(sum(users, (e) => e.units))} יחידות`],
+    ['אוטומטיים', num(auto.length), `${num(sum(auto, (e) => e.units))} יחידות`],
+    ['נמצא סרטון', pct(yt.filter((e) => e.found).length, yt.length)],
+    ['דרך דף התוצאות', num(sum(yt, (e) => e.scrapes)), 'כשה-API נכשל; 0 יחידות'],
+  ]) + daily(yt, [['משתמשים', 'var(--teal)', (e) => e.source !== 'auto'], ['אוטומטי', 'var(--violet)', (e) => e.source === 'auto']], state.days) + table([
+    ['מתי', (r) => r.time, { num: true, fmt: when }],
+    ['מי', (r) => ytSource(r)],
+    ['שיר', (r) => r.title], ['אמן', (r) => r.artist],
+    ['סוג', (r) => YT_KIND[r.kind] || r.kind],
+    ['תוצאה', (r) => r.videoId || '', { html: (r) => (r.videoId ? `<a href="https://www.youtube.com/watch?v=${encodeURIComponent(r.videoId)}" target="_blank" rel="noopener" style="color:var(--teal)">${esc(r.videoId)}</a>` : '<span class="pill bad">לא נמצא</span>') }],
+    ['יחידות', (r) => r.units, { num: true }],
+  ], yt, { search: true, sort: 0, limit: 500 }), { wide: true, note: 'כל פנייה ל-YouTube נרשמת. נגינה מסרטון שכבר נשמר (בשרת או במכשיר) לא פונה ל-YouTube ולא מופיעה כאן.' });
 }
 
 const RENDER = { overview, download, usage, songs, pool: poolTab, costs: costsTab };

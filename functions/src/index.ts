@@ -14,6 +14,7 @@ import { createDefaultSongDeps } from './songService';
 import { createVideoListService, createVideoService } from './videoService';
 import { BlockList } from './blockedSites';
 import { encodeJson } from './compress';
+import { STAT_VIDEO } from './stats';
 import { addPlayed, addRating, createSurpriseSampler, poolKey } from './surprisePool';
 import { FirestorePoolStore } from './surpriseStore';
 
@@ -41,6 +42,7 @@ function getHandlers(): Handlers {
     const videoList = createVideoListService({
       ...(process.env.YOUTUBE_API_KEY ? { apiKey: process.env.YOUTUBE_API_KEY } : {}),
       log: (message, data) => logger.warn(message, data),
+      onSearch: (info) => logger.info(STAT_VIDEO, { source: 'user', ...info }),
     });
     handlers = createHandlers({
       recognizer: createDefaultRecognitionChain(),
@@ -61,6 +63,7 @@ function getHandlers(): Handlers {
         list: videoList,
         ...(process.env.YOUTUBE_API_KEY ? { apiKey: process.env.YOUTUBE_API_KEY } : {}),
         log: (message, data) => logger.warn(message, data),
+        onSearch: (info) => logger.info(STAT_VIDEO, { source: 'user', ...info }),
       }),
       videos: videoList,
       ...createDefaultLimiters(),

@@ -275,6 +275,10 @@ page with period / language / list filters and six tabs:
 - `stat install`: a step of installing the app (offered, prompted, accepted / dismissed, error with its message,
   installed, menu steps shown), with the browser (`samsung`, `chrome`, `ios`…), the random device id and the
   user agent, sent to `/api/stats` – so a failed install can be seen without a report.
+- `stat video`: every YouTube search: who asked (`source: user` with the app's random device id, or `auto` for the
+  proactive search of the pool check), the song, the kind (find, replace a video that wouldn't play, list versions),
+  the result and the quota units. Shown in the Costs tab under "YouTube searches". Plays of a stored video never ask
+  YouTube and aren't listed.
 - Genre comes from data already fetched: Shazam's `genres.primary` and the iTunes search's `primaryGenreName`.
 
 The tool reads these logs through the Logging API, together with `recognize`, `feedback` and blocked-site entries.

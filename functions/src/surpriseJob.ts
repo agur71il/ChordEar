@@ -12,7 +12,8 @@ import { checkSeedRound, seedPool, type SeedChecker } from './surprisePool';
 import { MAX_SEED_SONGS, SEED_VERSION, seedSongs } from './surpriseSeed';
 import { FirestorePoolStore } from './surpriseStore';
 import type { VideoInfo } from './adapters/video/youtube';
-import { fillVideos, fillWindow, metadataToken, searchVideoApi, youtubeUnitsSince } from './videoFill';
+import { fillVideos, fillWindow, metadataToken, SEARCH_UNITS, searchVideoApi, youtubeUnitsSince } from './videoFill';
+import { STAT_VIDEO } from './stats';
 
 /** A request waits up to this long for its turn (paced requests to one chord site are about 2 minutes apart). */
 const CHECK_MAX_WAIT_MS = 10 * 60_000;
@@ -42,7 +43,21 @@ async function fillPoolVideos(store: FirestorePoolStore) {
   const result = await fillVideos({
     nextSongs: (after, limit) => store.okAfter(after, limit),
     hasVideo: async (song) => (await videos.get(songCacheKey(song))) !== null,
-    search: (song) => searchVideoApi({ title: song.title, artist: song.artist }, apiKey),
+    search: async (song) => {
+      const { video, units } = await searchVideoApi({ title: song.title, artist: song.artist }, apiKey);
+      logger.info(STAT_VIDEO, {
+        source: 'auto',
+        title: song.title,
+        artist: song.artist,
+        kind: 'find',
+        apiCalls: units > SEARCH_UNITS ? 2 : 1,
+        scrapes: 0,
+        units,
+        found: Boolean(video),
+        ...(video ? { videoId: video.id } : {}),
+      });
+      return { video, units };
+    },
     // A miss is stored with an empty id: users' requests search again, this job doesn't.
     save: (song, video) => videos.set(songCacheKey(song), video ?? { provider: 'youtube', id: '', title: '' }),
     cursor: {

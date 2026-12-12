@@ -42,6 +42,7 @@ export const KINDS = {
   feedback: 'fb',
   'song incomplete': 'inc',
   'chord site marked as blocking our server: not requested any more': 'block',
+  'stat video': 'yt',
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -80,7 +81,8 @@ function logFilter(since) {
   const messages = Object.keys(KINDS).map((m) => JSON.stringify(m)).join(' OR ');
   return [
     'resource.type="cloud_run_revision"',
-    'resource.labels.service_name="api"',
+    // The API and the scheduled pool check (its proactive YouTube searches).
+    'resource.labels.service_name=("api" OR "checksurprisesongs")',
     `jsonPayload.message=(${messages})`,
     `timestamp>="${since}"`,
   ].join(' AND ');

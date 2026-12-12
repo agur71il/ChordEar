@@ -9,6 +9,7 @@ import type {
   SongQuery,
   Video,
 } from './types'
+import { deviceId } from '../feedback/context'
 
 export type ApiErrorKind = 'rate-limited' | 'server' | 'network'
 
@@ -103,7 +104,8 @@ export function createHttpApi(baseUrl = '', fetchFn: FetchFn = fetch, timeoutMs 
     },
 
     async video(query: CandidatesQuery & { exclude?: string[] }): Promise<Video | null> {
-      const res = await postJson('/api/video', query)
+      // The random device id shows in the statistics who asked YouTube (no personal data).
+      const res = await postJson('/api/video', { ...query, device: deviceId() })
       if (res.status === 404) return null
       check(res)
       const data = await readJson<{ video?: Video | null }>(res)
@@ -111,7 +113,7 @@ export function createHttpApi(baseUrl = '', fetchFn: FetchFn = fetch, timeoutMs 
     },
 
     async videos(query: CandidatesQuery): Promise<Video[]> {
-      const res = await postJson('/api/video', { ...query, list: true })
+      const res = await postJson('/api/video', { ...query, list: true, device: deviceId() })
       if (res.status === 404) return []
       check(res)
       const data = await readJson<{ videos?: Video[] }>(res)

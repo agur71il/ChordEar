@@ -607,5 +607,7 @@ describe('parseVideoRequest', () => {
     expect(parseVideoRequest({ ...base, exclude: ['short'] })).toBeNull();
     expect(parseVideoRequest({ ...base, exclude: Array(11).fill('aaaaaaaaaaa') })).toBeNull();
     expect(parseVideoRequest({ ...base, exclude: 'aaaaaaaaaaa' })).toBeNull();
+    expect(parseVideoRequest({ ...base, device: 'b3c1a2f0-1111' })).toEqual({ ...base, device: 'b3c1a2f0-1111' });
+    expect(parseVideoRequest({ ...base, device: 'not a device id' })).toBeNull();
   });
 });
