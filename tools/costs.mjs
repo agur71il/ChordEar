@@ -143,6 +143,16 @@ function daily(list, { quota = false } = {}) {
   return [...days].sort().map(([day, v]) => ({ day, v, ...(quota ? { quota: true } : {}) }));
 }
 
+/** The highest value of a stored amount on each Israel calendar day. */
+function dailyPeak(s) {
+  const days = new Map();
+  for (const p of s.points) {
+    const day = israelDate.format(middle(p));
+    days.set(day, Math.max(days.get(day) ?? 0, p.v));
+  }
+  return [...days].sort().map(([day, v]) => ({ day, v }));
+}
+
 /** Milliseconds since midnight in `timeZone`. */
 function sinceMidnight(now, timeZone) {
   const parts = Object.fromEntries(
@@ -328,7 +338,7 @@ export async function collectCosts({ token, project, cacheFile }) {
     }),
     series(headers, project, 'run.googleapis.com/container/network/sent_bytes_count', { ...hourly, group: ['resource.label.service_name', 'resource.label.location'] }),
     series(headers, project, 'logging.googleapis.com/billing/monthly_bytes_ingested', { ...range, aligner: 'ALIGN_MAX' }),
-    series(headers, project, 'artifactregistry.googleapis.com/repository/size', { ...range, aligner: 'ALIGN_MAX', group: ['resource.label.repository_id', 'resource.label.location'] }),
+    series(headers, project, 'artifactregistry.googleapis.com/repository/size', { ...range, period: 21600, aligner: 'ALIGN_MAX', group: ['resource.label.repository_id', 'resource.label.location'] }),
     series(headers, project, 'storage.googleapis.com/storage/total_bytes', { ...range, aligner: 'ALIGN_MAX', group: ['resource.label.bucket_name', 'resource.label.location'] }),
     series(headers, project, 'firebasehosting.googleapis.com/network/sent_bytes_count', hourly),
     series(headers, project, 'firebasehosting.googleapis.com/storage/total_bytes', { ...range, aligner: 'ALIGN_MAX' }),
@@ -395,7 +405,7 @@ export async function collectCosts({ token, project, cacheFile }) {
     run: { services: runServices },
     logging: { monthlyBytes: logs.reduce((m, s) => Math.max(m, latest(s)), 0) },
     // Stored amounts are billed by the month's average (GB-months); the daily points are each day's peak.
-    artifactRegistry: ar.map((s) => ({ repository: s.labels.repository_id, location: s.labels.location, bytes: average(s), now: latest(s) })),
+    artifactRegistry: ar.map((s) => ({ repository: s.labels.repository_id, location: s.labels.location, bytes: average(s), now: latest(s), daily: dailyPeak(s) })),
     storage: gcs.map((s) => ({ bucket: s.labels.bucket_name, region: (s.labels.location ?? '').toLowerCase(), bytes: average(s), now: latest(s) })),
     build: await cloudBuildMinutes(headers, project, runRegions, start),
     scheduler: { jobs: schedulerJobs.length, names: schedulerJobs },
@@ -413,7 +423,7 @@ export async function collectCosts({ token, project, cacheFile }) {
     for (const listed of list.repositories ?? []) {
       // The list leaves out the cleanup policies: read the repository itself.
       const repo = await api(`https://artifactregistry.googleapis.com/v1/${listed.name}`, headers).catch(() => listed);
-      registry.push({ region, bytes: Number(repo.sizeBytes ?? 0), cleanup: Object.keys(repo.cleanupPolicies ?? {}).length > 0 && !repo.cleanupPolicyDryRun });
+      registry.push({ region, repository: listed.name.split('/').pop(), bytes: Number(repo.sizeBytes ?? 0), cleanup: Object.keys(repo.cleanupPolicies ?? {}).length > 0 && !repo.cleanupPolicyDryRun });
     }
   }
   usage.registryNow = registry;

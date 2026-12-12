@@ -278,6 +278,12 @@ page with period / language / list filters and six tabs:
     Scheduler jobs, and Hosting transfer and storage.
   - The YouTube API quota, and the services that are free.
 
+  The cost table and totals are for the billing month. The charts below them follow the period filter (today,
+  24 hours, 7 / 30 / 90 days, everything), reaching back through every month kept in `stats/costs.json`: CPU per
+  day and per service (a deleted service is marked as deleted), Firestore reads and writes, YouTube quota units, and
+  Artifact Registry. Artifact Registry shows each repository's size now, read from the repository itself, plus the
+  daily peak from Cloud Monitoring (which reads higher than the actual size).
+
   The tab also lists things worth acting on (leftovers from the old region, image cleanup, a service using a lot of
   CPU). Usage comes from Cloud Monitoring, Cloud Run, Cloud Build and Cloud Scheduler, all read for free. Prices come
   from the Google Cloud price catalog (cached in `stats/prices.json` for 30 days). One snapshot a month is kept in

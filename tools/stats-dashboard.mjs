@@ -48,6 +48,40 @@ export const KINDS = {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * Daily usage from every stored month (oldest first), so the dashboard's period filter can reach back past this
+ * month. The months' ranges don't overlap: counts are summed per day, stored sizes take the day's peak.
+ */
+export function costDays(months) {
+  const add = (map, list = [], peak = false) => {
+    for (const { day, v } of list) map.set(day, peak ? Math.max(map.get(day) ?? 0, v) : (map.get(day) ?? 0) + v);
+  };
+  const sorted = (map) => [...map].sort().map(([day, v]) => ({ day, v }));
+  const reads = new Map();
+  const writes = new Map();
+  const youtube = new Map();
+  const cpu = new Map();
+  const registry = new Map();
+  const entry = (map, key, fields) => {
+    if (!map.has(key)) map.set(key, { ...fields, days: new Map() });
+    return Object.assign(map.get(key), fields);
+  };
+  for (const { usage } of months) {
+    add(reads, usage.firestore?.reads);
+    add(writes, usage.firestore?.writes);
+    add(youtube, usage.youtube);
+    for (const s of usage.run?.services ?? []) {
+      const e = entry(cpu, `${s.name}|${s.region}`, { name: s.name, region: s.region, deployed: s.deployed });
+      add(e.days, s.dailyVcpu ?? (s.daily ?? []).map((d) => ({ ...d, v: d.v * s.cpu })));
+    }
+    for (const r of usage.artifactRegistry ?? []) {
+      add(entry(registry, `${r.repository}|${r.location}`, { repository: r.repository, location: r.location }).days, r.daily, true);
+    }
+  }
+  const list = (map) => [...map.values()].map((e) => ({ ...e, days: sorted(e.days) }));
+  return { reads: sorted(reads), writes: sorted(writes), youtube: sorted(youtube), cpu: list(cpu), registry: list(registry) };
+}
+
 /** Events from the local copy, each log entry once (by its insertId). */
 export function readEvents(file = EVENTS_FILE) {
   if (!existsSync(file)) return [];
@@ -207,6 +241,7 @@ async function run(offline) {
     pool: pool.songs,
     poolFrom: pool.from,
     costs: months.length ? history.months[months.at(-1)] : null,
+    costDays: costDays(months.map((m) => history.months[m])),
     costHistory: months.map((m) => ({ month: m, cost: history.months[m].cost, projectedCost: history.months[m].projectedCost, at: history.months[m].at })),
   });
   writeFileSync(OUT_FILE, html);
