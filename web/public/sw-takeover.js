@@ -27,12 +27,11 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   if (!replacingLegacy) return
-  event.waitUntil(self.clients.claim())
-  // Not inside waitUntil: the reload goes through this worker, which serves only once activated (waiting for it here
-  // would deadlock).
-  setTimeout(() => {
-    void self.clients
-      .matchAll({ type: 'window' })
-      .then((windows) => Promise.all(windows.map((client) => client.navigate(client.url).catch(() => null))))
-  }, 0)
+  const claimed = self.clients.claim()
+  event.waitUntil(claimed)
+  // Once the windows are ours (Firefox refuses to reload a window this worker doesn't control yet), but not inside
+  // waitUntil: the reload goes through this worker, which serves only once activated (waiting here would deadlock).
+  void claimed
+    .then(() => self.clients.matchAll({ type: 'window' }))
+    .then((windows) => Promise.all(windows.map((client) => client.navigate(client.url).catch(() => null))))
 })
