@@ -223,6 +223,37 @@ const TABS = [
   ['costs', 'עלויות'],
 ];
 
+// When each device was first seen (any event with the app's random device id), over all the collected data.
+const deviceOf = (e) => e.device || e.deviceId;
+const FIRST_SEEN = new Map();
+for (const e of [...EVENTS].sort((a, b) => a.time - b.time)) { const d = deviceOf(e); if (d && !FIRST_SEEN.has(d)) FIRST_SEEN.set(d, e.time); }
+const DATA_START = Math.min(...[...FIRST_SEEN.values()], Infinity);
+
+/** Devices in the period (new ones too), songs looked up and played, and where the songs came from. */
+function devicesAndSongs(ev) {
+  const from = periodStart();
+  const devices = new Set(ev.map(deviceOf).filter(Boolean));
+  const fresh = [...devices].filter((d) => FIRST_SEEN.get(d) >= from);
+  const views = of(ev, 'usage');
+  const played = views.filter((e) => e.playedMs > 0);
+  const lookups = of(ev, 'song').filter((e) => e.mode !== 'quick');
+  const distinct = (list) => new Set(list.map((e) => e.key)).size;
+  const fromHistory = views.filter((e) => e.origin === 'recent' || e.origin === 'favorite');
+  return card('מכשירים ושירים', kpis([
+    ['מכשירים פעילים', num(devices.size), 'צפו בשיר או התקינו'],
+    ['מכשירים חדשים', num(fresh.length), `נראו לראשונה בתקופה (הנתונים מ-${DATA_START < Infinity ? when(DATA_START) : '—'})`],
+    ['שירים שחופשו בשרת', num(distinct(lookups)), `${num(lookups.length)} חיפושים · ${num(lookups.filter((e) => !e.found).length)} לא נמצאו`],
+    ['מתוכם מהמטמון בשרת', num(lookups.filter((e) => e.cached).length), 'שיר שכבר נמצא קודם – בלי פנייה לאתרים'],
+    ['מתוכם אותרו מחדש באתרים', num(lookups.filter((e) => e.cached === false).length)],
+    ['צפיות בשירים', num(views.length), `${num(distinct(views))} שירים שונים`],
+    ['צפיות שנוגנו', num(played.length), `${num(distinct(played))} שירים שונים · ${pct(played.length, views.length)}`],
+    ['נפתחו מההיסטוריה במכשיר', num(fromHistory.length), 'אחרונים / מועדפים'],
+  ]) + bars(count(views, (e) => (e.origin === 'recent' || e.origin === 'favorite' ? 'היסטוריה במכשיר (אחרונים / מועדפים)' : e.surprise ? ORIGIN.surprise : ORIGIN[e.origin])), { total: views.length }), {
+    wide: true,
+    note: 'מכשיר נספר רק אם צפה בשיר 3 שניות ומעלה או התקין את האפליקציה (בקשות אחרות לשרת לא מזוהות לפי מכשיר). "חדש" = חדש מאז תחילת הנתונים.',
+  });
+}
+
 function overview(ev) {
   const songs = of(ev, 'song').filter((e) => e.mode !== 'quick');
   const usage = of(ev, 'usage');
@@ -243,6 +274,7 @@ function overview(ev) {
       ['רשימת השירים', `${num(POOL.length)} מתוך ${num(TARGET)}`, `${num(POOL.filter((s) => s.status === 'ok').length)} מאושרים`],
       ...(DATA.costs ? [['עלות החודש (צפי)', usd(DATA.costs.projectedCost), `עד היום ${usd(DATA.costs.cost)} · פרטים בלשונית עלויות`]] : []),
     ]), { wide: true }),
+    devicesAndSongs(ev),
     card('פעילות לפי יום', daily([...songs, ...usage, ...rec], [['חיפושי שיר', 'var(--blue)', (e) => e.k === 'song'], ['צפיות', 'var(--teal)', (e) => e.k === 'usage'], ['זיהויים במיקרופון', 'var(--violet)', (e) => e.k === 'rec']], state.days), { wide: true }),
     card('צפיות לפי שפה', bars(count(usage, (e) => LANG[e.lang]))),
     card('צפיות לפי מקור השיר', bars(count(usage, (e) => LIST[e.list]))),
