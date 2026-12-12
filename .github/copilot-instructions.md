@@ -8,6 +8,16 @@
   Firefox – the e2e device projects plus a targeted Playwright check where needed – and say which platforms were
   verified.
 
+## How to answer the user (always, every chat)
+
+The user writes Hebrew; answer in Hebrew.
+
+- **The final answer is the big item:** put the full answer – findings, numbers and tables – in the final completion
+  message, never a one-line summary. Keep the text before it short, so the final item is the main, complete answer.
+- **Full answers with tables** when there are numbers, comparisons or several items.
+- **Explain simply, step by step**, with a small example or analogy and a table when it helps. When the user asks
+  again, explain again from the start in a different, clearer way – never repeat the same sentence.
+
 ## Testing policy (always)
 
 Testing must always be parallelized to keep the feedback loop fast:
