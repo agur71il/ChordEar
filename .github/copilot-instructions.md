@@ -1,5 +1,13 @@
 # Copilot instructions – ChordEar
 
+## All platforms (always)
+
+- **Every change must work on all platforms unless the user says otherwise:** desktop browsers (Chrome, Edge,
+  Firefox, Safari), Android (Chrome, Samsung Internet), iPhone / iPad (Safari), and the installed app (PWA) on each.
+  Check platform-specific behaviour (install, service worker, audio, YouTube player, layout) on Chromium, WebKit and
+  Firefox – the e2e device projects plus a targeted Playwright check where needed – and say which platforms were
+  verified.
+
 ## Testing policy (always)
 
 Testing must always be parallelized to keep the feedback loop fast:
