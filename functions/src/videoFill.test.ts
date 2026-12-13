@@ -107,4 +107,21 @@ describe('youtubeUnitsSince', () => {
     expect(fetchFn.mock.calls[0]![1]?.headers).toEqual({ Authorization: 'Bearer t' });
     await expect(youtubeUnitsSince(0, 1, { project: 'p', token: 't', fetchFn: async () => new Response('', { status: 403 }) })).rejects.toThrow();
   });
+
+  it('counts only 5-minute buckets that end after the quota reset (not the previous quota day)', async () => {
+    const reset = Date.parse('2026-12-12T08:00:00Z');
+    const point = (end: string, n: number) => ({ interval: { endTime: end }, value: { int64Value: String(n) } });
+    const fetchFn = vi.fn(async (_url: string | URL | Request) =>
+      Response.json({
+        timeSeries: [
+          {
+            resource: { labels: { method: 'youtube.api.v3.V3DataSearchService.List' } },
+            points: [point('2026-12-12T09:05:00Z', 1), point('2026-12-12T08:00:00Z', 62), point('2026-12-12T07:35:00Z', 23)],
+          },
+        ],
+      }),
+    );
+    expect(await youtubeUnitsSince(reset, Date.parse('2026-12-13T07:19:00Z'), { project: 'p', token: 't', fetchFn })).toBe(100);
+    expect(decodeURIComponent(String(fetchFn.mock.calls[0]![0]))).toContain('alignmentPeriod=300s');
+  });
 });

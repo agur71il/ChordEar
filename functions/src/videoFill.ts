@@ -19,6 +19,7 @@ const WINDOW_END_MS = 5 * 60_000;
 /** Songs looked at per run (each costs one Firestore read): a full pass over the pool takes several days. */
 const MAX_CHECKS_PER_RUN = 300;
 const DAY_MS = 86_400_000;
+const BUCKET_S = 300;
 
 /** Time since the last midnight in Pacific time, when the YouTube quota resets. */
 export function sinceQuotaReset(now: number): number {
@@ -49,7 +50,9 @@ export async function youtubeUnitsSince(
     filter: 'metric.type="serviceruntime.googleapis.com/api/request_count" AND resource.labels.service="youtube.googleapis.com"',
     'interval.startTime': new Date(start).toISOString(),
     'interval.endTime': new Date(end).toISOString(),
-    'aggregation.alignmentPeriod': `${Math.max(60, Math.ceil((end - start) / 1000))}s`,
+    // 5-minute buckets, counting only those that end after `start`: one bucket for the whole span was once answered
+    // with the previous quota day's total (the run on 2026-12-13 saw 8,580 units instead of 202 and searched nothing).
+    'aggregation.alignmentPeriod': `${BUCKET_S}s`,
     'aggregation.perSeriesAligner': 'ALIGN_SUM',
     'aggregation.crossSeriesReducer': 'REDUCE_SUM',
     'aggregation.groupByFields': 'resource.label.method',
@@ -58,10 +61,14 @@ export async function youtubeUnitsSince(
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error(`monitoring ${res.status}`);
-  const data = (await res.json()) as { timeSeries?: { resource?: { labels?: Record<string, string> }; points?: { value?: { int64Value?: string } }[] }[] };
+  const data = (await res.json()) as {
+    timeSeries?: { resource?: { labels?: Record<string, string> }; points?: { interval?: { endTime?: string }; value?: { int64Value?: string } }[] }[];
+  };
   let units = 0;
   for (const series of data.timeSeries ?? []) {
-    const count = (series.points ?? []).reduce((sum, p) => sum + Number(p.value?.int64Value ?? 0), 0);
+    const count = (series.points ?? [])
+      .filter((p) => !p.interval?.endTime || Date.parse(p.interval.endTime) > start)
+      .reduce((sum, p) => sum + Number(p.value?.int64Value ?? 0), 0);
     units += count * (/Search/i.test(series.resource?.labels?.method ?? '') ? 100 : 1);
   }
   return units;
