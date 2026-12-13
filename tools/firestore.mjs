@@ -63,11 +63,25 @@ export async function accessToken() {
   const refreshToken = tokensInStore.refresh_token;
   if (!refreshToken) throw new Error('No refresh token in the Firebase CLI config. Run: npx firebase-tools login');
   const require = createRequire(import.meta.url);
-  const auth = require(join(findFirebaseToolsLib(), 'auth.js'));
-  // Same scopes as the CLI login (asking for others fails with "credentials are no longer valid").
-  const tokens = await auth.getAccessToken(refreshToken, tokensInStore.scopes ?? []);
-  if (!tokens?.access_token) throw new Error('firebase-tools returned no access token. Run: npx firebase-tools login --reauth');
-  return tokens.access_token;
+  const lib = findFirebaseToolsLib();
+  const auth = require(join(lib, 'auth.js'));
+  try {
+    // Same scopes as the CLI login (asking for others fails with "credentials are no longer valid").
+    const tokens = await auth.getAccessToken(refreshToken, tokensInStore.scopes ?? []);
+    if (tokens?.access_token) return tokens.access_token;
+  } catch (error) {
+    // firebase-tools' HTTP client fails behind some proxies (e.g. a sandbox's) with this same misleading message;
+    // Node's fetch honors HTTPS_PROXY. Refresh directly with the CLI's own OAuth client.
+    const api = require(join(lib, 'api.js'));
+    const res = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken, client_id: api.clientId(), client_secret: api.clientSecret() }),
+    }).catch(() => null);
+    const json = res ? await res.json().catch(() => ({})) : {};
+    if (json.access_token) return json.access_token;
+    throw error;
+  }
+  throw new Error('firebase-tools returned no access token. Run: npx firebase-tools login --reauth');
 }
 
 // ---------- Firestore REST ----------
