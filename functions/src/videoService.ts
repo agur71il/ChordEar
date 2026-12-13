@@ -1,4 +1,4 @@
-import { apiSearch, pickVideo, rankVideos, scrapeSearch, VIDEO_ID, type VideoInfo, type VideoRequest } from './adapters/video/youtube';
+import { apiSearch, PICK_VERSION, pickVideo, rankVideos, scrapeSearch, VIDEO_ID, type VideoInfo, type VideoRequest } from './adapters/video/youtube';
 import { CACHE_TTL_MS, songCacheKey, type JsonCache } from './cache';
 import type { HttpOptions } from './http';
 
@@ -169,6 +169,8 @@ export function createVideoService(options: VideoServiceOptions = {}): VideoFn {
       });
     }
 
+    // Marked with the rules it was chosen under, so the background job never searches it again.
+    if (video && !video.pick) video = { ...video, pick: PICK_VERSION };
     // A replacement that found nothing leaves the stored video for other devices (it may play there).
     if (video || exclude.length === 0) remember(key, video);
     if (video && cache) {

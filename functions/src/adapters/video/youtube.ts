@@ -14,7 +14,15 @@ export interface VideoInfo {
   title: string;
   channel?: string;
   durationMs?: number;
+  /**
+   * Version of the picking rules the stored video was chosen (or replaced) under. Videos stored before the current
+   * rules that look live / long are searched again once, from the leftover daily quota (videoFill.ts).
+   */
+  pick?: number;
 }
+
+/** Bumped when the picking rules improve (2: prefer the original recording over live versions and long clips). */
+export const PICK_VERSION = 2;
 
 export const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const SOURCE_ID = 'youtube';
@@ -29,9 +37,36 @@ const SCRAPE_HEADERS = {
   Cookie: 'CONSENT=YES+cb; SOCS=CAI',
 };
 
-/** Words that mark a non-original recording; skipped unless the query has them too. */
-const UNWANTED = [
+/** A live performance: the strongest sign of a non-original recording. Skipped unless the query has the word too. */
+const LIVE = [
   'live',
+  'live session',
+  'in concert',
+  'concert',
+  'unplugged',
+  'session',
+  'sessions',
+  'tiny desk',
+  'live lounge',
+  'festival',
+  'performance',
+  'performs',
+  'tour',
+  'rehearsal',
+  'bootleg',
+  'לייב',
+  'הופעה',
+  'בהופעה',
+  'מהופעה',
+  'הופעה חיה',
+  'מופע',
+  'במופע',
+  'קונצרט',
+  'בקונצרט',
+];
+
+/** Other words that mark a non-original recording or not just the song; skipped unless the query has them too. */
+const UNWANTED = [
   'cover',
   'karaoke',
   'lyrics',
@@ -47,12 +82,25 @@ const UNWANTED = [
   'slowed',
   'nightcore',
   '8d',
+  'full album',
+  'medley',
+  'mashup',
+  'extended',
+  'interview',
+  'documentary',
+  'behind the scenes',
+  'making of',
   'קאבר',
-  'לייב',
   'קריוקי',
   'מילים',
-  'הופעה',
+  'מחרוזת',
+  'אלבום מלא',
+  'ראיון',
 ];
+
+/** Without the song's length, a video longer than this is likely a long clip (intro, skit) or more than the song. */
+const LONG_VIDEO_MS = 7 * 60_000;
+const VERY_LONG_VIDEO_MS = 10 * 60_000;
 
 /** Parses "4:33" / "1:02:03" to ms. */
 export function parseClock(text: string | undefined): number | undefined {
@@ -164,13 +212,39 @@ export function scoreVideo(video: VideoInfo, request: VideoRequest, position: nu
   if (!titleMatch && !(durationFit && (artistMatch || position < 3))) return null;
 
   let score = (titleMatch ? 2 : 0) + (artistMatch ? 1 : 0);
+  // The original recording: the label's "- Topic" channel (album audio) first, then VEVO / "official audio".
   if (/\s-\sTopic$/i.test(channel)) score += 1;
   else if (/vevo$/i.test(channel.replace(/\s/g, ''))) score += 0.8;
   if (/\bofficial\b|רשמי/i.test(video.title)) score += 0.3;
+  if (/\baudio\b|אודיו/i.test(video.title) && !UNWANTED.some((w) => hasWord(video.title, w))) score += 0.5;
   if (durationFit === true) score += 1.5;
-  if (durationFit === false) score -= 1.5;
-  if (UNWANTED.some((w) => hasWord(video.title, w) && !hasWord(query, w))) score -= 2;
+  if (durationFit === false && request.durationMs && video.durationMs) {
+    // Much longer than the song (a clip with an intro or skit, a live jam, several songs): the longer, the lower.
+    const longer = (video.durationMs - request.durationMs) / request.durationMs;
+    score -= 1.5 + (longer > 0 ? Math.min(2.5, longer * 5) : 0);
+  }
+  if (durationFit === undefined && video.durationMs && video.durationMs > LONG_VIDEO_MS) {
+    score -= video.durationMs > VERY_LONG_VIDEO_MS ? 2.5 : 1;
+  }
+  if (nonOriginalWord(video.title, query, LIVE)) score -= 3;
+  else if (nonOriginalWord(video.title, query, UNWANTED)) score -= 2;
   return score + 0.3 * Math.max(0, 1 - position / 20);
+}
+
+const nonOriginalWord = (title: string, query: string, words: readonly string[]) =>
+  words.some((w) => hasWord(title, w) && !hasWord(query, w));
+
+/**
+ * A stored video that looks like a live version or a long clip of the song (not asked for in its names), or is
+ * longer than 10 minutes: worth searching again under the current rules.
+ */
+export function looksNonOriginal(video: VideoInfo, song: VideoRequest): boolean {
+  const query = `${song.title} ${song.artist}`;
+  return (
+    nonOriginalWord(video.title, query, LIVE) ||
+    nonOriginalWord(video.title, query, UNWANTED) ||
+    (video.durationMs !== undefined && video.durationMs > VERY_LONG_VIDEO_MS)
+  );
 }
 
 /** Best official-looking result (duration fit, "- Topic"/VEVO/artist channel, no live/cover/lyrics); null if none fits. */
@@ -180,7 +254,8 @@ export function pickVideo(videos: readonly VideoInfo[], request: VideoRequest): 
     const score = scoreVideo(video, request, i);
     if (score !== null && (!best || score > best.score)) best = { video, score };
   });
-  return (best as { video: VideoInfo } | null)?.video ?? null;
+  const picked = (best as { video: VideoInfo } | null)?.video;
+  return picked ? { ...picked, pick: PICK_VERSION } : null;
 }
 
 /**

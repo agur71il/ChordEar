@@ -11,7 +11,7 @@ import { createDefaultSongDeps, getSong, type SongServiceDeps } from './songServ
 import { checkSeedRound, seedPool, type SeedChecker } from './surprisePool';
 import { MAX_SEED_SONGS, SEED_VERSION, seedSongs } from './surpriseSeed';
 import { FirestorePoolStore } from './surpriseStore';
-import type { VideoInfo } from './adapters/video/youtube';
+import { looksNonOriginal, PICK_VERSION, type VideoInfo } from './adapters/video/youtube';
 import { fillVideos, fillWindow, metadataToken, SEARCH_UNITS, searchVideoApi, youtubeUnitsSince } from './videoFill';
 import { STAT_VIDEO } from './stats';
 
@@ -42,7 +42,12 @@ async function fillPoolVideos(store: FirestorePoolStore) {
   const cursorDoc = firestore().collection('surpriseMeta').doc('videoFill');
   const result = await fillVideos({
     nextSongs: (after, limit) => store.okAfter(after, limit),
-    hasVideo: async (song) => (await videos.get(songCacheKey(song))) !== null,
+    // A video stored under older rules that looks live or long counts as missing: it is searched again once.
+    hasVideo: async (song) => {
+      const stored = await videos.get(songCacheKey(song));
+      if (!stored) return false;
+      return !stored.id || (stored.pick ?? 1) >= PICK_VERSION || !looksNonOriginal(stored, song);
+    },
     search: async (song) => {
       const { video, units } = await searchVideoApi({ title: song.title, artist: song.artist }, apiKey);
       logger.info(STAT_VIDEO, {
@@ -58,8 +63,16 @@ async function fillPoolVideos(store: FirestorePoolStore) {
       });
       return { video, units };
     },
-    // A miss is stored with an empty id: users' requests search again, this job doesn't.
-    save: (song, video) => videos.set(songCacheKey(song), video ?? { provider: 'youtube', id: '', title: '' }),
+    // A miss is stored with an empty id: users' requests search again, this job doesn't. A search again that finds
+    // nothing better keeps the stored video (marked, so it isn't searched again).
+    save: async (song, video) => {
+      const key = songCacheKey(song);
+      if (!video) {
+        const stored = await videos.get(key);
+        if (stored?.id) return videos.set(key, { ...stored, pick: PICK_VERSION });
+      }
+      await videos.set(key, video ?? { provider: 'youtube', id: '', title: '' });
+    },
     cursor: {
       get: async () => ((await cursorDoc.get()).data()?.rand as number | undefined) ?? 0,
       set: async (rand) => void (await cursorDoc.set({ rand, at: Date.now() })),

@@ -6,9 +6,11 @@ import { createVideoService } from '../../videoService';
 import {
   apiSearch,
   extractJsonAfter,
+  looksNonOriginal,
   parseClock,
   parseIsoDuration,
   parseSearchPage,
+  PICK_VERSION,
   pickVideo,
   rankVideos,
   scrapeSearch,
@@ -75,6 +77,36 @@ describe('pickVideo', () => {
   it('returns null when nothing is plausibly the song', () => {
     expect(pickVideo([v('aaaaaaaaaaa', 'Cooking pasta', 'Chef', 600_000)], yellow)).toBeNull();
     expect(pickVideo([], yellow)).toBeNull();
+  });
+
+  it('prefers the original recording over live performances, even from the artist with a near duration', () => {
+    const videos = [
+      v('aaaaaaaaaaa', 'Coldplay - Yellow (Live at Glastonbury 2016)', 'Coldplay', 275_000),
+      v('bbbbbbbbbbb', 'Coldplay - Yellow | Tiny Desk Concert', 'NPR Music', 270_000),
+      v('ccccccccccc', 'שלמה ארצי - ירח בהופעה', 'שלמה ארצי', 270_000),
+      v('ddddddddddd', 'Coldplay - Yellow', 'Coldplay', 290_000),
+    ];
+    expect(pickVideo(videos, yellow)?.id).toBe('ddddddddddd');
+    const yareach = { title: 'ירח', artist: 'שלמה ארצי', durationMs: 270_000 };
+    expect(pickVideo([videos[2]!, v('eeeeeeeeeee', 'שלמה ארצי - ירח', 'שלמה ארצי', 285_000)], yareach)?.id).toBe('eeeeeeeeeee');
+  });
+
+  it('prefers the song-length recording over a long clip, the more so the longer the clip', () => {
+    const clip = v('aaaaaaaaaaa', 'Coldplay - Yellow (Official Video)', 'ColdplayVEVO', 420_000);
+    const edit = v('bbbbbbbbbbb', 'Coldplay - Yellow (Radio Edit)', 'Coldplay', 230_000);
+    expect(pickVideo([clip, edit], yellow)?.id).toBe('bbbbbbbbbbb');
+    // Without the song's length: a video over 10 minutes loses to a plain one.
+    const long = v('ccccccccccc', 'Coldplay - Yellow (Official Video)', 'Coldplay', 12 * 60_000);
+    expect(pickVideo([long, v('ddddddddddd', 'Coldplay - Yellow', 'Coldplay', 270_000)], { title: 'Yellow', artist: 'Coldplay' })?.id).toBe('ddddddddddd');
+  });
+
+  it('marks the pick with the rules version and tells live / long stored videos apart', () => {
+    expect(pickVideo([v('bbbbbbbbbbb', 'Yellow', 'Coldplay - Topic', 268_000)], yellow)?.pick).toBe(PICK_VERSION);
+    expect(looksNonOriginal(v('aaaaaaaaaaa', 'Yellow (Live in Paris)', 'Coldplay'), yellow)).toBe(true);
+    expect(looksNonOriginal(v('aaaaaaaaaaa', 'Yellow', 'Coldplay', 11 * 60_000), yellow)).toBe(true);
+    expect(looksNonOriginal(v('aaaaaaaaaaa', 'Coldplay - Yellow (Official Video)', 'Coldplay', 273_000), yellow)).toBe(false);
+    // A song with the word in its name ("Live Forever") is not a live version.
+    expect(looksNonOriginal(v('aaaaaaaaaaa', 'Oasis - Live Forever', 'Oasis'), { title: 'Live Forever', artist: 'Oasis' })).toBe(false);
   });
 });
 

@@ -350,11 +350,17 @@ Notes:
 - **Candidates**: LRCLIB tracks (also searched under the song's iTunes aliases) and chord sheets from all chord
   sites in parallel; slow or failing sites are skipped.
 - **Video**: scrapes the YouTube results page, or uses the YouTube Data API v3 when `YOUTUBE_API_KEY` is set
-  (falling back to the scrape). Prefers matching duration and "- Topic"/VEVO/artist channels, skips
-  live/cover/karaoke/lyrics versions. A found video is **kept for good** (Firestore `videos`), so each song is searched
+  (falling back to the scrape). Prefers the **original recording**: a fitting duration, "- Topic"/VEVO/artist
+  channels and "official audio". Live performances (live, concert, session, unplugged, Tiny Desk, festival, tour,
+  "בהופעה", "מופע"…) get the strongest penalty, then covers, karaoke, lyrics videos, remixes, medleys and full albums,
+  unless the song's own name has the word ("Live Forever"). A video longer than the song loses more the longer it is
+  (a clip with an intro or a skit). Without the song's length, videos over 7 minutes, and more so over 10, lose.
+  A found video is **kept for good** (Firestore `videos`, marked with the rules version `pick`), so each song is searched
   on YouTube once; misses are remembered 6 hours in memory. The app also keeps the video on the device, and a video
   that won't play there is replaced through `exclude` (the server picks the next version and stores it instead).
   Checked "Surprise me" songs get their video ahead of time from the leftover quota (see [Costs](#costs-0-target)).
+  The same leftover quota searches again, once, for pool songs whose stored video predates the current rules and
+  looks live or long; when nothing better is found, the stored video stays.
 - Complete songs are cached 180 days in Firestore `songs`. Firestore rules deny all client access; only the function
   (Admin SDK) reads/writes `songs`, `videos`, `feedback`, `surprise`, `surpriseMeta` and `blockedSites`.
 - Responses over 1 KB are gzipped when the client accepts it (the function's outbound traffic has no free tier in
