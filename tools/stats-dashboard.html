@@ -461,7 +461,69 @@ function songs(ev) {
   ].join('');
 }
 
+// ---------- pool: removed and rejected ----------
+const heb = (s) => /[\u0590-\u05FF]/.test(s || '');
+/** A check result's song: names from the pool when known, else from its normalized key ("artist|title"). */
+function checkSong(key) {
+  const s = POOL_BY_KEY.get(key);
+  if (s) return { title: s.title, artist: s.artist, lang: s.lang };
+  const [artist = '', title = ''] = key.split('|');
+  return { title, artist, lang: heb(key) ? 'he' : 'en' };
+}
+const POOL_BY_KEY = new Map(POOL.map((s) => [songKey(s.title, s.artist), s]));
+const SITE_STEP = (r) => (r.site ? site(r.site) : 'מילים (LRCLIB)');
+
+function poolChanges(ev) {
+  const lang = (s) => state.lang === 'all' || s.lang === state.lang;
+  // Every song decided by the background check in the period (one row per song per round).
+  const results = of(ev, 'check').flatMap((e) => (e.results || []).map((r) => ({ ...r, ...checkSong(r.key), time: e.time }))).filter(lang);
+  const rejected = results.filter((r) => r.status === 'rejected');
+  const approved = results.filter((r) => r.status === 'ok');
+  const movedOn = results.filter((r) => r.status === 'pending');
+  const from = periodStart();
+  const history = (DATA.poolHistory || []).map((h) => ({ ...h, time: Date.parse(h.at) }));
+  const inPeriod = history.filter((h) => h.time >= from && h.removed);
+  const removed = inPeriod.flatMap((h) => h.removed.map((s) => ({ ...s, time: h.time }))).filter(lang);
+  const byRating = inPeriod.flatMap((h) => h.rejected.filter((s) => s.reason === 'low rating').map((s) => ({ ...s, time: h.time }))).filter(lang);
+  const firstCheck = Math.min(...of(EVENTS, 'check').map((e) => e.time), Infinity);
+  const sinceNote = Number.isFinite(firstCheck) ? `לוג הבדיקה ברקע זמין מ-${when(firstCheck)} (הלוג נשמר 30 יום; מכאן והלאה נשמר אצלך)` : 'אין עדיין נתונים מהבדיקה ברקע';
+  const rel = (h) => (h.byStatus ? h.byStatus : {});
+  return [
+    card('ירדו ונפסלו – בתקופה שנבחרה', kpis([
+      ['נפסלו אוטומטית', num(rejected.length), 'בבדיקה ברקע'],
+      ['אושרו אוטומטית', num(approved.length), 'בבדיקה ברקע'],
+      ['עברו לאתר הבא', num(movedOn.length), 'האתר לא החזיר דף מתאים; ייבדקו שוב'],
+      ['הוסרו מהרשימה', num(removed.length), 'נמחקו (לא אוטומטי – ניקוי ידני)'],
+      ['נפסלו בגלל דירוג נמוך', num(byRating.length), 'דירוגים של משתמשים'],
+    ]) + `<div class="note">${esc(sinceNote)} · הסרות ודירוגים: מהשוואת הגיבויים היומיים ב-git</div>`, { wide: true }),
+    card('תוצאות הבדיקה ברקע לפי יום', daily(results, [['אושרו', 'var(--green)', (r) => r.status === 'ok'], ['נפסלו', 'var(--red)', (r) => r.status === 'rejected'], ['עברו לאתר הבא', 'var(--orange)', (r) => r.status === 'pending']], state.days), { wide: true }),
+    card('למה נפסלו (אוטומטית)', bars(count(rejected, (r) => REASON[r.reason] || r.reason || '?'), { color: 'var(--red)' })),
+    card('נפסלו לפי שפה', bars(count(rejected, (r) => LANG[r.lang]), { color: 'var(--red)' })),
+    card('באיזה שלב נעצרו', bars(count([...rejected, ...movedOn], (r) => `${SITE_STEP(r)} · ${r.status === 'rejected' ? 'נפסל' : 'עבר הלאה'}`), { color: 'var(--orange)' }), { note: 'מילים נבדקות קודם; אחר כך אתר אקורדים אחד בכל סבב' }),
+    card('שירים שנפסלו אוטומטית', table([
+      ['מתי', (r) => r.time, { num: true, fmt: when }], ['שיר', (r) => r.title], ['אמן', (r) => r.artist], ['שפה', (r) => LANG[r.lang]],
+      ['סיבה', (r) => REASON[r.reason] || r.reason || ''], ['נעצר ב', (r) => SITE_STEP(r)],
+    ], rejected, { search: true, sort: 0, limit: 300 }), { wide: true }),
+    removed.length ? card('שירים שהוסרו מהרשימה', table([
+      ['מתי (גיבוי)', (r) => r.time, { num: true, fmt: when }], ['שיר', (r) => r.title], ['אמן', (r) => r.artist], ['שפה', (r) => LANG[r.lang]],
+      ['מצב לפני ההסרה', (r) => STATUS[r.status] || r.status], ['סיבה', (r) => REASON[r.reason] || r.reason || ''],
+    ], removed, { search: true, sort: 0, limit: 500 }), { wide: true }) : '',
+    card('היסטוריית הרשימה (לפי גיבוי)', table([
+      ['גיבוי', (h) => h.time, { num: true, fmt: when }], ['סה״כ', (h) => h.total, { num: true }],
+      ['מאושרים', (h) => rel(h).ok?.[state.lang === 'all' ? 'all' : state.lang] ?? 0, { num: true }],
+      ['ממתינים', (h) => rel(h).pending?.[state.lang === 'all' ? 'all' : state.lang] ?? 0, { num: true }],
+      ['נפסלו', (h) => rel(h).rejected?.[state.lang === 'all' ? 'all' : state.lang] ?? 0, { num: true }],
+      ['+ נוספו', (h) => (h.added || []).filter(lang).length, { num: true }], ['− הוסרו', (h) => (h.removed || []).filter(lang).length, { num: true }],
+      ['אושרו', (h) => (h.approved || []).filter(lang).length, { num: true }], ['נפסלו מאז הקודם', (h) => (h.rejected || []).filter(lang).length, { num: true }],
+    ], history, { sort: 0, limit: 100 }), { wide: true, note: 'כל הגיבויים מאז תחילת הרשימה, בלי קשר לתקופה שנבחרה. "סה״כ" לכל השפות.' }),
+  ].join('');
+}
+
 function poolTab(ev) {
+  return poolStatus(ev, poolChanges(ev));
+}
+
+function poolStatus(ev, beforeFullList = '') {
   const all = POOL;
   const p = state.lang === 'all' ? all : all.filter((s) => s.lang === state.lang);
   const u = of(ev, 'usage');
@@ -488,6 +550,7 @@ function poolTab(ev) {
       ['מתי', (s) => s.checkedAt ?? 0, { num: true, fmt: (v) => (v ? when(v) : '') }], ['שיר', (s) => s.title], ['אמן', (s) => s.artist], ['שפה', (s) => LANG[s.lang]],
       ['מקור הנתון', (s) => (s.fromLog ? 'לוג השרת (מאז הגיבוי)' : 'גיבוי יומי')],
     ], userAdded, { sort: 0, limit: 50 }), { wide: true }),
+    beforeFullList,
     card('הרשימה המלאה', table([
       ['שיר', (s) => s.title], ['אמן', (s) => s.artist], ['שפה', (s) => LANG[s.lang]], ['ז׳אנר', (s) => genreOf.get(songKey(s.title, s.artist)) || ''],
       ['מצב', (s) => STATUS[s.status] || s.status, { html: pill }], ['מקור', (s) => (s.origin === 'seed' ? 'מקורית' : 'משתמשים')], ['סיבה', (s) => REASON[s.reason] || s.reason || ''],

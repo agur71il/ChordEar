@@ -268,7 +268,11 @@ page with period / language / list filters and six tabs:
   recent, favorites), actions (rating, video, chord-source change, re-sync), devices, versions, ratings and comments.
 - **Songs**: by language, genre and artist; one row per song with lookups, views, play time, progress and rating.
 - **1500 list**: pool status per language, rejection reasons, original vs user-added songs, which list songs were
-  played, and the full list.
+  played, and the full list. A "removed and rejected" section covers the chosen period:
+  - From the background check's log (`surprise round checked`): songs rejected automatically (per day, by reason,
+    by language and by the step where they stopped), approved, and moved on to the next site.
+  - From diffs of the daily pool backups in git: songs removed from the list, songs rejected for low ratings, and
+    the history of every backup.
 - **Costs**: every possible cost of the project. For each item it shows this month's usage, its free tier, how much
   of the tier is used, the cost so far and a projection to the month's end (from the last 3 days' pace), set
   against the ₪3.50 (≈$1) budget and its alerts. Items covered:

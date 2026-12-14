@@ -44,7 +44,12 @@ export const KINDS = {
   'chord site marked as blocking our server: not requested any more': 'block',
   'stat video': 'yt',
   'stat pool': 'pool',
+  // The background check of the Surprise pool: every round's results (approved / rejected / moved to the next site).
+  'surprise round checked': 'check',
 };
+
+/** Kinds whose full log history (30 days) was fetched once; a kind added later is fetched back once. */
+const BACKFILL_FILE = join(OUT_DIR, 'backfilled.json');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -112,13 +117,12 @@ export function toEvent(entry) {
   return { ...data, _id: entry.insertId, t: entry.timestamp, k };
 }
 
-function logFilter(since) {
-  const messages = Object.keys(KINDS).map((m) => JSON.stringify(m)).join(' OR ');
+function logFilter(since, messages = Object.keys(KINDS)) {
   return [
     'resource.type="cloud_run_revision"',
     // The API and the scheduled pool check (its proactive YouTube searches).
     'resource.labels.service_name=("api" OR "checksurprisesongs")',
-    `jsonPayload.message=(${messages})`,
+    `jsonPayload.message=(${messages.map((m) => JSON.stringify(m)).join(' OR ')})`,
     `timestamp>="${since}"`,
   ].join(' AND ');
 }
@@ -132,36 +136,107 @@ async function fetchNewEvents(known) {
   const since = lookBack && lookBack > oldest ? lookBack : oldest;
   const seen = new Set(known.map((e) => e._id));
   const fresh = [];
-  let pageToken;
   let pages = 0;
-  do {
-    if (pages > 0) await sleep(PAGE_GAP_MS);
-    const body = { resourceNames: [`projects/${project}`], filter: logFilter(since), orderBy: 'timestamp asc', pageSize: 1000, ...(pageToken ? { pageToken } : {}) };
-    let res;
-    for (let attempt = 0; ; attempt++) {
-      res = await fetch('https://logging.googleapis.com/v2/entries:list', {
-        method: 'POST',
-        // The CLI's OAuth client belongs to another project: bill the quota to ours.
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'x-goog-user-project': project },
-        body: JSON.stringify(body),
-      });
-      if (res.status !== 429 || attempt >= 1) break;
-      console.error('Logging API quota: waiting a minute…');
-      await sleep(61_000);
-    }
-    if (!res.ok) throw new Error(`Logging API ${res.status}: ${(await res.text()).slice(0, 300)}`);
-    const data = await res.json();
-    for (const entry of data.entries ?? []) {
-      const event = toEvent(entry);
-      if (event && !seen.has(event._id)) {
-        seen.add(event._id);
-        fresh.push(event);
+  const fetchFrom = async (from, messages) => {
+    let pageToken;
+    do {
+      if (pages > 0) await sleep(PAGE_GAP_MS);
+      const body = { resourceNames: [`projects/${project}`], filter: logFilter(from, messages), orderBy: 'timestamp asc', pageSize: 1000, ...(pageToken ? { pageToken } : {}) };
+      let res;
+      for (let attempt = 0; ; attempt++) {
+        res = await fetch('https://logging.googleapis.com/v2/entries:list', {
+          method: 'POST',
+          // The CLI's OAuth client belongs to another project: bill the quota to ours.
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'x-goog-user-project': project },
+          body: JSON.stringify(body),
+        });
+        if (res.status !== 429 || attempt >= 1) break;
+        console.error('Logging API quota: waiting a minute…');
+        await sleep(61_000);
       }
+      if (!res.ok) throw new Error(`Logging API ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      const data = await res.json();
+      for (const entry of data.entries ?? []) {
+        const event = toEvent(entry);
+        if (event && !seen.has(event._id)) {
+          seen.add(event._id);
+          fresh.push(event);
+        }
+      }
+      pageToken = data.nextPageToken;
+      pages++;
+    } while (pageToken);
+  };
+  // A kind added to KINDS after the first runs: its earlier entries (still in the log) are fetched once.
+  const backfilled = existsSync(BACKFILL_FILE)
+    ? JSON.parse(readFileSync(BACKFILL_FILE, 'utf8'))
+    : Object.entries(KINDS).filter(([, k]) => known.some((e) => e.k === k)).map(([m]) => m);
+  const newKinds = Object.keys(KINDS).filter((m) => !backfilled.includes(m));
+  if (newKinds.length && since > oldest) await fetchFrom(oldest, newKinds);
+  await fetchFrom(since);
+  writeFileSync(BACKFILL_FILE, JSON.stringify(Object.keys(KINDS)));
+  return { fresh, pages, since, backfilledKinds: newKinds };
+}
+
+/** Songs of a pool backup by key (same normalization as the server's poolKey). */
+const normText = (s) => String(s ?? '').normalize('NFKD').replace(/[\u0591-\u05C7]/g, '').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+export const songKey = (title, artist) => `${normText(artist)}|${normText(title)}`.slice(0, 300);
+
+/**
+ * What changed between consecutive pool backups in git (free, no Firestore): songs added, removed, approved and
+ * rejected, with the counts at each backup.
+ */
+export function poolHistory(snapshots) {
+  const brief = (s) => ({ title: s.title, artist: s.artist, lang: s.lang, ...(s.reason ? { reason: s.reason } : {}), origin: s.origin });
+  const out = [];
+  let prev = null;
+  for (const { at, sha, data } of snapshots) {
+    const songs = new Map((data.songs ?? []).map((s) => [songKey(s.title, s.artist), s]));
+    const count = (lang, status) => (data.songs ?? []).filter((s) => (!lang || s.lang === lang) && (!status || s.status === status)).length;
+    const entry = {
+      at,
+      sha,
+      total: songs.size,
+      byStatus: Object.fromEntries(['ok', 'pending', 'rejected'].map((st) => [st, { all: count(null, st), he: count('he', st), en: count('en', st) }])),
+    };
+    if (prev) {
+      entry.added = [];
+      entry.removed = [];
+      entry.approved = [];
+      entry.rejected = [];
+      for (const [key, s] of songs) {
+        const before = prev.get(key);
+        if (!before) entry.added.push(brief(s));
+        else if (before.status !== s.status && s.status === 'ok') entry.approved.push(brief(s));
+        else if (before.status !== s.status && s.status === 'rejected') entry.rejected.push(brief(s));
+      }
+      for (const [key, s] of prev) if (!songs.has(key)) entry.removed.push({ ...brief(s), status: s.status });
     }
-    pageToken = data.nextPageToken;
-    pages++;
-  } while (pageToken);
-  return { fresh, pages, since };
+    out.push(entry);
+    prev = songs;
+  }
+  return out;
+}
+
+/** Every pool backup committed to origin/main, oldest first. */
+function readPoolSnapshots() {
+  try {
+    const log = execFileSync('git', ['log', '--first-parent', '--format=%H %cI', 'origin/main', '--', 'data/surprise-pool.json'], { cwd: ROOT }).toString().trim();
+    return log
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => line.split(' '))
+      .reverse()
+      .flatMap(([sha, at]) => {
+        try {
+          return [{ sha: sha.slice(0, 7), at, data: JSON.parse(execFileSync('git', ['show', `${sha}:data/surprise-pool.json`], { cwd: ROOT, maxBuffer: 50e6 }).toString()) }];
+        } catch {
+          return [];
+        }
+      });
+  } catch {
+    return [];
+  }
 }
 
 /** The latest pool backup: origin/main (the daily job commits it there), else the working copy. */
@@ -212,14 +287,16 @@ async function main() {
 async function run(offline) {
   const known = readEvents();
   if (!offline) {
-    const { fresh, pages, since } = await fetchNewEvents(known);
+    const { fresh, pages, since, backfilledKinds } = await fetchNewEvents(known);
     known.push(...fresh);
     // Rewritten whole (deduplicated), via a temporary file so an interrupted run can't leave half a file.
     writeFileSync(`${EVENTS_FILE}.tmp`, known.map((e) => JSON.stringify(e)).join('\n') + '\n');
     renameSync(`${EVENTS_FILE}.tmp`, EVENTS_FILE);
     console.log(`Log: ${fresh.length} new entries since ${since} (${pages} request${pages === 1 ? '' : 's'}).`);
+    if (backfilledKinds.length) console.log(`Fetched the last ${LOG_RETENTION_DAYS} days of: ${backfilledKinds.join(', ')}.`);
   }
   const pool = readPool();
+  const poolChanges = poolHistory(readPoolSnapshots());
   // Costs: this month's usage from Cloud Monitoring and list prices; one snapshot per month is kept.
   const history = existsSync(COSTS_FILE) ? JSON.parse(readFileSync(COSTS_FILE, 'utf8')) : { months: {} };
   if (!offline) {
@@ -240,6 +317,7 @@ async function run(offline) {
     events: known,
     pool: pool.songs,
     poolFrom: pool.from,
+    poolHistory: poolChanges,
     costs: months.length ? history.months[months.at(-1)] : null,
     costDays: costDays(months.map((m) => history.months[m])),
     costHistory: months.map((m) => ({ month: m, cost: history.months[m].cost, projectedCost: history.months[m].projectedCost, at: history.months[m].at })),
