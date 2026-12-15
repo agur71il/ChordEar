@@ -1,8 +1,8 @@
 {
- "total": 1392,
- "ok": 908,
- "pending": 433,
- "rejected": 51,
+ "total": 1395,
+ "ok": 1004,
+ "pending": 317,
+ "rejected": 74,
  "songs": [
   {
    "title": "Be Like That",
@@ -242,7 +242,8 @@
    "artist": "Aerosmith",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797369801026
   },
   {
    "title": "Dream On",
@@ -349,7 +350,8 @@
    "artist": "Alice in Chains",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797309736084
   },
   {
    "title": "Man in the Box",
@@ -401,7 +403,8 @@
    "artist": "America",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797286706811
   },
   {
    "title": "Ventura Highway",
@@ -469,14 +472,16 @@
    "artist": "Arctic Monkeys",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797348382322
   },
   {
    "title": "How Far I'll Go",
    "artist": "Auli'i Cravalho",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797313584313
   },
   {
    "title": "Hey Brother",
@@ -569,7 +574,8 @@
    "artist": "Backstreet Boys",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797288817954
   },
   {
    "title": "Everybody (Backstreet's Back) [Radio Edit]",
@@ -605,7 +611,8 @@
    "artist": "Bad Wolves",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797270983267
   },
   {
    "title": "Pompeii",
@@ -728,7 +735,8 @@
    "artist": "Bill Withers",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797297384326
   },
   {
    "title": "Lean on Me",
@@ -847,7 +855,8 @@
    "artist": "Billy Joel",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797282797044
   },
   {
    "title": "Wonderful Life",
@@ -955,7 +964,8 @@
    "artist": "Blur",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797311602303
   },
   {
    "title": "Blowin' in the Wind",
@@ -1357,7 +1367,8 @@
    "artist": "Bush",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797338012943
   },
   {
    "title": "Dancing On My Own",
@@ -1416,7 +1427,8 @@
    "artist": "Carpenters",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797342194695
   },
   {
    "title": "Yesterday Once More",
@@ -1495,7 +1507,8 @@
    "artist": "Celine Dion",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797315631190
   },
   {
    "title": "Beauty and the Beast",
@@ -1516,7 +1529,8 @@
    "artist": "Celine Dion",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797326189010
   },
   {
    "title": "My Heart Will Go On",
@@ -1561,7 +1575,8 @@
    "artist": "Charlie Puth",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797357974670
   },
   {
    "title": "See You Again",
@@ -2040,7 +2055,8 @@
    "artist": "Dido",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797352168407
   },
   {
    "title": "Brothers in Arms",
@@ -2107,7 +2123,8 @@
    "artist": "Dolly Parton",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797324266139
   },
   {
    "title": "Jolene",
@@ -2558,7 +2575,8 @@
    "artist": "Elvis Presley",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797332174455
   },
   {
    "title": "Jailhouse Rock",
@@ -2660,7 +2678,8 @@
    "artist": "Europe",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797295361130
   },
   {
    "title": "Sweet Dreams (Are Made of This)",
@@ -2737,7 +2756,8 @@
    "artist": "Fleet Foxes",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797365757880
   },
   {
    "title": "Dreams",
@@ -2776,7 +2796,9 @@
    "artist": "Fleetwood Mac",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "no chords",
+   "checkedAt": 1797280988700
   },
   {
    "title": "Rhiannon",
@@ -2894,14 +2916,16 @@
    "artist": "Foster the People",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797340232813
   },
   {
    "title": "Fly Me to the Moon",
    "artist": "Frank Sinatra",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797293393940
   },
   {
    "title": "My Way",
@@ -2916,7 +2940,8 @@
    "artist": "Frank Sinatra",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797276852899
   },
   {
    "title": "That's Life",
@@ -3244,7 +3269,8 @@
    "artist": "Harry Styles",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797320419470
   },
   {
    "title": "Fine Line",
@@ -3289,7 +3315,8 @@
    "artist": "Hootie & the Blowfish",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797367760052
   },
   {
    "title": "Let Her Cry",
@@ -3391,7 +3418,9 @@
    "artist": "Imagine Dragons",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "few lines with chords",
+   "checkedAt": 1797272970582
   },
   {
    "title": "It's Time",
@@ -3600,6 +3629,14 @@
    "checkedAt": 1796558899204
   },
   {
+   "title": "Carry You Home",
+   "artist": "James Blunt",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797291696676
+  },
+  {
    "title": "Goodbye My Lover",
    "artist": "James Blunt",
    "lang": "en",
@@ -3710,7 +3747,8 @@
    "artist": "Jefferson Airplane",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797317659501
   },
   {
    "title": "All Along the Watchtower",
@@ -3900,7 +3938,8 @@
    "artist": "Johnny Cash",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797311785065
   },
   {
    "title": "Glimpse of Us",
@@ -4073,7 +4112,8 @@
    "artist": "Katy Perry",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797284858999
   },
   {
    "title": "Hot n Cold",
@@ -4175,7 +4215,8 @@
    "artist": "Kenny Rogers",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797330272600
   },
   {
    "title": "Closer",
@@ -4584,7 +4625,8 @@
    "artist": "Mariah Carey",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797322348657
   },
   {
    "title": "Uptown Funk",
@@ -4613,7 +4655,8 @@
    "artist": "Maroon 5",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797359836505
   },
   {
    "title": "Memories",
@@ -4643,7 +4686,8 @@
    "artist": "Maroon 5",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797271168021
   },
   {
    "title": "Sugar",
@@ -4750,7 +4794,8 @@
    "artist": "Metallica",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797299304115
   },
   {
    "title": "Nothing Else Matters",
@@ -4993,7 +5038,9 @@
    "artist": "Nathan Lane",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not found",
+   "checkedAt": 1797348452969
   },
   {
    "title": "Sweet Caroline",
@@ -5400,6 +5447,14 @@
    "checkedAt": 1796535865402
   },
   {
+   "title": "A Whole New World (Aladdin's Theme) [Soundtrack Version]",
+   "artist": "Peabo Bryson & Regina Belle",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797313379458
+  },
+  {
    "title": "Alive",
    "artist": "Pearl Jam",
    "lang": "en",
@@ -5458,7 +5513,8 @@
    "artist": "Peter Bjorn and John",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797334148908
   },
   {
    "title": "Happy",
@@ -5809,7 +5865,8 @@
    "artist": "Ray Charles",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797365939440
   },
   {
    "title": "Californication",
@@ -5947,7 +6004,8 @@
    "artist": "Roxette",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797280827587
   },
   {
    "title": "Wonderwall",
@@ -6054,7 +6112,8 @@
    "artist": "Santana",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797274936030
   },
   {
    "title": "Creep",
@@ -6306,7 +6365,8 @@
    "artist": "Skid Row",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797303256303
   },
   {
    "title": "Chasing Cars",
@@ -6526,7 +6586,8 @@
    "artist": "SZA",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797336030381
   },
   {
    "title": "All Too Well",
@@ -6611,7 +6672,8 @@
    "artist": "Taylor Swift",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797356005270
   },
   {
    "title": "Fortnight",
@@ -6986,7 +7048,8 @@
    "artist": "The Cranberries",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797301281088
   },
   {
    "title": "Linger",
@@ -7017,7 +7080,8 @@
    "artist": "The Dandy Warhols",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797278844367
   },
   {
    "title": "Break On Through (To the Other Side)",
@@ -7286,7 +7350,8 @@
    "artist": "The Postal Service",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797354030456
   },
   {
    "title": "Unchained Melody",
@@ -7356,7 +7421,8 @@
    "artist": "The Rolling Stones",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797291082759
   },
   {
    "title": "Wild Horses",
@@ -7402,7 +7468,8 @@
    "artist": "The Smashing Pumpkins",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797371851529
   },
   {
    "title": "Last Nite",
@@ -7554,7 +7621,8 @@
    "artist": "Thomas Rhett",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797361816282
   },
   {
    "title": "Free Fallin'",
@@ -7831,7 +7899,8 @@
    "artist": "Weezer",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797307634121
   },
   {
    "title": "Flying Without Wings",
@@ -7846,7 +7915,8 @@
    "artist": "Westlife",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797328286728
   },
   {
    "title": "Swear It Again",
@@ -7908,7 +7978,8 @@
    "artist": "Whitney Houston",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797305479221
   },
   {
    "title": "I Have Nothing",
@@ -8092,7 +8163,8 @@
    "artist": "אביתר בנאי, ענבל פרלמוטר וקורין אלאל",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797358068523
   },
   {
    "title": "אב הרחמן",
@@ -8114,7 +8186,8 @@
    "artist": "אביתר בנאי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797344334445
   },
   {
    "title": "את שקט",
@@ -8128,14 +8201,17 @@
    "artist": "אביתר בנאי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797369861197
   },
   {
    "title": "טיפה של אור",
    "artist": "אביתר בנאי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not synced",
+   "checkedAt": 1797346468539
   },
   {
    "title": "יפה כלבנה",
@@ -8157,7 +8233,8 @@
    "artist": "אביתר בנאי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797299472813
   },
   {
    "title": "מגדל המים",
@@ -8178,7 +8255,8 @@
    "artist": "אביתר בנאי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797367863975
   },
   {
    "title": "עד מתי",
@@ -8225,7 +8303,9 @@
    "artist": "אברהם פריד",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not found",
+   "checkedAt": 1797359941076
   },
   {
    "title": "חוזרת אליך",
@@ -8316,14 +8396,16 @@
    "artist": "אופק אדנק",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797315851624
   },
   {
    "title": "כולם גנבים",
    "artist": "אושר כהן",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797311772857
   },
   {
    "title": "את לי",
@@ -8338,7 +8420,8 @@
    "artist": "אייל גולן",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797340423181
   },
   {
    "title": "ים של דמעות",
@@ -8467,7 +8550,9 @@
    "artist": "אנדרדוס",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not found",
+   "checkedAt": 1797344321480
   },
   {
    "title": "לראות את האור",
@@ -8529,7 +8614,8 @@
    "artist": "אריק איינשטיין ושלום חנוך",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797324400544
   },
   {
    "title": "אגדת דשא",
@@ -8752,7 +8838,8 @@
    "artist": "בית הבובות",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797322486393
   },
   {
    "title": "אבא",
@@ -8773,21 +8860,26 @@
    "artist": "בנימין לנדאו",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797291532045
   },
   {
    "title": "ארץ הקדושה",
    "artist": "בנימין לנדאו",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not found",
+   "checkedAt": 1797291322504
   },
   {
    "title": "באתי לפניך",
    "artist": "בנימין לנדאו",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not synced",
+   "checkedAt": 1797317944966
   },
   {
    "title": "התנערי",
@@ -8812,7 +8904,9 @@
    "artist": "בנימין לנדאו",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not found",
+   "checkedAt": 1797338083278
   },
   {
    "title": "שברי מילים",
@@ -8929,7 +9023,8 @@
    "artist": "דודו טסה ורוני אלטר",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797286932118
   },
   {
    "title": "לתת ולקחת",
@@ -8944,21 +9039,25 @@
    "artist": "דודו טסה",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not found",
+   "checkedAt": 1797369888863
   },
   {
    "title": "איזה יום",
    "artist": "דודו טסה",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797350373925
   },
   {
    "title": "אני רץ",
    "artist": "דודו טסה",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797320577072
   },
   {
    "title": "בית ביפו",
@@ -8972,7 +9071,8 @@
    "artist": "דודו טסה",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797303555754
   },
   {
    "title": "לאחוז ולעזוב",
@@ -8995,7 +9095,8 @@
    "artist": "דני רובס",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797307932873
   },
   {
    "title": "שיר געגוע לכאן",
@@ -9056,7 +9157,9 @@
    "artist": "הדודאים",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not found",
+   "checkedAt": 1797291235770
   },
   {
    "title": "אל תתפשטי לי",
@@ -9085,14 +9188,16 @@
    "artist": "הכבש השישה עשר",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797354213655
   },
   {
    "title": "הילדה הכי יפה בגן",
    "artist": "הכבש השישה עשר",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797338416027
   },
   {
    "title": "ריבים קטנים",
@@ -9146,7 +9251,9 @@
    "artist": "הראל טל",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not found",
+   "checkedAt": 1797317802312
   },
   {
    "title": "גיבורי על",
@@ -9176,7 +9283,8 @@
    "artist": "זוהר ארגוב",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797305877915
   },
   {
    "title": "את תלכי בשדה",
@@ -9276,7 +9384,8 @@
    "artist": "חנן בן ארי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797371994947
   },
   {
    "title": "אלא בי",
@@ -9306,14 +9415,17 @@
    "artist": "חנן בן ארי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797352258995
   },
   {
    "title": "את ההוכחה שיש אלוהים",
    "artist": "חנן בן ארי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not found",
+   "checkedAt": 1797303521406
   },
   {
    "title": "הינדיק",
@@ -9349,7 +9461,8 @@
    "artist": "חנן בן ארי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797295586334
   },
   {
    "title": "עטלף עיוור",
@@ -9378,7 +9491,8 @@
    "artist": "טונה",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797293451804
   },
   {
    "title": "י\"א 2",
@@ -9386,6 +9500,14 @@
    "lang": "he",
    "origin": "seed",
    "status": "pending"
+  },
+  {
+   "title": "התחנה הישנה",
+   "artist": "טיפקס",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797313166938
   },
   {
    "title": "שחור לבן",
@@ -9511,7 +9633,8 @@
    "artist": "יזהר אשדות",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797336121525
   },
   {
    "title": "צילו של יום קיץ",
@@ -9574,7 +9697,8 @@
    "artist": "יציאת חירום",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797334207428
   },
   {
    "title": "מדוע לא באת",
@@ -9639,7 +9763,8 @@
    "artist": "כוורת",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797332261575
   },
   {
    "title": "יו יה",
@@ -9675,7 +9800,8 @@
    "artist": "לי בירן ואליאנה תדהר",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797348531527
   },
   {
    "title": "בואי לאילת",
@@ -9744,7 +9870,8 @@
    "artist": "מאיר בנאי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797356172836
   },
   {
    "title": "לך אלי תשוקתי",
@@ -9766,7 +9893,9 @@
    "artist": "מוטי שטיינמץ",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not found",
+   "checkedAt": 1797359990605
   },
   {
    "title": "מכה אפורה",
@@ -9781,7 +9910,9 @@
    "artist": "מוניקה סקס",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not synced",
+   "checkedAt": 1797289040446
   },
   {
    "title": "לא קונה אותי",
@@ -9820,7 +9951,8 @@
    "artist": "מרסדס בנד",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797286852230
   },
   {
    "title": "אהובתי",
@@ -9874,7 +10006,9 @@
    "artist": "מתי כספי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not found",
+   "checkedAt": 1797338203089
   },
   {
    "title": "כשאלוהים אמר בפעם הראשונה",
@@ -9898,7 +10032,8 @@
    "artist": "נדב חנציס",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797289154972
   },
   {
    "title": "קאט לדבר הבא",
@@ -9921,7 +10056,8 @@
    "artist": "נועם בתן",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797299383607
   },
   {
    "title": "אם רק תדברי",
@@ -9995,7 +10131,9 @@
    "artist": "נפתלי קמפה",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not synced",
+   "checkedAt": 1797313783546
   },
   {
    "title": "השמחה",
@@ -10019,7 +10157,9 @@
    "artist": "נתן גושן",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "no chords",
+   "checkedAt": 1797356045764
   },
   {
    "title": "טודו בום",
@@ -10034,7 +10174,9 @@
    "artist": "סטילה",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not found",
+   "checkedAt": 1797369974891
   },
   {
    "title": "מחול",
@@ -10072,7 +10214,8 @@
    "artist": "עומר אדם",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797297514232
   },
   {
    "title": "מאמי",
@@ -10087,7 +10230,8 @@
    "artist": "עומר אדם",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797330389798
   },
   {
    "title": "שני משוגעים",
@@ -10110,14 +10254,16 @@
    "artist": "עידו מלכה",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797317820426
   },
   {
    "title": "אלייך",
    "artist": "עידן עמדי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797342385184
   },
   {
    "title": "חלק מהזמן",
@@ -10132,21 +10278,24 @@
    "artist": "עידן עמדי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797367951934
   },
   {
    "title": "מה את מרגישה",
    "artist": "עידן עמדי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797305734502
   },
   {
    "title": "נגמר",
    "artist": "עידן עמדי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797282985796
   },
   {
    "title": "בואי",
@@ -10324,7 +10473,8 @@
    "artist": "פאר טסי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797279015974
   },
   {
    "title": "מרי לו",
@@ -10363,7 +10513,9 @@
    "artist": "רבי שמואל בחיל",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not found",
+   "checkedAt": 1797305632345
   },
   {
    "title": "אבי הטחול",
@@ -10393,7 +10545,9 @@
    "artist": "רונה קינן",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not synced",
+   "checkedAt": 1797303620579
   },
   {
    "title": "תן",
@@ -10426,7 +10580,9 @@
    "artist": "רועי מזוז",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "few lines with chords",
+   "checkedAt": 1797328469167
   },
   {
    "title": "מחכה",
@@ -10495,7 +10651,8 @@
    "artist": "שולי רנד",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797301390976
   },
   {
    "title": "לב לבן",
@@ -10509,7 +10666,8 @@
    "artist": "שולי רנד",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797284883551
   },
   {
    "title": "נקודה טובה",
@@ -10621,7 +10779,8 @@
    "artist": "שלמה ארצי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797309837757
   },
   {
    "title": "היא לא יודעת מה עובר עליי",
@@ -10636,7 +10795,8 @@
    "artist": "שלמה ארצי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797326481304
   },
   {
    "title": "זה מה שנשאר",
@@ -10716,7 +10876,9 @@
    "artist": "שמוליק קראוס",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not synced",
+   "checkedAt": 1797344476490
   },
   {
    "title": "כמו סינדרלה",
@@ -10740,7 +10902,8 @@
    "artist": "תומר יוסף ובן הנדלר",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797313759216
   },
   {
    "title": "יש לך אותי",
