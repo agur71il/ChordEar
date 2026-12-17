@@ -1,8 +1,8 @@
 {
  "total": 1396,
- "ok": 1061,
- "pending": 247,
- "rejected": 88,
+ "ok": 1131,
+ "pending": 172,
+ "rejected": 93,
  "songs": [
   {
    "title": "Be Like That",
@@ -252,7 +252,8 @@
    "artist": "Aerosmith",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797471024724
   },
   {
    "title": "I Don't Want to Miss a Thing",
@@ -290,7 +291,8 @@
    "artist": "Alabama Shakes",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797439351114
   },
   {
    "title": "Faded",
@@ -383,7 +385,8 @@
    "artist": "Alicia Keys",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797476605756
   },
   {
    "title": "No One",
@@ -413,7 +416,8 @@
    "artist": "America",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797468864268
   },
   {
    "title": "This Is The Life",
@@ -538,7 +542,8 @@
    "artist": "Avril Lavigne",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797482481280
   },
   {
    "title": "I'm with You",
@@ -1416,7 +1421,9 @@
    "artist": "Camila Cabello",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "no chords",
+   "checkedAt": 1797486567269
   },
   {
    "title": "Close to You",
@@ -1519,7 +1526,8 @@
    "artist": "Celine Dion",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797451283477
   },
   {
    "title": "Because You Loved Me",
@@ -1799,7 +1807,8 @@
    "artist": "Counting Crows",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797492694905
   },
   {
    "title": "Round Here",
@@ -1961,7 +1970,8 @@
    "artist": "David Bowie",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797433582846
   },
   {
    "title": "Space Oddity",
@@ -1992,14 +2002,16 @@
    "artist": "Death Cab for Cutie",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797461064830
   },
   {
    "title": "Transatlanticism",
    "artist": "Death Cab for Cutie",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797486436184
   },
   {
    "title": "Hush (Mono Mix)",
@@ -2068,7 +2080,8 @@
    "artist": "Dire Straits",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797470774624
   },
   {
    "title": "Money for Nothing",
@@ -2114,7 +2127,8 @@
    "artist": "Disturbed",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797474730095
   },
   {
    "title": "9 to 5",
@@ -2986,7 +3000,8 @@
    "artist": "fun.",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797478638813
   },
   {
    "title": "We Are Young",
@@ -3096,7 +3111,8 @@
    "artist": "Glass Animals",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797441270402
   },
   {
    "title": "Falling Slowly",
@@ -3135,7 +3151,8 @@
    "artist": "Gotye",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797463234125
   },
   {
    "title": "Riptide",
@@ -3706,14 +3723,16 @@
    "artist": "Janis Joplin",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797484472136
   },
   {
    "title": "Piece of My Heart",
    "artist": "Janis Joplin",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797467061320
   },
   {
    "title": "I Won't Give Up",
@@ -3781,14 +3800,16 @@
    "artist": "Jimi Hendrix",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797429824101
   },
   {
    "title": "Little Wing",
    "artist": "Jimi Hendrix",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797445411275
   },
   {
    "title": "The Middle",
@@ -3803,7 +3824,8 @@
    "artist": "Joan Osborne",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797453593109
   },
   {
    "title": "Part of Your World",
@@ -4180,7 +4202,9 @@
    "artist": "Keala Settle",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "no chords",
+   "checkedAt": 1797474820082
   },
   {
    "title": "Everybody's Changing",
@@ -4209,7 +4233,8 @@
    "artist": "Kelly Clarkson",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797465010530
   },
   {
    "title": "Since U Been Gone",
@@ -4223,7 +4248,8 @@
    "artist": "Kelly Clarkson",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797429570770
   },
   {
    "title": "Islands in the Stream",
@@ -4346,7 +4372,8 @@
    "artist": "Leona Lewis",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797453375049
   },
   {
    "title": "Dance Me to the End of Love",
@@ -4415,7 +4442,8 @@
    "artist": "Limp Bizkit",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797462981678
   },
   {
    "title": "In the End",
@@ -4626,7 +4654,8 @@
    "artist": "Mariah Carey",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797437416347
   },
   {
    "title": "Vision of Love",
@@ -4672,7 +4701,8 @@
    "artist": "Maroon 5",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797496591344
   },
   {
    "title": "Love Somebody",
@@ -4734,7 +4764,8 @@
    "artist": "Maroon 5",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797455431376
   },
   {
    "title": "Ain't No Mountain High Enough",
@@ -5501,7 +5532,9 @@
    "artist": "Pearl Jam",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "few lines with chords",
+   "checkedAt": 1797441532781
   },
   {
    "title": "Jeremy",
@@ -5516,7 +5549,8 @@
    "artist": "Pearl Jam",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797490210785
   },
   {
    "title": "Last Kiss",
@@ -5547,7 +5581,8 @@
    "artist": "Pharrell Williams",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797431601515
   },
   {
    "title": "Gone, Gone, Gone",
@@ -6074,7 +6109,8 @@
    "artist": "Sam Smith",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797488354113
   },
   {
    "title": "I'm Not the Only One",
@@ -6089,7 +6125,8 @@
    "artist": "Sam Smith",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797459146535
   },
   {
    "title": "Stay with Me",
@@ -6714,7 +6751,8 @@
    "artist": "Taylor Swift",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797494599487
   },
   {
    "title": "Love Story",
@@ -6751,7 +6789,8 @@
    "artist": "Taylor Swift",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797472812383
   },
   {
    "title": "Teardrops on My Guitar",
@@ -6829,7 +6868,8 @@
    "artist": "The Beach Boys",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797443335255
   },
   {
    "title": "Kokomo",
@@ -6843,7 +6883,8 @@
    "artist": "The Beach Boys",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797447373335
   },
   {
    "title": "A Hard Day's Night",
@@ -7359,7 +7400,8 @@
    "artist": "The Neighbourhood",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797480511504
   },
   {
    "title": "Every Breath You Take",
@@ -7398,7 +7440,9 @@
    "artist": "The Righteous Brothers",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "not found",
+   "checkedAt": 1797463025613
   },
   {
    "title": "(I Can't Get No) Satisfaction",
@@ -7766,7 +7810,8 @@
    "artist": "Train",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797466931237
   },
   {
    "title": "Heathens",
@@ -7845,7 +7890,8 @@
    "artist": "Van Halen",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797457287662
   },
   {
    "title": "Panama",
@@ -7934,7 +7980,8 @@
    "artist": "Weezer",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797486560992
   },
   {
    "title": "Say It Ain't So",
@@ -8036,7 +8083,8 @@
    "artist": "Whitney Houston",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797435430178
   },
   {
    "title": "I Will Always Love You",
@@ -8128,7 +8176,8 @@
    "artist": "Full Trunk ונינט טייב",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797449493242
   },
   {
    "title": "הריקוד המוזר של הלב",
@@ -8216,7 +8265,8 @@
    "artist": "אביתר בנאי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797435609240
   },
   {
    "title": "אבא",
@@ -8271,7 +8321,8 @@
    "artist": "אביתר בנאי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797482636357
   },
   {
    "title": "לילה כיום יאיר",
@@ -8286,14 +8337,16 @@
    "artist": "אביתר בנאי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797469016756
   },
   {
    "title": "עד האהבה",
    "artist": "אביתר בנאי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797439483689
   },
   {
    "title": "עד מחר",
@@ -8375,7 +8428,8 @@
    "artist": "אהוד בנאי ושולי רנד",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797490283830
   },
   {
    "title": "אביא לך",
@@ -8549,7 +8603,8 @@
    "artist": "אלון עדר ולהקה",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797461205843
   },
   {
    "title": "הבית",
@@ -8564,7 +8619,8 @@
    "artist": "אליעזר בוצר",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797494778967
   },
   {
    "title": "כשאת עצובה",
@@ -8587,7 +8643,8 @@
    "artist": "אמיר דדון",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797476795736
   },
   {
    "title": "לבחור נכון",
@@ -8899,7 +8956,8 @@
    "artist": "בן צור",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797478731301
   },
   {
    "title": "קרן שמש",
@@ -8985,7 +9043,8 @@
    "artist": "בר צברי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797492808896
   },
   {
    "title": "איך אפשר",
@@ -9121,7 +9180,8 @@
    "artist": "דודו טסה",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797453474284
   },
   {
    "title": "הלב שלה",
@@ -9145,7 +9205,8 @@
    "artist": "דודו טסה",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797457367451
   },
   {
    "title": "אני לא מפסיק להתרגש",
@@ -9203,7 +9264,8 @@
    "artist": "הגשש החיוור",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797445594469
   },
   {
    "title": "שיר הסטיקר",
@@ -9242,7 +9304,8 @@
    "artist": "היהודים",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797480705804
   },
   {
    "title": "ברקים ורעמים",
@@ -9298,7 +9361,8 @@
    "artist": "הפרויקט של עידן רייכל",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797496745775
   },
   {
    "title": "שאריות של החיים",
@@ -9369,7 +9433,8 @@
    "artist": "חוה אלברשטיין",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797463111808
   },
   {
    "title": "כמו צמח בר",
@@ -9440,7 +9505,8 @@
    "artist": "חנן בן ארי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797429689171
   },
   {
    "title": "אחריך",
@@ -9536,7 +9602,8 @@
    "artist": "חנן בן ארי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797455479851
   },
   {
    "title": "שמש",
@@ -9551,7 +9618,8 @@
    "artist": "טהר שפי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797484662444
   },
   {
    "title": "השם ירחם",
@@ -9623,7 +9691,9 @@
    "artist": "יהודית רביץ",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "few lines with chords",
+   "checkedAt": 1797431796296
   },
   {
    "title": "שיר ללא שם",
@@ -9680,7 +9750,8 @@
    "artist": "יוני רכטר",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797472927768
   },
   {
    "title": "קטנתי",
@@ -9762,7 +9833,8 @@
    "artist": "יצחק קלפטר",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797433655694
   },
   {
    "title": "קחי לך זמן",
@@ -9956,7 +10028,8 @@
    "artist": "מאיר בנאי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797459255934
   },
   {
    "title": "עוד מעט",
@@ -10005,7 +10078,8 @@
    "artist": "מור",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797470869808
   },
   {
    "title": "בן אדם",
@@ -10164,7 +10238,8 @@
    "artist": "ניר כנען",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797451598230
   },
   {
    "title": "רפריזה",
@@ -10422,7 +10497,8 @@
    "artist": "עילי בוטנר ואביב אלוש",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797488447872
   },
   {
    "title": "שיר (איילה)",
@@ -10507,7 +10583,8 @@
    "artist": "עפרה חזה",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797465141146
   },
   {
    "title": "שיר הפריחה",
@@ -10751,7 +10828,8 @@
    "artist": "שולי רנד",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797437491782
   },
   {
    "title": "מוחין דקטנות",
@@ -10774,7 +10852,8 @@
    "artist": "שי גבסו",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797482668649
   },
   {
    "title": "את דומה לכלב",
@@ -10935,7 +11014,8 @@
    "artist": "שלמה ארצי",
    "lang": "he",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797443594419
   },
   {
    "title": "תתארו לכם",
