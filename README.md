@@ -73,7 +73,9 @@ Personal, non-profit project. Free services only.
   app's top bar (language toggle) is not shown on this screen. The browser / Android **Back** also returns home.
 - **❤️ Favorites** (also addable from the recent list with ♡) and **recent songs** (last 10) on the home screen.
 - **Long-press a line** (600 ms, vibration + toast) re-syncs the clock to that line; a tap never seeks.
-  The **Re-sync** button records 5 s and re-anchors from the mic.
+  The **Re-sync** button records 5 s and re-anchors from the mic. A pulsing red dot on its microphone icon
+  marks the recording (steady with reduced motion); the button stays busy until recognition finishes,
+  preventing duplicate recordings. Recording/recognition errors are shown without changing the sync position.
 - **Follow-scroll:** the current line is kept in view until you scroll; **⤓ Back to current line** resumes it.
 - **Current line:** a subtle teal background and an accent at the start of the lyrics (left for English,
   right for Hebrew) mark the playing line without changing its font size, weight or wrapping, on desktop,

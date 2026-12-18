@@ -648,7 +648,7 @@ textarea {
 }
 
 .lyrics li.current {
-  background-color: rgb(46 196 182 / 12%);
+  background-color: rgb(46 196 182 / 15%);
   box-shadow: inset var(--line-accent-offset, 3px) 0 var(--accent);
 }
 
@@ -690,6 +690,26 @@ textarea {
 
 .song-footer > * {
   flex-shrink: 0;
+}
+
+.resync-icon {
+  position: relative;
+  display: inline-block;
+  line-height: 1;
+}
+
+.resync-icon .mic-on-dot {
+  position: absolute;
+  top: -0.15rem;
+  right: -0.2rem;
+  border: 2px solid var(--surface);
+  box-sizing: content-box;
+}
+
+.resync[aria-busy='true'] {
+  border-color: #c0392b;
+  background: rgba(192, 57, 43, 0.12);
+  cursor: progress;
 }
 
 .keycapo-button {
@@ -2351,7 +2371,7 @@ html:has(.mini-player:not(.collapsed)):not(:has(.keycapo-popover)) {
   0%,
   33% {
     opacity: 1;
-    background-color: rgb(46 196 182 / 12%);
+    background-color: rgb(46 196 182 / 15%);
     box-shadow: inset var(--line-accent-offset, 3px) 0 var(--accent);
   }
   40%,

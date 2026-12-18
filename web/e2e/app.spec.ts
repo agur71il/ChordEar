@@ -141,6 +141,31 @@ test.describe('song screen', () => {
     await expect(lyrics(page).locator('li').first()).toHaveClass(/past/)
   })
 
+  test('re-sync microphone shows a recording badge on its icon', async ({ page }) => {
+    await requireMic(page)
+    await searchDemoSong(page)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const button = page.getByRole('button', { name: 'סנכרן מחדש' })
+    const dot = button.locator('.resync-icon .mic-on-dot')
+    await expect(dot).toHaveCount(0)
+
+    await button.click()
+    await expect(button).toHaveAttribute('aria-busy', 'true')
+    await expect(button).toBeDisabled()
+    await expect(dot).toBeVisible()
+    await expect(dot).toHaveCSS('animation-name', 'none')
+    const iconBox = (await button.locator('.resync-icon').boundingBox())!
+    const dotBox = (await dot.boundingBox())!
+    expect(dotBox.x).toBeLessThan(iconBox.x + iconBox.width)
+    expect(dotBox.x + dotBox.width).toBeGreaterThan(iconBox.x)
+    expect(dotBox.y).toBeLessThan(iconBox.y + iconBox.height)
+    expect(dotBox.y + dotBox.height).toBeGreaterThan(iconBox.y)
+
+    await expect(dot).toHaveCount(0, { timeout: 10_000 })
+    await expect(button).toBeEnabled()
+    await expect(button).toHaveAttribute('aria-busy', 'false')
+  })
+
   test('transpose +2 turns Am into Bm', async ({ page }) => {
     await searchDemoSong(page)
     await page.getByRole('button', { name: he.keyCapo }).click()

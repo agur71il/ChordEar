@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
 import { ApiError } from './api/http'
-import type { Api, RecordFn, Recording, SongData } from './api/types'
+import type { Api, Recognition, RecordFn, Recording, SongData } from './api/types'
 import { demoSong } from './api/demo'
 import { MicError } from './hooks/recorder'
 import { encodeWav16 } from './audio/wav'
@@ -135,6 +135,87 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: 'האזן' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(api.recognize).not.toHaveBeenCalled()
+  })
+
+  describe('microphone re-sync indicator', () => {
+    it.each([true, false])('marks recording and clears busy state after recognition (matched: %s)', async (matched) => {
+      let finishRecord: (recording: Recording) => void = () => {}
+      let finishRecognize: (match: Recognition | null) => void = () => {}
+      const record = vi.fn<RecordFn>(() => new Promise((resolve) => (finishRecord = resolve)))
+      const recognize = vi.fn<Api['recognize']>(() => new Promise((resolve) => (finishRecognize = resolve)))
+      const { user } = setup({ recognize }, record)
+      await openByName(user, 'demo')
+      await screen.findByRole('heading', { name: demoSong.title })
+      const button = screen.getByRole('button', { name: 'סנכרן מחדש' })
+      expect(button).toHaveAttribute('aria-busy', 'false')
+      expect(button.querySelector('.mic-on-dot')).toBeNull()
+
+      await user.click(button)
+      expect(button).toHaveAttribute('aria-busy', 'true')
+      expect(button).toBeDisabled()
+      expect(button.querySelector('.resync-icon .mic-on-dot')).toBeInTheDocument()
+      expect(screen.getByText(/^המיקרופון פועל/)).toBeInTheDocument()
+      await user.click(button)
+      expect(record).toHaveBeenCalledTimes(1)
+      expect(record).toHaveBeenCalledWith(5_000)
+
+      const recording = { blob: new Blob(['resync']), startedAt: 0 }
+      await act(async () => finishRecord(recording))
+      expect(recognize).toHaveBeenCalledWith(recording.blob)
+      expect(button.querySelector('.mic-on-dot')).toBeNull()
+      expect(button).toBeDisabled()
+      expect(screen.getByText('מזהה…')).toBeInTheDocument()
+
+      await act(async () => finishRecognize(
+        matched ? { title: demoSong.title, artist: demoSong.artist, offsetMs: 6_500 } : null,
+      ))
+      expect(button).toHaveAttribute('aria-busy', 'false')
+      expect(button).toBeEnabled()
+      expect(button.querySelector('.mic-on-dot')).toBeNull()
+      await waitFor(() => expect(document.querySelector('li[aria-current="true"]')).toBe(
+        matched ? screen.getAllByRole('listitem')[1] : null,
+      ))
+    })
+
+    it.each(['recording', 'recognizing'])('clears the indicator and allows retry after a %s error', async (phase) => {
+      const record = vi.fn<RecordFn>(async () => {
+        if (phase === 'recording') throw new MicError('denied')
+        return { blob: new Blob(['resync']), startedAt: 0 }
+      })
+      const recognize = vi.fn<Api['recognize']>(async () => { throw new Error('Recognition failed') })
+      const { user } = setup({ recognize }, record)
+      await openByName(user, 'demo')
+      await screen.findByRole('heading', { name: demoSong.title })
+      const button = screen.getByRole('button', { name: 'סנכרן מחדש' })
+
+      await user.click(button)
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      expect(button).toHaveAttribute('aria-busy', 'false')
+      expect(button).toBeEnabled()
+      expect(button.querySelector('.mic-on-dot')).toBeNull()
+      expect(document.querySelector('li[aria-current="true"]')).toBeNull()
+      expect(recognize).toHaveBeenCalledTimes(phase === 'recording' ? 0 : 1)
+      await user.click(button)
+      expect(record).toHaveBeenCalledTimes(2)
+    })
+
+    it('does not carry the recording indicator or its result into another song', async () => {
+      let finishRecord: (recording: Recording) => void = () => {}
+      const record = vi.fn<RecordFn>(() => new Promise((resolve) => (finishRecord = resolve)))
+      const getSong = vi.fn<Api['getSong']>(async (query) => query.title === 'Example Song' ? englishSong : demoSong)
+      const { api, user } = setup({ getSong }, record)
+      await openByName(user, 'demo')
+      await screen.findByRole('heading', { name: demoSong.title })
+      await user.click(screen.getByRole('button', { name: 'סנכרן מחדש' }))
+      await user.click(screen.getByRole('button', { name: 'ChordEar – מסך הבית' }))
+      await openByName(user, 'Example Song')
+      await screen.findByRole('heading', { name: 'Example Song' })
+
+      await act(async () => finishRecord({ blob: new Blob(['resync']), startedAt: 0 }))
+      expect(api.recognize).not.toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: 'סנכרן מחדש' })).toBeEnabled()
+      expect(document.querySelector('.resync-icon .mic-on-dot')).toBeNull()
+    })
   })
 
   describe('progressive recognition', () => {

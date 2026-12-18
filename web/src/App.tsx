@@ -118,6 +118,7 @@ type View =
       rated: boolean
       keyMatch?: KeyMatchEvent
       detectingKey?: boolean
+      resyncPhase?: 'recording' | 'recognizing'
       /** Played in the background; the clock is then a PlayerClockBridge. */
       video?: Video
       /** Looking up a recording to play along (started from the song screen). */
@@ -668,20 +669,35 @@ export default function App({
 
   const resync = useCallback(
     async (song: SongData, clock: SyncClock, session: SongSession) => {
+      const current = () => {
+        const v = viewRef.current
+        return v.name === 'song' && v.session === session ? v : null
+      }
+      const start = current()
+      if (!start || start.resyncPhase) return
+      const update = (next: Partial<Extract<View, { name: 'song' }>>) =>
+        setView((v) => (v.name === 'song' && v.session === session ? { ...v, ...next } : v))
+      update({ resyncPhase: 'recording', notice: undefined })
       try {
         const recording = await record(5_000)
+        if (!current()) return
+        update({ resyncPhase: 'recognizing' })
         const match = await api.recognize(recording.blob)
+        if (!current()) return
         if (match && match.title === song.title) {
           session.micResyncs.push({ driftMs: clock.anchorFromRecognition(match.offsetMs, recording.startedAt), matched: true })
           runKeyMatch(session, song, 'resync', { recording, songStartMs: match.offsetMs, timed: true })
         } else {
           session.micResyncs.push({ driftMs: null, matched: false })
         }
-      } catch {
-        // Keep the current position if re-sync fails.
+      } catch (error) {
+        recordEvent('resync', { outcome: 'error', error: errorKind(error) })
+        update({ notice: errorMessage(error) })
+      } finally {
+        update({ resyncPhase: undefined })
       }
     },
-    [api, record, runKeyMatch],
+    [api, record, runKeyMatch, errorMessage],
   )
 
   const openQuery = useCallback(
@@ -1096,6 +1112,7 @@ export default function App({
             notice={view.notice}
             chordsPending={view.chordsPending}
             onResync={() => void resync(view.song, view.clock, view.session)}
+            resyncPhase={view.resyncPhase}
             onChangeSource={(id) => void changeSource(view.song, view.clock, view.session, id)}
             favorite={isFavorite(view.song)}
             onToggleFavorite={() => toggleFavorite(view.song)}

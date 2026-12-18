@@ -25,6 +25,7 @@ interface Props {
   /** "Report a problem" (⚠️ at the end of the song header). */
   onReport?: () => void
   onResync?: () => void
+  resyncPhase?: 'recording' | 'recognizing'
   onChangeSource?: (sourceId: string) => void
   /** Transient message, e.g. when switching the chord source failed. */
   notice?: string
@@ -76,6 +77,7 @@ export function SongScreen({
   onBack,
   onReport,
   onResync,
+  resyncPhase,
   onChangeSource,
   notice,
   chordsPending = false,
@@ -634,9 +636,25 @@ export function SongScreen({
           )}
         </div>
         {onResync && (
-          <button type="button" className="resync" onClick={onResync} aria-label={t('resync')}>
-            🎤 <span className="label">{t('resync')}</span>
-          </button>
+          <>
+            <button
+              type="button"
+              className="resync"
+              onClick={onResync}
+              aria-label={t('resync')}
+              aria-busy={resyncPhase !== undefined}
+              disabled={resyncPhase !== undefined}
+            >
+              <span className="resync-icon" aria-hidden="true">
+                🎤
+                {resyncPhase === 'recording' && <span className="mic-on-dot" />}
+              </span>{' '}
+              <span className="label">{t('resync')}</span>
+            </button>
+            <span className="visually-hidden" aria-live="polite" aria-atomic="true">
+              {resyncPhase === 'recording' ? t('micOnQuiet') : resyncPhase === 'recognizing' ? t('identifying') : ''}
+            </span>
+          </>
         )}
       </footer>
     </main>
