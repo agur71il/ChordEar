@@ -66,14 +66,22 @@ test.describe('song screen', () => {
     { lang: 'en', text: 'שורה בעברית לצורך בדיקה', dir: 'rtl' },
     { lang: 'he', text: 'An English line for this test', dir: 'ltr' },
   ] as const) {
-    test(`cached lyrics use displayed ${dir} words instead of ${lang} metadata`, async ({ page }) => {
+    test(`cached lyrics use displayed ${dir} words instead of ${lang} metadata and highlight without reflow`, async ({ page }) => {
       const song = {
         title: 'Cached song',
         artist: 'Cached artist',
         lang,
         synced: true,
         sources: { lyrics: 'demo', chords: 'demo' },
-        lines: [{ timeMs: 0, text: 'Outdated lyric text', matched: true, segments: [{ chord: 'G/B', text }] }],
+        lines: [
+          { timeMs: 0, text: 'Outdated lyric text', matched: true, segments: [{ chord: 'G/B', text }] },
+          {
+            timeMs: 4_000,
+            text: Array(8).fill(text).join(' '),
+            matched: true,
+            segments: Array.from({ length: 8 }, () => ({ chord: 'Am', text: `${text} ` })),
+          },
+        ],
       }
       await page.evaluate(({ song, recentKey, cacheKey, version, key }) => {
         localStorage.setItem(recentKey, JSON.stringify([{ title: song.title, artist: song.artist }]))
@@ -83,9 +91,39 @@ test.describe('song screen', () => {
       await page.getByRole('button', { name: /^Cached song/ }).click()
 
       await expect(lyrics(page)).toHaveAttribute('dir', dir)
-      await expect(lyrics(page).locator('.lyric')).toHaveText(text)
-      await expect(lyrics(page).locator('.chord bdi')).toHaveAttribute('dir', 'ltr')
-      await expect(lyrics(page).locator('.chord bdi')).toHaveText('G/B')
+      const first = lyrics(page).locator('li').first()
+      await expect(first.locator('.lyric')).toHaveText(text)
+      await expect(first.locator('.chord bdi')).toHaveAttribute('dir', 'ltr')
+      await expect(first.locator('.chord bdi')).toHaveText('G/B')
+
+      const line = lyrics(page).locator('li').nth(1)
+      const layout = () => line.evaluate((el) => {
+        const rect = el.getBoundingClientRect()
+        const style = getComputedStyle(el)
+        return {
+          width: rect.width,
+          height: rect.height,
+          fontSize: style.fontSize,
+          fontWeight: style.fontWeight,
+          transform: style.transform,
+          words: [...el.querySelectorAll('.lyric')].map((word) => {
+            const box = word.getBoundingClientRect()
+            return { x: box.x - rect.x, y: box.y - rect.y, width: box.width, height: box.height }
+          }),
+        }
+      })
+      await page.evaluate(() => document.fonts.ready)
+      const before = await layout()
+      // The fixture must wrap already, so this catches extra wrapping as well as scaling.
+      expect(new Set(before.words.map((word) => word.y)).size).toBeGreaterThan(1)
+      await line.press('Shift+Enter')
+      await expect(line).toHaveAttribute('aria-current', 'true')
+      await expect.poll(layout).toEqual(before)
+      await expect(line).toHaveCSS('transform', 'none')
+      await expect.poll(() => line.evaluate((el) => {
+        const style = getComputedStyle(el)
+        return style.backgroundColor !== 'rgba(0, 0, 0, 0)' && style.boxShadow !== 'none'
+      })).toBe(true)
     })
   }
 

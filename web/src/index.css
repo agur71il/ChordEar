@@ -583,14 +583,15 @@ textarea {
 }
 
 .lyrics li {
-  padding: 0.35rem 0;
+  padding: 0.35rem 0.6rem;
   scroll-margin-block: 1rem;
   border-radius: 6px;
   /* Long-press progress: the fill grows across the line while it is held. */
   background: linear-gradient(rgb(46 196 182 / 22%), rgb(46 196 182 / 22%)) no-repeat left / 0% 100%;
   transition:
     opacity 0.2s,
-    transform 0.2s;
+    background-color 0.2s,
+    box-shadow 0.2s;
 }
 
 .lyrics[dir='rtl'] li {
@@ -646,15 +647,8 @@ textarea {
 }
 
 .lyrics li.current {
-  font-weight: 700;
-  transform: scale(1.08);
-  transform-origin: left center;
-  /* Scaled back to full width, so the enlarged line never overflows narrow screens. */
-  width: calc(100% / 1.08);
-}
-
-.lyrics[dir='rtl'] li.current {
-  transform-origin: right center;
+  background-color: rgb(46 196 182 / 12%);
+  box-shadow: inset -3px 0 var(--accent);
 }
 
 /* Word + chord stay together as one unit; lines wrap between units. */
@@ -1108,11 +1102,6 @@ html:has(.keycapo-popover) {
 
   .lyrics li {
     transition: none;
-  }
-
-  .lyrics li.current {
-    transform: none;
-    width: auto;
   }
 
   /* No growing fill: show the held line at once. */
@@ -2330,6 +2319,8 @@ html:has(.mini-player:not(.collapsed)):not(:has(.keycapo-popover)) {
   flex-direction: column;
   opacity: 0.4;
   font-size: 1.05rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 6px;
   animation: help-line 6s ease-in-out infinite;
 }
 
@@ -2355,13 +2346,14 @@ html:has(.mini-player:not(.collapsed)):not(:has(.keycapo-popover)) {
   0%,
   33% {
     opacity: 1;
-    transform: scale(1.03);
-    transform-origin: right center;
+    background-color: rgb(46 196 182 / 12%);
+    box-shadow: inset -3px 0 var(--accent);
   }
   40%,
   100% {
     opacity: 0.4;
-    transform: none;
+    background-color: transparent;
+    box-shadow: none;
   }
 }
 
