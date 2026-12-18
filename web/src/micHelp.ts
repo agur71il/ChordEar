@@ -2,8 +2,9 @@ import type { TFunction } from 'i18next'
 import { isIos } from './platform'
 
 /** User-facing message for a microphone failure, with platform-specific help where useful. */
-export function micErrorMessage(kind: 'denied' | 'unsupported', t: TFunction, ios: boolean = isIos()): string {
+export function micErrorMessage(kind: 'denied' | 'unsupported' | 'interrupted', t: TFunction, ios: boolean = isIos()): string {
   if (kind === 'unsupported') return t('micUnsupported')
+  if (kind === 'interrupted') return t('micInterrupted')
   return ios ? `${t('micDenied')} ${t('micDeniedIos')}` : t('micDenied')
 }
 

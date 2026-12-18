@@ -55,6 +55,12 @@ Personal, non-profit project. Free services only.
   lyrics or chords missing opens as is (the ⋮ menu has the helper search).
 - One **shared AudioContext** for the page, created and resumed inside the first tap (iOS Safari requirement)
   and resumed again when iOS suspends it.
+- **Car audio (Android Auto / CarPlay):** the app only listens, so the context gets no output device where the
+  browser allows it (`sinkId: { type: 'none' }`, Chromium 110+); elsewhere (except iOS) it is suspended while no
+  recording runs. Otherwise the car switches to the phone and pauses the radio being identified. When a car /
+  Bluetooth microphone is connected, the phone's own microphone is chosen (falling back to the default), and a
+  recording stops with a message if the system takes the microphone (a phone call). Playback (YouTube) still goes
+  to the car.
 - **Silent-mic detection:** if every clip is near silence (RMS < 0.002) the app says "the mic heard almost
   nothing" instead of "not found".
 - **`?debug`** (remembered per device, `?debug=0` turns it off) shows the last 5 recordings with playback,

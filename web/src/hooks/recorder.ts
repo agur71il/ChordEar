@@ -1,9 +1,11 @@
 import type { RecordFn, RecordOptions, Recording } from '../api/types'
 import { downsampleToMono, encodeWav16 } from '../audio/wav'
+import { isIos } from '../platform'
 
 export class MicError extends Error {
-  readonly kind: 'denied' | 'unsupported'
-  constructor(kind: 'denied' | 'unsupported') {
+  /** `interrupted`: the system took the microphone away mid-recording (e.g. a phone call). */
+  readonly kind: 'denied' | 'unsupported' | 'interrupted'
+  constructor(kind: MicError['kind']) {
     super(`microphone ${kind}`)
     this.kind = kind
   }
@@ -117,15 +119,54 @@ async function startCapture(
  * requires; reusing it lets later recordings that aren't directly tapped (automatic second attempt, re-sync) work.
  */
 let sharedContext: AudioContext | undefined
+/** True when the shared context renders to no output device at all. */
+let sharedContextSilent = false
+/** Recordings / live inputs currently using the shared context. */
+let activeUsers = 0
+
+/**
+ * The app only listens, so where the browser allows it (Chromium 110+) the context gets no output device. A running
+ * context with an output makes Android Auto switch the car to the phone and pause the radio being identified.
+ */
+function createContext(Ctor: AudioContextCtor): { context: AudioContext; silent: boolean } {
+  if (typeof (Ctor.prototype as { setSinkId?: unknown } | undefined)?.setSinkId === 'function') {
+    try {
+      return { context: new Ctor({ sinkId: { type: 'none' } } as AudioContextOptions), silent: true }
+    } catch {
+      // Fall back to a regular context.
+    }
+  }
+  return { context: new Ctor(), silent: false }
+}
 
 function getContext(Ctor: AudioContextCtor): AudioContext {
-  if (!sharedContext || sharedContext.state === 'closed') sharedContext = new Ctor()
+  if (!sharedContext || sharedContext.state === 'closed') {
+    const created = createContext(Ctor)
+    sharedContext = created.context
+    sharedContextSilent = created.silent
+  }
   return sharedContext
+}
+
+function acquireContext() {
+  activeUsers++
+}
+
+/**
+ * Without a silent sink, an idle running context still holds the audio output, so it is suspended once nothing uses
+ * it. Not on iOS: there a context may only start inside a tap, and the automatic second attempt / re-sync must work.
+ */
+function releaseContext(context: AudioContext) {
+  activeUsers = Math.max(0, activeUsers - 1)
+  if (activeUsers > 0 || sharedContextSilent || context !== sharedContext || isIos()) return
+  if (context.state === 'running' && typeof context.suspend === 'function') void context.suspend().catch(() => {})
 }
 
 /** Test hook: forget the shared context. */
 export function resetAudioContextForTests() {
   sharedContext = undefined
+  sharedContextSilent = false
+  activeUsers = 0
 }
 
 /**
@@ -185,7 +226,14 @@ export const liveMicrophone: LiveInput = async (onFrame) => {
   } catch {
     throw new MicError('unsupported')
   }
-  const stream = await openMicrophone()
+  acquireContext()
+  let stream: MediaStream
+  try {
+    stream = await openMicrophone()
+  } catch (error) {
+    releaseContext(context)
+    throw error
+  }
   const resume = () => {
     if (context.state !== 'running' && context.state !== 'closed') void context.resume().catch(() => {})
   }
@@ -209,6 +257,7 @@ export const liveMicrophone: LiveInput = async (onFrame) => {
     analyser?.disconnect()
     sink?.disconnect()
     stream.getTracks().forEach((t) => t.stop())
+    releaseContext(context)
     throw new MicError('unsupported')
   }
   const graph = { source: source!, analyser: analyser!, sink: sink! }
@@ -227,14 +276,21 @@ export const liveMicrophone: LiveInput = async (onFrame) => {
     raf = requestAnimationFrame(tick)
   }
   raf = requestAnimationFrame(tick)
-  return () => {
+  let stopWatching = () => {}
+  const stop = () => {
+    if (stopped) return
     stopped = true
     cancelAnimationFrame(raf)
+    stopWatching()
     graph.source.disconnect()
     graph.analyser.disconnect()
     graph.sink.disconnect()
     stream.getTracks().forEach((t) => t.stop())
+    releaseContext(context)
   }
+  // The microphone was taken away (e.g. a phone call): let it go instead of holding the audio route.
+  stopWatching = watchMicrophoneLoss(stream, stop)
+  return stop
 }
 
 /** Why capturing the tab's sound failed: cancelled / refused, or the user shared without "Share tab audio". */
@@ -299,14 +355,85 @@ export async function captureTabAudio(): Promise<TabCapture> {
   }
 }
 
-const openMicrophone = async () => {
+const MIC_CONSTRAINTS = { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+/** Microphones of a car (Android Auto / CarPlay over Bluetooth hands-free) or a headset, not of the phone itself. */
+const EXTERNAL_MIC = /bluetooth|headset|headphone|earbud|airpods|hands[- ]?free|carplay|\bcar\b|\bsco\b|\bhfp\b/i
+/** Preferred labels of the phone's own microphone; Chrome on Android also lists it as "Headset earpiece". */
+const PHONE_MIC = /speaker|built-?in|internal|iphone|phone/i
+const DEVICE_LIST_TIMEOUT_MS = 500
+/** A muted microphone for this long counts as taken away (a call), not as a short glitch. */
+const MIC_MUTE_GRACE_MS = 1_500
+
+const isExternalMic = (label: string) => EXTERNAL_MIC.test(label) && !/earpiece/i.test(label)
+
+/**
+ * The phone's own microphone when a car or headset microphone is also connected (otherwise undefined: the default).
+ * The browser's default then is usually the car's hands-free microphone, which switches the car to call mode (muting
+ * the radio) and filters music out. Labels are only known once the microphone permission was granted.
+ */
+async function phoneMicrophoneId(): Promise<string | undefined> {
+  const devices = navigator.mediaDevices
+  if (typeof devices.enumerateDevices !== 'function') return undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    return await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-    })
+    const list = await Promise.race([
+      devices.enumerateDevices(),
+      new Promise<undefined>((resolve) => (timer = setTimeout(resolve, DEVICE_LIST_TIMEOUT_MS))),
+    ])
+    const inputs = (list ?? []).filter((d) => d.kind === 'audioinput' && d.label && d.deviceId)
+    if (!inputs.some((d) => isExternalMic(d.label))) return undefined
+    const phone = inputs.filter((d) => !isExternalMic(d.label) && d.deviceId !== 'default' && d.deviceId !== 'communications')
+    return (phone.find((d) => PHONE_MIC.test(d.label)) ?? phone[0])?.deviceId
+  } catch {
+    return undefined
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+const openMicrophone = async () => {
+  const deviceId = await phoneMicrophoneId()
+  if (deviceId) {
+    try {
+      return await navigator.mediaDevices.getUserMedia({ audio: { ...MIC_CONSTRAINTS, deviceId: { exact: deviceId } } })
+    } catch {
+      // Fall back to the default microphone.
+    }
+  }
+  try {
+    return await navigator.mediaDevices.getUserMedia({ audio: MIC_CONSTRAINTS })
   } catch (error) {
     throw micErrorFor(error)
   }
+}
+
+/** Calls `onLost` once if the microphone ends or stays muted (the system gave it to a call). Returns an unsubscribe. */
+function watchMicrophoneLoss(stream: MediaStream, onLost: () => void): () => void {
+  const tracks = stream.getTracks().filter((t) => typeof t.addEventListener === 'function')
+  let muteTimer: ReturnType<typeof setTimeout> | undefined
+  const lost = () => {
+    unsubscribe()
+    onLost()
+  }
+  const onMute = () => {
+    clearTimeout(muteTimer)
+    muteTimer = setTimeout(lost, MIC_MUTE_GRACE_MS)
+  }
+  const onUnmute = () => clearTimeout(muteTimer)
+  const unsubscribe = () => {
+    clearTimeout(muteTimer)
+    tracks.forEach((t) => {
+      t.removeEventListener('ended', lost)
+      t.removeEventListener('mute', onMute)
+      t.removeEventListener('unmute', onUnmute)
+    })
+  }
+  tracks.forEach((t) => {
+    t.addEventListener('ended', lost)
+    t.addEventListener('mute', onMute)
+    t.addEventListener('unmute', onUnmute)
+  })
+  return unsubscribe
 }
 
 /**
@@ -324,16 +451,21 @@ async function record(
   let stream: MediaStream | undefined
   let capture: Capture | undefined
   let finished = false
+  let stopWatching = () => {}
   const cleanup = () => {
     finished = true
+    stopWatching()
     capture?.stop()
     if (ownStream) stream?.getTracks().forEach((t) => t.stop())
     context.onstatechange = null
+    releaseContext(context)
   }
 
+  acquireContext()
   try {
     stream = await openStream()
     if (signal?.aborted) throw abortError()
+    const opened = stream
 
     // iOS can suspend/interrupt the context when the mic session starts (or on a phone call); resume it.
     const resume = () => {
@@ -373,12 +505,15 @@ async function record(
     await new Promise<void>((resolve, reject) => {
       const done = (error?: unknown) => {
         clearTimeout(stall)
+        stopWatching()
         signal?.removeEventListener('abort', onAbort)
         if (error) reject(error)
         else resolve()
       }
       const onAbort = () => done(abortError())
       signal?.addEventListener('abort', onAbort)
+      // The system took the microphone (e.g. a phone call): give up rather than compete with the call.
+      if (ownStream) stopWatching = watchMicrophoneLoss(opened, () => done(new MicError('interrupted')))
       const stall = setTimeout(
         () => (frames > 0 ? done() : done(new MicError('unsupported'))),
         durationMs + STALL_GRACE_MS,

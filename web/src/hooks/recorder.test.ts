@@ -31,9 +31,14 @@ class FakeAudioContext {
   close = vi.fn(async () => {
     this.state = 'closed'
   })
+  suspend = vi.fn(async () => {
+    this.state = 'suspended'
+  })
   createGain = () => Object.assign(new FakeNode(), { gain: { value: 1 } })
   createMediaStreamSource = vi.fn(() => Object.assign(new FakeNode(), { channelCount: 1 }))
-  constructor() {
+  options: unknown
+  constructor(options?: unknown) {
+    this.options = options
     FakeAudioContext.last = this
   }
 }
@@ -207,6 +212,81 @@ describe('recordMicrophone', () => {
     abort.abort()
     await expect(promise).rejects.toMatchObject({ name: 'AbortError' })
     expect(track.stop).toHaveBeenCalled()
+  })
+})
+
+describe('car audio (Android Auto)', () => {
+  const recordOnce = async () => {
+    const promise = recordMicrophone(100)
+    ;(await workletNode()).emit(4800)
+    return promise
+  }
+
+  it('gives the context no output device where supported, and keeps it running between recordings', async () => {
+    class SinkContext extends FakeAudioContext {
+      setSinkId() {}
+    }
+    vi.stubGlobal('AudioContext', SinkContext)
+    await recordOnce()
+    expect(FakeAudioContext.last?.options).toEqual({ sinkId: { type: 'none' } })
+    expect(FakeAudioContext.last?.suspend).not.toHaveBeenCalled()
+  })
+
+  it('suspends an idle context that has an output device, and resumes it for the next recording', async () => {
+    await recordOnce()
+    const context = FakeAudioContext.last!
+    expect(context.options).toBeUndefined()
+    expect(context.suspend).toHaveBeenCalledTimes(1)
+    context.resume.mockClear()
+    FakeWorkletNode.last = undefined
+    await recordOnce()
+    expect(context.resume).toHaveBeenCalled()
+  })
+
+  it('keeps the context running on iOS (a later recording may not start from a tap)', async () => {
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' })
+    await recordOnce()
+    expect(FakeAudioContext.last?.suspend).not.toHaveBeenCalled()
+  })
+
+  const devices = (...labels: string[]) =>
+    vi.fn(async () => labels.map((label, i) => ({ kind: 'audioinput', label, deviceId: `id-${i}` })))
+
+  it("uses the phone's microphone when a car / Bluetooth microphone is connected", async () => {
+    const enumerateDevices = devices('Bluetooth headset', 'Headset earpiece', 'Speakerphone')
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia, enumerateDevices } })
+    await recordOnce()
+    expect(getUserMedia).toHaveBeenCalledTimes(1)
+    expect(getUserMedia.mock.calls[0]![0]).toMatchObject({ audio: { deviceId: { exact: 'id-2' } } })
+  })
+
+  it('keeps the default microphone without a car microphone, and falls back to it when the phone one fails', async () => {
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia, enumerateDevices: devices('Speakerphone') } })
+    await recordOnce()
+    expect(getUserMedia).toHaveBeenLastCalledWith({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+
+    getUserMedia.mockClear().mockRejectedValueOnce(new DOMException('no', 'OverconstrainedError'))
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia, enumerateDevices: devices('CarPlay', 'iPhone Microphone') } })
+    FakeWorkletNode.last = undefined
+    await recordOnce()
+    expect(getUserMedia).toHaveBeenCalledTimes(2)
+    expect(getUserMedia).toHaveBeenLastCalledWith({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+  })
+
+  it('stops with MicError(interrupted) and releases the mic when the system takes it (a phone call)', async () => {
+    const listeners: Record<string, () => void> = {}
+    const callTrack = {
+      stop: vi.fn(),
+      addEventListener: (type: string, fn: () => void) => (listeners[type] = fn),
+      removeEventListener: vi.fn(),
+    }
+    getUserMedia.mockResolvedValue({ getTracks: () => [callTrack] })
+    const promise = recordMicrophone(10_000)
+    ;(await workletNode()).emit(2048)
+    listeners.ended!()
+    const error = await promise.catch((e: unknown) => e)
+    expect((error as MicError).kind).toBe('interrupted')
+    expect(callTrack.stop).toHaveBeenCalled()
   })
 })
 
