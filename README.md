@@ -75,8 +75,9 @@ Personal, non-profit project. Free services only.
 - **Long-press a line** (600 ms, vibration + toast) re-syncs the clock to that line; a tap never seeks.
   The **Re-sync** button records 5 s and re-anchors from the mic.
 - **Follow-scroll:** the current line is kept in view until you scroll; **⤓ Back to current line** resumes it.
-- **Current line:** a subtle teal background and a right-side accent mark the playing line without changing
-  its font size, weight or wrapping, on desktop, mobile and the installed PWA.
+- **Current line:** a subtle teal background and an accent at the start of the lyrics (left for English,
+  right for Hebrew) mark the playing line without changing its font size, weight or wrapping, on desktop,
+  mobile and the installed PWA.
 - **Key & capo popover** (non-modal): transpose, capo, text size (14–40 px), 🎤 *Detect key*.
 - Tap a chord → **fingering diagram**. **⋮ menu**: switch chord source, rate, "find other lyrics/chords".
 - Lyrics direction follows the displayed words, not the recognition title or saved language, so Hebrew lyrics

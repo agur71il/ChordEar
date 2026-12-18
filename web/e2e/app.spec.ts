@@ -124,6 +124,7 @@ test.describe('song screen', () => {
         const style = getComputedStyle(el)
         return style.backgroundColor !== 'rgba(0, 0, 0, 0)' && style.boxShadow !== 'none'
       })).toBe(true)
+      await expect(line).toHaveCSS('box-shadow', new RegExp(`(?:^|\\s)${dir === 'rtl' ? '-3' : '3'}px 0px`))
     })
   }
 

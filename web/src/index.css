@@ -595,6 +595,7 @@ textarea {
 }
 
 .lyrics[dir='rtl'] li {
+  --line-accent-offset: -3px;
   background-position: right;
 }
 
@@ -648,7 +649,7 @@ textarea {
 
 .lyrics li.current {
   background-color: rgb(46 196 182 / 12%);
-  box-shadow: inset -3px 0 var(--accent);
+  box-shadow: inset var(--line-accent-offset, 3px) 0 var(--accent);
 }
 
 /* Word + chord stay together as one unit; lines wrap between units. */
@@ -2332,6 +2333,10 @@ html:has(.mini-player:not(.collapsed)):not(:has(.keycapo-popover)) {
   animation-delay: 4s;
 }
 
+.help-demo-line:dir(rtl) {
+  --line-accent-offset: -3px;
+}
+
 .help-demo-chords {
   display: flex;
   justify-content: space-between;
@@ -2347,7 +2352,7 @@ html:has(.mini-player:not(.collapsed)):not(:has(.keycapo-popover)) {
   33% {
     opacity: 1;
     background-color: rgb(46 196 182 / 12%);
-    box-shadow: inset -3px 0 var(--accent);
+    box-shadow: inset var(--line-accent-offset, 3px) 0 var(--accent);
   }
   40%,
   100% {
