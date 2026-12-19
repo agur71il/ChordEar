@@ -1,15 +1,16 @@
 {
- "total": 1408,
- "ok": 1217,
- "pending": 95,
- "rejected": 96,
+ "total": 1434,
+ "ok": 1309,
+ "pending": 28,
+ "rejected": 97,
  "songs": [
   {
    "title": "Be Like That",
    "artist": "3 Doors Down",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797590299614
   },
   {
    "title": "Here Without You",
@@ -87,7 +88,8 @@
    "artist": "ABBA",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797644460037
   },
   {
    "title": "Slipping Through My Fingers",
@@ -158,7 +160,8 @@
    "artist": "AC/DC",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797627253793
   },
   {
    "title": "Chasing Pavements",
@@ -324,7 +327,8 @@
    "artist": "Alanis Morissette",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797588508402
   },
   {
    "title": "Uninvited",
@@ -371,7 +375,8 @@
    "artist": "Alice in Chains",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797610107507
   },
   {
    "title": "Fallin'",
@@ -466,7 +471,8 @@
    "artist": "Arctic Monkeys",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797619793319
   },
   {
    "title": "I Wanna Be Yours",
@@ -577,7 +583,8 @@
    "artist": "Backstreet Boys",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797667876676
   },
   {
    "title": "Everybody (Backstreet's Back)",
@@ -663,7 +670,8 @@
    "artist": "Bee Gees",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797634877144
   },
   {
    "title": "To Love Somebody",
@@ -677,7 +685,8 @@
    "artist": "Bee Gees",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797584487746
   },
   {
    "title": "Stand By Me",
@@ -821,7 +830,8 @@
    "artist": "Billie Eilish",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797661403776
   },
   {
    "title": "Just the Way You Are",
@@ -1301,7 +1311,8 @@
    "artist": "Bruno Mars",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797605840003
   },
   {
    "title": "Marry You",
@@ -1405,7 +1416,8 @@
    "artist": "Calum Scott",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797609985774
   },
   {
    "title": "You Are the Reason",
@@ -1427,7 +1439,8 @@
    "artist": "Camila Cabello",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797603981927
   },
   {
    "title": "Señorita",
@@ -1548,7 +1561,8 @@
    "artist": "Celine Dion",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797651982299
   },
   {
    "title": "I'm Alive",
@@ -1563,14 +1577,24 @@
    "artist": "Celine Dion",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797594142206
   },
   {
    "title": "The Power of Love",
    "artist": "Celine Dion",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797653844358
+  },
+  {
+   "title": "Petit Pays",
+   "artist": "Cesária Evora",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797588719925
   },
   {
    "title": "Good Luck, Babe!",
@@ -1609,7 +1633,8 @@
    "artist": "Charlie Puth",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797613827581
   },
   {
    "title": "We Don't Talk Anymore",
@@ -1640,14 +1665,16 @@
    "artist": "Chris Stapleton",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797665967011
   },
   {
    "title": "Beautiful",
    "artist": "Christina Aguilera",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797640514852
   },
   {
    "title": "Hurt",
@@ -1846,7 +1873,8 @@
    "artist": "Creed",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797634967374
   },
   {
    "title": "With Arms Wide Open",
@@ -1901,7 +1929,8 @@
    "artist": "Crosby, Stills & Nash",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797589144979
   },
   {
    "title": "Suite: Judy Blue Eyes",
@@ -2059,7 +2088,8 @@
    "artist": "Def Leppard",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797586396730
   },
   {
    "title": "Layla",
@@ -2290,7 +2320,8 @@
    "artist": "Eagles",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797657570153
   },
   {
    "title": "Take It Easy",
@@ -2361,7 +2392,8 @@
    "artist": "Ed Sheeran",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797642484386
   },
   {
    "title": "Lego House",
@@ -2443,6 +2475,14 @@
    "origin": "seed",
    "status": "ok",
    "checkedAt": 1796535864793
+  },
+  {
+   "title": "La Foule",
+   "artist": "Edith PIAF",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797596324399
   },
   {
    "title": "La Vie en rose",
@@ -2717,6 +2757,22 @@
    "checkedAt": 1796535865023
   },
   {
+   "title": "American Boy (feat. Kanye West)",
+   "artist": "Estelle",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797585437162
+  },
+  {
+   "title": "Cinderella Rockefella",
+   "artist": "Esther & Abi Ofarim",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797590376827
+  },
+  {
    "title": "Carrie",
    "artist": "Europe",
    "lang": "en",
@@ -2787,6 +2843,14 @@
    "origin": "seed",
    "status": "ok",
    "checkedAt": 1796577013771
+  },
+  {
+   "title": "1234",
+   "artist": "Feist",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797590021438
   },
   {
    "title": "Big Girls Don't Cry",
@@ -3017,14 +3081,16 @@
    "artist": "Franz Ferdinand",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797600009042
   },
   {
    "title": "Carry On",
    "artist": "fun.",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797659487703
   },
   {
    "title": "Some Nights",
@@ -3064,6 +3130,14 @@
    "lang": "en",
    "origin": "seed",
    "status": "pending"
+  },
+  {
+   "title": "I Can't Dance",
+   "artist": "Genesis",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797591135978
   },
   {
    "title": "Budapest",
@@ -3323,6 +3397,14 @@
    "checkedAt": 1796585047771
   },
   {
+   "title": "Everybody's Talkin' (From \"Midnight Cowboy\")",
+   "artist": "Harry Nilsson",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797587112106
+  },
+  {
    "title": "Adore You",
    "artist": "Harry Styles",
    "lang": "en",
@@ -3479,7 +3561,8 @@
    "artist": "Imagine Dragons",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797636812550
   },
   {
    "title": "Demons",
@@ -3560,7 +3643,8 @@
    "artist": "Iron & Wine",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797601816665
   },
   {
    "title": "Such Great Heights",
@@ -3671,7 +3755,8 @@
    "artist": "James Arthur",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797588317094
   },
   {
    "title": "Hold Back the River",
@@ -3750,14 +3835,16 @@
    "artist": "James Taylor",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797607758103
   },
   {
    "title": "You've Got a Friend",
    "artist": "James Taylor",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797619693844
   },
   {
    "title": "Me and Bobby McGee",
@@ -3788,7 +3875,8 @@
    "artist": "Jason Mraz",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797625340925
   },
   {
    "title": "Lucky",
@@ -4082,7 +4170,8 @@
    "artist": "Journey",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797599893836
   },
   {
    "title": "Open Arms",
@@ -4092,6 +4181,14 @@
    "status": "rejected",
    "reason": "few lines with chords",
    "checkedAt": 1796655324175
+  },
+  {
+   "title": "Angel of the Morning",
+   "artist": "Juice Newton",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797589569887
   },
   {
    "title": "Baby",
@@ -4170,7 +4267,8 @@
    "artist": "JVKE",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797586554220
   },
   {
    "title": "Carry On Wayward Son",
@@ -4339,6 +4437,14 @@
    "checkedAt": 1796662046465
   },
   {
+   "title": "Help Me Make It Through the Night",
+   "artist": "Kris Kristofferson",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797587274876
+  },
+  {
    "title": "Need You Now",
    "artist": "Lady A",
    "lang": "en",
@@ -4359,7 +4465,8 @@
    "artist": "Lady Gaga",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797638603591
   },
   {
    "title": "Die With A Smile",
@@ -4453,7 +4560,8 @@
    "artist": "Leonard Cohen",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797631187671
   },
   {
    "title": "You Don't Own Me",
@@ -4564,14 +4672,16 @@
    "artist": "Lorde",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797611903234
   },
   {
    "title": "Team",
    "artist": "Lorde",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797623482332
   },
   {
    "title": "Never Enough",
@@ -4610,7 +4720,8 @@
    "artist": "Luke Combs",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797646290458
   },
   {
    "title": "Fast Car",
@@ -4643,6 +4754,14 @@
    "origin": "seed",
    "status": "ok",
    "checkedAt": 1796664552820
+  },
+  {
+   "title": "Chinese Translation",
+   "artist": "M. Ward",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797586588763
   },
   {
    "title": "Our House",
@@ -4750,11 +4869,20 @@
    "checkedAt": 1796595248580
   },
   {
+   "title": "Valerie (feat. Amy Winehouse)",
+   "artist": "Mark Ronson",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797592496268
+  },
+  {
    "title": "Animals",
    "artist": "Maroon 5",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797594287399
   },
   {
    "title": "Girls Like You",
@@ -4896,7 +5024,8 @@
    "artist": "Meredith Brooks",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797615899321
   },
   {
    "title": "Enter Sandman",
@@ -5042,6 +5171,14 @@
    "checkedAt": 1797212352153
   },
   {
+   "title": "Love Is Strange (From 'Dirty Dancing')",
+   "artist": "Mickey & Sylvia",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797586826895
+  },
+  {
    "title": "Remember Me",
    "artist": "Miguel",
    "lang": "en",
@@ -5095,7 +5232,8 @@
    "artist": "Mötley Crüe",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797663328947
   },
   {
    "title": "To Be with You",
@@ -5118,7 +5256,8 @@
    "artist": "Mumford & Sons",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797586521155
   },
   {
    "title": "The Cave",
@@ -5149,7 +5288,8 @@
    "artist": "Natasha Bedingfield",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797644295666
   },
   {
    "title": "Hakuna Matata",
@@ -5198,6 +5338,14 @@
    "origin": "seed",
    "status": "ok",
    "checkedAt": 1796573901851
+  },
+  {
+   "title": "All Good Things (Come to an End)",
+   "artist": "Nelly Furtado",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797596211090
   },
   {
    "title": "Everybody Talks",
@@ -5641,6 +5789,14 @@
    "checkedAt": 1797196751585
   },
   {
+   "title": "Magic Moments",
+   "artist": "Perry Como",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797590198532
+  },
+  {
    "title": "Young Folks",
    "artist": "Peter Bjorn and John",
    "lang": "en",
@@ -5828,7 +5984,8 @@
    "artist": "Queen",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797652071343
   },
   {
    "title": "Love of My Life",
@@ -5861,6 +6018,14 @@
    "origin": "seed",
    "status": "ok",
    "checkedAt": 1796650642933
+  },
+  {
+   "title": "Under Pressure (feat. David Bowie)",
+   "artist": "Queen",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797586124035
   },
   {
    "title": "We Are the Champions",
@@ -5979,7 +6144,8 @@
    "artist": "Radiohead",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797621692512
   },
   {
    "title": "You've Got a Friend in Me",
@@ -6018,7 +6184,8 @@
    "artist": "Red Hot Chili Peppers",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797650131677
   },
   {
    "title": "Dani California",
@@ -6081,7 +6248,8 @@
    "artist": "Rihanna",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797655691255
   },
   {
    "title": "We Found Love",
@@ -6360,7 +6528,8 @@
    "artist": "Shawn Mendes",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797648210461
   },
   {
    "title": "There's Nothing Holdin' Me Back",
@@ -6556,6 +6725,14 @@
    "checkedAt": 1796546780226
   },
   {
+   "title": "Everybody Needs Somebody To Love",
+   "artist": "Solomon Burke",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797591513615
+  },
+  {
    "title": "Black Hole Sun",
    "artist": "Soundgarden",
    "lang": "en",
@@ -6610,6 +6787,14 @@
    "origin": "seed",
    "status": "ok",
    "checkedAt": 1797576181512
+  },
+  {
+   "title": "The Wanderer",
+   "artist": "Status Quo",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797595634612
   },
   {
    "title": "Born to Be Wild",
@@ -6824,7 +7009,8 @@
    "artist": "Taylor Swift",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797633084604
   },
   {
    "title": "Delicate",
@@ -6887,7 +7073,8 @@
    "artist": "Taylor Swift",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797613933166
   },
   {
    "title": "Style",
@@ -6950,7 +7137,8 @@
    "artist": "Teddy Swims",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797648318763
   },
   {
    "title": "House of the Rising Sun",
@@ -6981,7 +7169,8 @@
    "artist": "The Beach Boys",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797592171270
   },
   {
    "title": "Wouldn't It Be Nice",
@@ -7284,7 +7473,9 @@
    "artist": "The Doors",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "no chords",
+   "checkedAt": 1797598035989
   },
   {
    "title": "Light My Fire",
@@ -7363,7 +7554,8 @@
    "artist": "The Head and the Heart",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797642387594
   },
   {
    "title": "Rivers and Roads",
@@ -7458,7 +7650,8 @@
    "artist": "The Lumineers",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797617721007
   },
   {
    "title": "Ho Hey",
@@ -7496,7 +7689,8 @@
    "artist": "The Monkees",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797640616542
   },
   {
    "title": "I'm a Believer",
@@ -7672,7 +7866,8 @@
    "artist": "The Smashing Pumpkins",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797598116045
   },
   {
    "title": "Tonight, Tonight",
@@ -7759,7 +7954,8 @@
    "artist": "The Weeknd",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797631035978
   },
   {
    "title": "Save Your Tears",
@@ -7818,6 +8014,14 @@
    "checkedAt": 1797134658473
   },
   {
+   "title": "She's Not There",
+   "artist": "The Zombies",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797588046808
+  },
+  {
    "title": "Jumper",
    "artist": "Third Eye Blind",
    "lang": "en",
@@ -7830,7 +8034,8 @@
    "artist": "Third Eye Blind",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797596055852
   },
   {
    "title": "Die a Happy Man",
@@ -8029,7 +8234,8 @@
    "artist": "Van Halen",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797629172261
   },
   {
    "title": "Brown Eyed Girl",
@@ -8044,7 +8250,8 @@
    "artist": "Van Morrison",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797615745444
   },
   {
    "title": "Moondance",
@@ -8059,14 +8266,16 @@
    "artist": "Vance Joy",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797665833493
   },
   {
    "title": "Mess Is Mine",
    "artist": "Vance Joy",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797655787118
   },
   {
    "title": "Riptide",
@@ -8152,7 +8361,8 @@
    "artist": "Westlife",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797632968420
   },
   {
    "title": "You Raise Me Up",
@@ -8231,14 +8441,16 @@
    "artist": "Willie Nelson",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797636733027
   },
   {
    "title": "Mamas Don't Let Your Babies Grow Up to Be Cowboys",
    "artist": "Willie Nelson",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797621571321
   },
   {
    "title": "On the Road Again",
@@ -8305,6 +8517,14 @@
    "checkedAt": 1796988489480
   },
   {
+   "title": "לפני שהכל נרדם",
+   "artist": "Alma Gov & אבנר טואג",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797610521561
+  },
+  {
    "title": "נגנב ממך",
    "artist": "Full Trunk ונינט טייב",
    "lang": "he",
@@ -8319,6 +8539,14 @@
    "origin": "played",
    "status": "ok",
    "checkedAt": 1797094083086
+  },
+  {
+   "title": "חשמל בכפות ידיך",
+   "artist": "Ruti Navon",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797585907467
   },
   {
    "title": "אור הירח",
@@ -8367,6 +8595,14 @@
    "origin": "seed",
    "status": "ok",
    "checkedAt": 1797380219600
+  },
+  {
+   "title": "משום",
+   "artist": "אביהו פנחסוב",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797611016944
   },
   {
    "title": "ואפילו בהסתרה",
@@ -8473,6 +8709,14 @@
    "origin": "seed",
    "status": "ok",
    "checkedAt": 1797469016756
+  },
+  {
+   "title": "מתנות",
+   "artist": "אביתר בנאי",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797609955862
   },
   {
    "title": "עד האהבה",
@@ -9063,6 +9307,14 @@
    "origin": "played",
    "status": "ok",
    "checkedAt": 1797577907864
+  },
+  {
+   "title": "דרך הכורכר",
+   "artist": "אריק סיני",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797592040661
   },
   {
    "title": "רואה לך בעיניים",
@@ -9863,6 +10115,14 @@
    "checkedAt": 1797017295963
   },
   {
+   "title": "פרחים בקנה",
+   "artist": "יהודית שוורץ & להקת התותחנים",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797587990040
+  },
+  {
    "title": "ארץ צבי רועי קליין",
    "artist": "יהורם גאון",
    "lang": "he",
@@ -10162,6 +10422,14 @@
    "checkedAt": 1797061518136
   },
   {
+   "title": "עברנו את פרעה",
+   "artist": "מאיר אריאל",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797587655707
+  },
+  {
    "title": "אבל את",
    "artist": "מאיר בנאי ואביתר בנאי",
    "lang": "he",
@@ -10259,6 +10527,14 @@
    "origin": "played",
    "status": "ok",
    "checkedAt": 1797024249855
+  },
+  {
+   "title": "מלאך",
+   "artist": "מרסדס בנד",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797609803665
   },
   {
    "title": "סופי",
