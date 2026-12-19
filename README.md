@@ -70,7 +70,10 @@ Personal, non-profit project. Free services only.
 - **Header:** one row with the ChordEar logo (→ home; the name is hidden below 374 px), ☆ rate, ❤️ favorite,
   ▷♪ play-along menu, ⋮ and ⚠️ report a problem; right under it the title, the artist with the sync status, and a
   credit line for the chord site (linked to the sheet) and the lyrics source. Short landscape: all in one row. The
-  app's top bar (language toggle) is not shown on this screen. The browser / Android **Back** also returns home.
+  app's top bar (language toggle) is not shown on this screen.
+- **Navigation:** the phone/browser **Back** returns to the previous screen (e.g. song → the same search results
+  or surprise draw → home). Recording/loading steps are not replayed. The app logo/Home button always goes
+  directly home. Navigation preserves the URL options (`?demo`, `?debug`).
 - **❤️ Favorites** (also addable from the recent list with ♡) and **recent songs** (last 10) on the home screen.
 - **Long-press a line** (600 ms, vibration + toast) re-syncs the clock to that line; a tap never seeks.
   The **Re-sync** button records 5 s and re-anchors from the mic. A pulsing red dot on its microphone icon

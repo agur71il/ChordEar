@@ -61,7 +61,7 @@ import { LoadingScreen } from './screens/LoadingScreen'
 import { getCachedSong, saveCachedSong, songKey } from './songCache'
 import { getVideoChoice, saveVideoChoice } from './videoChoice'
 import { VideoPickerDialog } from './components/VideoPickerDialog'
-import { SearchScreen } from './screens/SearchScreen'
+import { SearchScreen, type SearchSnapshot } from './screens/SearchScreen'
 import { SongScreen } from './screens/SongScreen'
 import type { SongFields } from './searchQuery'
 import { reportPlayer } from './stats/reports'
@@ -105,6 +105,7 @@ type View =
       autoRun?: boolean
       /** Opened from the home screen's "Surprise me": draw 5 songs right away. */
       autoSurprise?: boolean
+      snapshot?: SearchSnapshot
       /** Id of the result being opened. */
       opening?: string
       message?: string
@@ -813,6 +814,10 @@ export default function App({
 
   const closeHelper = useCallback(() => setHelper(null), [])
 
+  const saveSearchSnapshot = useCallback((snapshot: SearchSnapshot) => {
+    setView((v) => (v.name === 'search' ? { ...v, snapshot } : v))
+  }, [])
+
   const applyHelper = useCallback(
     (state: HelperState, song: SongData) => {
       setHelper(null)
@@ -1013,34 +1018,80 @@ export default function App({
     setView({ name: 'home' })
   }, [])
 
-  // Browser / Android Back: leaving home pushes one history entry (same URL, so ?demo/?debug stay), and
-  // popping it returns home. Going home in-app pops our entry so Back doesn't need an extra press.
-  const awayRef = useRef(false)
-  const onHome = view.name === 'home'
+  const [navigationId] = useState(() => crypto.randomUUID())
+  const navigationRef = useRef<{ entries: View[]; index: number; goingHome: boolean }>({
+    entries: [],
+    index: 0,
+    goingHome: false,
+  })
   const screen = view.name
   useEffect(() => {
     trackScreen(screen)
   }, [screen])
-  // Layout effect: the history entry must exist before the new screen paints, so an immediate Back press
-  // (fast user, or a test) returns home instead of leaving the app.
   useLayoutEffect(() => {
-    if (!onHome && !awayRef.current) {
-      awayRef.current = true
-      window.history.pushState({ chordear: 'away' }, '')
-    } else if (onHome && awayRef.current) {
-      awayRef.current = false
-      if ((window.history.state as { chordear?: string } | null)?.chordear === 'away') window.history.back()
+    const navigation = navigationRef.current
+    const previous = navigation.entries[navigation.index]
+    if (!previous) {
+      navigation.entries = [view]
+      window.history.replaceState({ chordear: navigationId, index: 0 }, '')
+      return
     }
-  }, [onHome])
+    const sameScreen = previous.name === view.name &&
+      (previous.name !== 'song' || view.name !== 'song' || previous.session === view.session)
+    if (sameScreen) {
+      navigation.entries[navigation.index] = view
+      return
+    }
+    if (previous.name === 'song') previous.clock.pause()
+    if (view.name === 'home') {
+      const distance = navigation.index
+      navigation.entries[0] = view
+      navigation.index = 0
+      navigation.goingHome = distance > 0
+      if (distance > 0) window.history.go(-distance)
+      return
+    }
+    // Recording/loading are temporary screens, not destinations to replay with Back.
+    const replace = previous.name === 'listening' || previous.name === 'loading'
+    if (!replace) navigation.index++
+    navigation.entries.splice(navigation.index, navigation.entries.length, view)
+    const state = { chordear: navigationId, index: navigation.index }
+    if (replace) window.history.replaceState(state, '')
+    else window.history.pushState(state, '')
+  }, [view, navigationId])
   useEffect(() => {
-    const onPopState = () => {
-      if (!awayRef.current) return
-      awayRef.current = false
-      goHome()
+    const onPopState = (event: PopStateEvent) => {
+      const navigation = navigationRef.current
+      if (navigation.goingHome) {
+        navigation.goingHome = false
+        return
+      }
+      const state: unknown = event.state
+      if (!state || typeof state !== 'object' || !('chordear' in state) ||
+        state.chordear !== navigationId || !('index' in state) || typeof state.index !== 'number') return
+      const saved = navigation.entries[state.index]
+      if (!saved) return
+      abortRef.current?.abort()
+      setHelper(null)
+      setVideoPicker(null)
+      const leaving = viewRef.current
+      if (leaving.name === 'song') leaving.clock.pause()
+      navigation.index = state.index
+      if (saved.name === 'search') setView({ ...saved, opening: undefined })
+      else if (saved.name === 'song') {
+        setView({
+          ...saved,
+          resyncPhase: undefined,
+          detectingKey: false,
+          generating: false,
+          videoLoading: false,
+        })
+      } else if (saved.name === 'listening' || saved.name === 'loading') setView({ name: 'home' })
+      else setView(saved)
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
-  }, [goHome])
+  }, [navigationId])
 
   const toggleLanguage = () => void i18n.changeLanguage(i18n.language === 'he' ? 'en' : 'he')
 
@@ -1087,6 +1138,8 @@ export default function App({
             search={(query) => (api.search ? api.search(query) : Promise.resolve([]))}
             fetchSurprise={api.surprise ? (query) => api.surprise!(query) : undefined}
             initial={view.initial}
+            snapshot={view.snapshot}
+            onSnapshot={saveSearchSnapshot}
             autoRun={view.autoRun}
             autoSurprise={view.autoSurprise}
             opening={view.opening}
@@ -1150,7 +1203,7 @@ export default function App({
           />
         )
     }
-  }, [view, api, listen, search, goHome, resync, recent, openRecent, removeRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, toggleGenerate, captureTab, openReport, cancelOpen, surpriseMe, openTuner, liveInput])
+  }, [view, api, listen, search, goHome, resync, recent, openRecent, removeRecent, openFavorite, changeSource, favorites, removeFavorite, isFavorite, toggleFavorite, importSongs, rate, keyOutcome, detectKeyNow, openResult, errorMessage, findOther, togglePlayAlong, toggleGenerate, captureTab, openReport, cancelOpen, surpriseMe, openTuner, liveInput, saveSearchSnapshot])
 
   return (
     <div className="app">

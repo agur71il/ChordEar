@@ -225,8 +225,9 @@ are replaced at once by `sw-takeover.js`.
         "מוניקה סקס"): at most 2 requests to YouTube per lookup; the results page is scraped only if the API fails.
 
 Navigation: the ChordEar logo (top bar, or the song header) returns home from any screen; browser / Android Back
-returns home (one history entry; `?demo` / `?debug` survive). `?debug` shows the last recordings with their level
-and the server's answer.
+returns to the previous screen, preserving search text/results and the selected surprise draw. Temporary
+recording/loading screens are replaced rather than replayed. The logo skips the screen history directly to home;
+`?demo` / `?debug` survive navigation. `?debug` shows the last recordings with their level and the server's answer.
 
 ### Song screen mock (Hebrew)
 ```

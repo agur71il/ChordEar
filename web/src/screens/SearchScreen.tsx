@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SearchQuery, SearchResult } from '../api/types'
 import { searchQueryFor, type SongFields } from '../searchQuery'
@@ -22,6 +22,8 @@ interface Props {
   /** "Surprise me" from the server's song pool; omitted or failing = the built-in list. */
   fetchSurprise?: (query: { lang: 'he' | 'en'; exclude: string[] }) => Promise<SearchResult[]>
   initial?: Partial<SongFields>
+  snapshot?: SearchSnapshot
+  onSnapshot?: (snapshot: SearchSnapshot) => void
   /** Search right away with `initial` (e.g. the home screen's search box). */
   autoRun?: boolean
   /** Opened from the home screen's "Surprise me": draws 5 songs right away. */
@@ -52,11 +54,18 @@ type State =
   | { name: 'done'; results: SearchResult[]; fields: SongFields; surprise?: number }
   | { name: 'error'; message: string }
 
+export interface SearchSnapshot {
+  text: string
+  state: Exclude<State, { name: 'loading' }>
+}
+
 /** New-song search: one bar for the song and/or artist (typed or spoken), "Surprise me", and the results. */
 export function SearchScreen({
   search,
   fetchSurprise,
   initial,
+  snapshot,
+  onSnapshot,
   autoRun = false,
   autoSurprise = false,
   onOpen,
@@ -71,11 +80,11 @@ export function SearchScreen({
   const { t, i18n } = useTranslation()
   const id = useId()
   /** Song and/or artist in one bar ("ירח שלמה ארצי"): searched as free text. */
-  const [text, setText] = useState(() => [initial?.title, initial?.artist].map((s) => s?.trim()).filter(Boolean).join(' '))
+  const [text, setText] = useState(() => snapshot?.text ?? [initial?.title, initial?.artist].map((s) => s?.trim()).filter(Boolean).join(' '))
   const [autoRan] = useState(() => autoRun && !!(initial?.title?.trim() || initial?.artist?.trim()))
   /** "Surprise me" draws kept on the device, newest first. */
   const [history, setHistory] = useState(loadSurpriseHistory)
-  const [state, setState] = useState<State>(() => (autoRan || autoSurprise ? { name: 'loading' } : { name: 'idle' }))
+  const [state, setState] = useState<State>(() => snapshot?.state ?? (autoRan || autoSurprise ? { name: 'loading' } : { name: 'idle' }))
   const [listening, setListening] = useState(false)
   const [speechMessage, setSpeechMessage] = useState<string | null>(null)
   const [speechTip, setSpeechTip] = useState(false)
@@ -87,6 +96,10 @@ export function SearchScreen({
   const headingRef = useRef<HTMLHeadingElement>(null)
   const requestRef = useRef(0)
   const speechAbortRef = useRef<AbortController | null>(null)
+
+  useLayoutEffect(() => {
+    if (state.name !== 'loading') onSnapshot?.({ text, state })
+  }, [text, state, onSnapshot])
 
   const fetchResults = async (fields: SongFields): Promise<State> => {
     try {
@@ -175,6 +188,10 @@ export function SearchScreen({
   }
 
   useEffect(() => {
+    if (snapshot) {
+      headingRef.current?.focus()
+      return
+    }
     if (autoSurprise) {
       // Drawing already (the state starts as 'loading'): keep the on-screen keyboard closed so the songs are visible.
       headingRef.current?.focus()

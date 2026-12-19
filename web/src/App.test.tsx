@@ -521,17 +521,49 @@ describe('App', () => {
     expect(localStorage.getItem('chordear.favorites')).toBe('[]')
   })
 
-  it('returns home on the browser Back button and keeps the URL', async () => {
+  it('returns to search results before home on browser Back and keeps the URL', async () => {
     const url = window.location.href
     const { user } = setup()
     await openByName(user, 'song')
     await screen.findByRole('heading', { name: demoSong.title })
-    expect(window.history.state).toEqual({ chordear: 'away' })
+    expect(window.history.state).toMatchObject({ index: 2 })
     expect(window.location.href).toBe(url)
 
     window.history.back()
+    expect(await screen.findByRole('searchbox', { name: 'שיר או זמר' })).toHaveValue('song')
+    expect(await screen.findByRole('button', { name: /^song/ })).toBeInTheDocument()
+    window.history.back()
     expect(await screen.findByRole('button', { name: 'האזן' })).toBeInTheDocument()
     expect(window.location.href).toBe(url)
+  })
+
+  it('restores a search after help without fetching its results again', async () => {
+    const { api, user } = setup()
+    await user.click(screen.getByRole('button', { name: 'חיפוש ידני' }))
+    await user.type(screen.getByRole('searchbox', { name: 'שיר או זמר' }), 'song{Enter}')
+    await screen.findByRole('button', { name: /^song/ })
+    await user.click(screen.getByRole('button', { name: 'עזרה' }))
+
+    window.history.back()
+    expect(await screen.findByRole('searchbox', { name: 'שיר או זמר' })).toHaveValue('song')
+    expect(screen.getByRole('button', { name: /^song/ })).toBeInTheDocument()
+    expect(api.search).toHaveBeenCalledTimes(1)
+  })
+
+  it('cancels microphone listening when browser Back returns home', async () => {
+    const record = vi.fn<RecordFn>((_ms, signal) =>
+      new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+      }),
+    )
+    const { api, user } = setup({}, record)
+    await user.click(screen.getByRole('button', { name: 'האזן' }))
+    expect(screen.getByText(/מאזין/)).toBeInTheDocument()
+    window.history.back()
+    expect(await screen.findByRole('button', { name: 'האזן' })).toBeInTheDocument()
+    expect(record.mock.calls[0]?.[1]?.aborted).toBe(true)
+    expect(api.recognize).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('the logo returns home from the listening screen', async () => {

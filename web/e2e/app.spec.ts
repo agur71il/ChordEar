@@ -227,13 +227,60 @@ test.describe('navigation', () => {
     await expect(page.getByRole('button', { name: he.listen })).toBeVisible()
   })
 
-  test('the browser Back button returns home and keeps ?demo', async ({ page }) => {
+  test('browser Back restores search results, then home, and keeps ?demo', async ({ page }) => {
     await searchDemoSong(page)
+    await page.goBack()
+    await expect(page.getByRole('searchbox', { name: he.songField, exact: true })).toHaveValue(DEMO_TITLE)
+    await expect(page.locator('.result-list .result-item')).toHaveCount(1)
+    await expect(page).toHaveURL(/\?demo$/)
     await page.goBack()
     await expect(page.getByRole('button', { name: he.listen })).toBeVisible()
     await expect(page).toHaveURL(/\?demo$/)
     // Still in demo mode: searching works offline.
     await searchDemoSong(page)
+  })
+
+  test('Back and Forward restore a song without restarting its lookup', async ({ page }) => {
+    await searchDemoSong(page)
+    await page.getByRole('button', { name: he.play }).click()
+    await page.goBack()
+    await expect(page.getByRole('searchbox', { name: he.songField, exact: true })).toHaveValue(DEMO_TITLE)
+    await page.goForward()
+    await expect(page.getByRole('heading', { name: DEMO_TITLE })).toBeVisible()
+    await expect(page.getByRole('button', { name: he.play })).toBeVisible()
+    await page.goBack()
+    await openFirstResult(page)
+    await page.goBack()
+    await expect(page.locator('.result-list .result-item')).toHaveCount(1)
+    await page.goBack()
+    await expect(page.getByRole('button', { name: he.listen })).toBeVisible()
+  })
+
+  test('Back from help returns to the search, while the app logo skips to home', async ({ page }) => {
+    await searchSong(page, DEMO_TITLE)
+    await page.getByRole('button', { name: 'עזרה', exact: true }).click()
+    await page.goBack()
+    await expect(page.getByRole('searchbox', { name: he.songField, exact: true })).toHaveValue(DEMO_TITLE)
+    await expect(page.locator('.result-list .result-item')).toHaveCount(1)
+    await openFirstResult(page)
+    await page.getByRole('button', { name: he.home, exact: true }).click()
+    await expect(page.getByRole('button', { name: he.listen })).toBeVisible()
+    // A new route after Home must not revisit the abandoned search/song chain.
+    await page.getByRole('button', { name: 'עזרה', exact: true }).click()
+    await page.goBack()
+    await expect(page.getByRole('button', { name: he.listen })).toBeVisible()
+  })
+
+  test('Back restores the same surprise draw instead of drawing new songs', async ({ page }) => {
+    await page.getByRole('button', { name: 'תפתיע אותי', exact: true }).click()
+    const results = page.locator('.result-list .result-item')
+    await expect(results).toHaveCount(5)
+    const before = await results.locator('.result-title').allTextContents()
+    await results.first().click()
+    await expect(lyrics(page)).toBeVisible()
+    await page.goBack()
+    await expect(results).toHaveCount(5)
+    expect(await results.locator('.result-title').allTextContents()).toEqual(before)
   })
 })
 
