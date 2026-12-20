@@ -1,8 +1,8 @@
 {
- "total": 1434,
- "ok": 1309,
- "pending": 28,
- "rejected": 97,
+ "total": 1439,
+ "ok": 1341,
+ "pending": 0,
+ "rejected": 98,
  "songs": [
   {
    "title": "Be Like That",
@@ -49,7 +49,8 @@
    "artist": "ABBA",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797673520674
   },
   {
    "title": "Dancing Queen",
@@ -288,7 +289,8 @@
    "artist": "Al Stewart",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797675452925
   },
   {
    "title": "Hold On",
@@ -456,7 +458,8 @@
    "artist": "Arctic Monkeys",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797681277589
   },
   {
    "title": "Do I Wanna Know?",
@@ -615,7 +618,8 @@
    "artist": "Backstreet Boys",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797690795030
   },
   {
    "title": "Show Me the Meaning of Being Lonely",
@@ -678,7 +682,8 @@
    "artist": "Bee Gees",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797671595215
   },
   {
    "title": "Words",
@@ -1432,7 +1437,8 @@
    "artist": "Camila Cabello",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797702080620
   },
   {
    "title": "Never Be the Same",
@@ -1946,7 +1952,8 @@
    "artist": "Crosby, Stills, Nash & Young",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797703870421
   },
   {
    "title": "Teach Your Children",
@@ -1969,7 +1976,8 @@
    "artist": "Daniel Powter",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797686907891
   },
   {
    "title": "Wagon Wheel",
@@ -2104,7 +2112,8 @@
    "artist": "Dido",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797688883235
   },
   {
    "title": "Thank You",
@@ -2593,7 +2602,8 @@
    "artist": "Elton John",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797685109851
   },
   {
    "title": "I Guess That's Why They Call It The Blues",
@@ -2930,7 +2940,8 @@
    "artist": "Fleetwood Mac",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797681196766
   },
   {
    "title": "The Chain",
@@ -3129,7 +3140,8 @@
    "artist": "Garth Brooks",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797694634682
   },
   {
    "title": "I Can't Dance",
@@ -4043,7 +4055,8 @@
    "artist": "John Mayer",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797705673065
   },
   {
    "title": "Gravity",
@@ -4183,6 +4196,14 @@
    "checkedAt": 1796655324175
   },
   {
+   "title": "Both Sides Now",
+   "artist": "Judy Collins",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797690773072
+  },
+  {
    "title": "Angel of the Morning",
    "artist": "Juice Newton",
    "lang": "en",
@@ -4195,7 +4216,8 @@
    "artist": "Justin Bieber",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797679381240
   },
   {
    "title": "Ghost",
@@ -4339,7 +4361,8 @@
    "artist": "Katy Perry",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797692784557
   },
   {
    "title": "This Is Me",
@@ -4355,7 +4378,8 @@
    "artist": "Keane",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797700284007
   },
   {
    "title": "Somewhere Only We Know",
@@ -4418,7 +4442,8 @@
    "artist": "Kings of Leon",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797687060469
   },
   {
    "title": "Sex on Fire",
@@ -4521,7 +4546,8 @@
    "artist": "Leona Lewis",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797698487562
   },
   {
    "title": "Run",
@@ -4562,6 +4588,14 @@
    "origin": "seed",
    "status": "ok",
    "checkedAt": 1797631187671
+  },
+  {
+   "title": "It's My Party",
+   "artist": "Lesley Gore",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797697614895
   },
   {
    "title": "You Don't Own Me",
@@ -4917,6 +4951,14 @@
    "checkedAt": 1796966854323
   },
   {
+   "title": "Moves Like Jagger (feat. Christina Aguilera & Mac Miller) [Remix]",
+   "artist": "Maroon 5",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797697256145
+  },
+  {
    "title": "Payphone",
    "artist": "Maroon 5",
    "lang": "en",
@@ -4969,7 +5011,9 @@
    "artist": "Marvin Gaye",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "rejected",
+   "reason": "few lines with chords",
+   "checkedAt": 1797669683220
   },
   {
    "title": "What's Going On",
@@ -5128,7 +5172,8 @@
    "artist": "Michael Jackson",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797671721288
   },
   {
    "title": "Heal the World",
@@ -5305,7 +5350,8 @@
    "artist": "Neil Diamond",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797683202998
   },
   {
    "title": "Harvest Moon",
@@ -5472,7 +5518,8 @@
    "artist": "NSYNC",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797690968345
   },
   {
    "title": "This I Promise You",
@@ -5825,7 +5872,8 @@
    "artist": "Phillip Phillips",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797683060667
   },
   {
    "title": "Another Brick in the Wall",
@@ -5922,6 +5970,14 @@
    "origin": "seed",
    "status": "ok",
    "checkedAt": 1796604252596
+  },
+  {
+   "title": "Don't Get Me Wrong",
+   "artist": "Pretenders",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797696971133
   },
   {
    "title": "Kiss",
@@ -6256,7 +6312,8 @@
    "artist": "Rihanna",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797696567190
   },
   {
    "title": "La Bamba",
@@ -6505,7 +6562,8 @@
    "artist": "Shawn Mendes",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797679285201
   },
   {
    "title": "Mercy",
@@ -7337,7 +7395,8 @@
    "artist": "The Beatles",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797677295283
   },
   {
    "title": "Twist and Shout",
@@ -7682,7 +7741,8 @@
    "artist": "The Mamas & the Papas",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797669823383
   },
   {
    "title": "Daydream Believer",
@@ -8306,7 +8366,8 @@
    "artist": "Weezer",
    "lang": "en",
    "origin": "seed",
-   "status": "pending"
+   "status": "ok",
+   "checkedAt": 1797684976767
   },
   {
    "title": "Buddy Holly",
@@ -8968,6 +9029,14 @@
    "origin": "seed",
    "status": "ok",
    "checkedAt": 1797231466042
+  },
+  {
+   "title": "בא לשכונה בחור חדש",
+   "artist": "אלון אולארצ'יק",
+   "lang": "he",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797690909765
   },
   {
    "title": "אישה שלי",
