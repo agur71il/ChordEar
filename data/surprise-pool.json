@@ -1,6 +1,6 @@
 {
- "total": 1446,
- "ok": 1348,
+ "total": 1448,
+ "ok": 1350,
  "pending": 0,
  "rejected": 98,
  "songs": [
@@ -3248,6 +3248,14 @@
    "checkedAt": 1797009469740
   },
   {
+   "title": "Nathalie",
+   "artist": "Gilbert Bécaud",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797877444589
+  },
+  {
    "title": "Bamboléo",
    "artist": "Gipsy Kings",
    "lang": "en",
@@ -6026,6 +6034,14 @@
    "origin": "played",
    "status": "ok",
    "checkedAt": 1797696971133
+  },
+  {
+   "title": "When Doves Cry",
+   "artist": "Prince & The Revolution",
+   "lang": "en",
+   "origin": "played",
+   "status": "ok",
+   "checkedAt": 1797877139469
   },
   {
    "title": "Kiss",
