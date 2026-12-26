@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { createEchordsSource } from './echords';
 import { createNagnuSource } from './nagnu';
 import { createTab4uSource } from './tab4u';
 import { createUltimateGuitarSource } from './ultimateGuitar';
@@ -41,11 +40,5 @@ describe('chord sources: searchCandidates / fetchByUrl (contract)', () => {
     for (const h of hits) expect(h.url).toMatch(/^https:\/\/tabs\.ultimate-guitar\.com\//);
     const sheet = await source.fetchByUrl(hits[0]!.url);
     expect(sheet).toMatchObject({ url: hits[0]!.url, title: expect.any(String), artist: 'Coldplay' });
-  });
-
-  it('e-chords lists guitar-chord songs', async () => {
-    const hits = await createEchordsSource({ fetchFn: fetchSequence(fixture('echords-search-yellow.json')) }).searchCandidates('coldplay yellow');
-    expect(hits.length).toBeGreaterThan(0);
-    expect(hits[0]!.url).toMatch(/^https:\/\/www\.e-chords\.com\/chords\//);
   });
 });

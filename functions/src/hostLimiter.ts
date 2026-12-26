@@ -11,7 +11,6 @@ export const HOST_LIMITS_PER_MINUTE: Record<string, number> = {
   'www.ultimate-guitar.com': 20,
   'www.nagnu.co.il': 6,
   'nagnu.co.il': 6,
-  'www.e-chords.com': 6,
   'tavimlekulam.co.il': 6,
   'unichord.co.il': 6,
   'www.tabs4acoustic.com': 6,

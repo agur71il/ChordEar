@@ -18,7 +18,6 @@ const SITES = [
   ['tavimlekulam', 'Tavim Lekulam', 'chords'],
   ['unichord', 'Unichord', 'chords'],
   ['nagnu', 'Nagnu', 'chords'],
-  ['e-chords', 'E-Chords', 'chords'],
 ];
 
 const project = defaultProject();

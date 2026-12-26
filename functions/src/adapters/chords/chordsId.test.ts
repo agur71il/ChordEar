@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SourceError } from '@chordear/core';
 import { decodeChordsId, encodeChordsId, isAllowedChordsUrl } from './chordsId';
-import { createEchordsSource } from './echords';
 import { createNagnuSource } from './nagnu';
 import { createTab4uSource } from './tab4u';
 import { createTabs4AcousticSource } from './tabs4acoustic';
@@ -42,7 +41,6 @@ describe('chords ids (SSRF protection)', () => {
   it('accepts every site host', () => {
     expect(isAllowedChordsUrl('tab4u', 'https://www.tab4u.com/tabs/songs/1.html')).toBe(true);
     expect(isAllowedChordsUrl('nagnu', 'https://www.nagnu.co.il/%D7%90')).toBe(true);
-    expect(isAllowedChordsUrl('e-chords', 'https://www.e-chords.com/chords/coldplay/yellow')).toBe(true);
     expect(isAllowedChordsUrl('ultimate-guitar', UG)).toBe(true);
     expect(isAllowedChordsUrl('tavimlekulam', 'https://tavimlekulam.co.il/%D7%90/x/y/')).toBe(true);
     expect(isAllowedChordsUrl('unichord', 'https://unichord.co.il/shirim/x/')).toBe(true);
@@ -52,7 +50,6 @@ describe('chords ids (SSRF protection)', () => {
     ['tab4u', createTab4uSource],
     ['nagnu', createNagnuSource],
     ['ultimate-guitar', createUltimateGuitarSource],
-    ['e-chords', createEchordsSource],
     ['tavimlekulam', createTavimlekulamSource],
     ['unichord', createUnichordSource],
     ['tabs4acoustic', createTabs4AcousticSource],

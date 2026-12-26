@@ -132,7 +132,7 @@ Personal, non-profit project. Free services only.
 Chord sheets are often in another key than the recording (written for a capo, or transposed by the
 uploader). Two fixes:
 
-- **Capo from the sheet**: Ultimate Guitar / E-Chords metadata and Tab4U / Nagnu text lines ("Capo
+- **Capo from the sheet**: Ultimate Guitar metadata and Tab4U / Nagnu text lines ("Capo
   on the second fret", "קאפו 2") become `SongData.capo` (+ `key`). The song screen then starts at
   capo N with the shapes as written, and the key shows how it sounds.
 - **From the audio** (`packages/core/src/keymatch.ts`, `web/src/audio/chroma.ts`): after a
@@ -242,10 +242,22 @@ in Firestore `blockedSites/{id}`; a marked site is not requested by any server i
 - `/api/song` answers carry `blockedSites` (the chord sites marked right now, from memory): the app shows a small red
   dot next to them in the ⋮ chords-source menu (kept 12 hours in localStorage, not stored with the song).
 
-Current state (2026-12-26): Nagnu and E-Chords answer the server with HTTP 403 and are marked by hand. Tab4U and
-Unichord were marked on 2026-12-19 under the old rules (timeouts / Unichord's remembered catalog failure); Tab4U answers
-normally from Israel, and Unichord's home page no longer lists its catalog. Tab4U song pages get a 20 s limit (search
-pages 8 s).
+Current state (2026-12-26):
+- **Tab4U**: unmarked by hand. It answers normally; song pages get a 20 s limit, search pages 8 s.
+- **Nagnu**: its hand mark was turned into a temporary one, and the server's re-check got an answer, so the mark was
+  removed and Nagnu is in use again.
+- **Unichord**: stays marked (the owner's choice). Its home page no longer lists its catalog.
+- **E-Chords was removed** from the code, the search and the app: it still answered the server's re-check with HTTP
+  403 (Cloudflare blocks requests from cloud servers), and it never served a song.
+- Every open site contributed songs (log since 2026-12-05):
+
+  | Site | Songs served to users | Approved in the pool check |
+  |---|---|---|
+  | Ultimate Guitar | 117 | 350 |
+  | Tab4U | 82 | 237 |
+  | Unichord | 11 | 21 |
+  | Tavim Lekulam | 3 | 10 |
+  | Tabs4Acoustic | 0 | 28 |
 
 **Request pacing:** user requests go through per-host limits (`HOST_LIMITS_PER_MINUTE` in
 `functions/src/hostLimiter.ts`, e.g. 12/min Tab4U, 6/min for the small sites). Automated / background requests
@@ -368,7 +380,7 @@ Notes:
 - **Recognition**: Shazam (`shazamio-core` WASM fingerprint) reads the WAV directly; MP3/MP4-AAC are decoded by
   the same WASM module. WebM/Opus needs `ffmpeg` on `PATH` or `FFMPEG_PATH` (not on the deployed function), else
   415 `unsupported-audio`. AudD is a fallback only when `AUDD_API_TOKEN` is set.
-- **Song**: `chordsSource` is one of `tab4u`, `nagnu`, `ultimate-guitar`, `e-chords`, `tavimlekulam`, `unichord`,
+- **Song**: `chordsSource` is one of `tab4u`, `nagnu`, `ultimate-guitar`, `tavimlekulam`, `unichord`,
   `tabs4acoustic`. Manual free text can be sent
   as `title` with `artist: ''`. `chordsId` / `lyricsId` (from `/api/candidates`) pin that exact chord sheet /
   LRCLIB track; a failing pick falls back to the automatic lookup. A `chordsId` whose URL is not an https URL on
@@ -491,8 +503,8 @@ AI agent verifies a change it splits the test work across several agents at once
 [.github/copilot-instructions.md](.github/copilot-instructions.md)). The E2E suite builds into `web/dist-e2e`
 on its own port, so it never clashes with `npm run build`.
 
-- **Unit tests:** 840+ tests in 84 files (`core`, `web` with jsdom, `functions` with recorded HTML/JSON fixtures).
-- **Smoke tests** (`*.smoke.test.ts`): recognition, LRCLIB, Tab4U, Nagnu, Ultimate Guitar, E-Chords, Tabs4Acoustic,
+- **Unit tests:** 900+ tests in 78 files (`core`, `web` with jsdom, `functions` with recorded HTML/JSON fixtures).
+- **Smoke tests** (`*.smoke.test.ts`): recognition, LRCLIB, Tab4U, Nagnu, Ultimate Guitar, Tabs4Acoustic,
   Tavim Lekulam / Unichord (`hebrewSites.smoke.test.ts`), search,
   candidates and YouTube against the live services.
 - **E2E** (`web/e2e`): projects `desktop-chrome`, `android-chrome` (Pixel 7), `iphone-safari` (iPhone 14),

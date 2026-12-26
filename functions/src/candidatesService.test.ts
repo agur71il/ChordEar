@@ -51,7 +51,7 @@ describe('candidates service', () => {
       { title: 'Yellow', artist: 'Coldplay', url: 'https://evil.example/steal' },
     ]);
     const failing = chordSource('nagnu', async () => Promise.reject(new SourceError('rate-limited', 'nagnu: HTTP 403')));
-    const slow = chordSource('e-chords', () => new Promise<ChordsSearchHit[]>(() => {}));
+    const slow = chordSource('tabs4acoustic', () => new Promise<ChordsSearchHit[]>(() => {}));
     const { chords } = await createCandidatesService({ chordSources: [ug, tab4u, failing, slow], searchLyrics: async () => [], timeoutMs: 50 })(query);
 
     expect(ug.searchCandidates).toHaveBeenCalledWith('Yellow Coldplay');
@@ -86,7 +86,7 @@ describe('candidates service', () => {
         many('ultimate-guitar', 'tabs.ultimate-guitar.com'),
         many('tab4u', 'www.tab4u.com'),
         many('nagnu', 'www.nagnu.co.il'),
-        many('e-chords', 'www.e-chords.com'),
+        many('tabs4acoustic', 'www.tabs4acoustic.com'),
       ],
       searchLyrics: async () => [],
     })(query);

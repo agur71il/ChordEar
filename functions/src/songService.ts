@@ -20,7 +20,6 @@ import { OutageWatch, withCircuitBreaker } from './adapters/chords/breaker';
 import { BLOCKED_DETAIL, type BlockList } from './blockedSites';
 import { artistMatches, nameSimilarity } from './adapters/chords/match';
 import { createHebrewNameFinder, type HebrewNameFinder } from './adapters/names/hebrewNames';
-import { createEchordsSource } from './adapters/chords/echords';
 import { createNagnuSource } from './adapters/chords/nagnu';
 import { createTab4uSource } from './adapters/chords/tab4u';
 import { createTabs4AcousticSource } from './adapters/chords/tabs4acoustic';
@@ -105,8 +104,8 @@ export interface SongServiceDeps {
   findHebrewNames?: HebrewNameFinder;
 }
 
-/** Valid chord sources (the UI source switcher). */
-export const CHORDS_SOURCE_IDS = ['tab4u', 'nagnu', 'ultimate-guitar', 'e-chords', 'tavimlekulam', 'unichord', 'tabs4acoustic'] as const;
+/** Valid chord sources (the UI source switcher). E-Chords was removed on 2026-12-26 (it blocks our server). */
+export const CHORDS_SOURCE_IDS = ['tab4u', 'nagnu', 'ultimate-guitar', 'tavimlekulam', 'unichord', 'tabs4acoustic'] as const;
 
 export const DEFAULT_LINE_MS = 4000;
 
@@ -119,7 +118,6 @@ export function createChordSites(): ChordsSource[] {
     createTavimlekulamSource(),
     createUnichordSource(),
     createNagnuSource(),
-    createEchordsSource(),
   ];
 }
 
@@ -132,7 +130,7 @@ export interface ChordSourcesOptions {
 
 /**
  * Priority order; SourceRouter moves sources covering the song's language to the front.
- * Per experiments/DECISIONS.md: English → Ultimate Guitar, Tab4U, Tabs4Acoustic, E-Chords; Hebrew → Tab4U, then
+ * Per experiments/DECISIONS.md: English → Ultimate Guitar, Tab4U, Tabs4Acoustic; Hebrew → Tab4U, then
  * Tavim Lekulam and Unichord (open sites with exact chord positions), then Nagnu.
  */
 export function createDefaultChordSources(blockList?: BlockList, options: Omit<ChordSourcesOptions, 'blockList'> = {}): ChordsSource[] {
@@ -370,7 +368,7 @@ const POOR_MATCH = 0.3;
 
 /**
  * Main chord sites (Tab4U, Ultimate Guitar) that failed with timeouts / blocking: the chords may well exist there.
- * Nagnu / E-Chords often block the server, so they are left out (the message would always show).
+ * Nagnu often blocks the server, so it is left out (the message would always show).
  */
 function unavailableChordSites(attempts: readonly Attempt[]): string[] {
   return attempts

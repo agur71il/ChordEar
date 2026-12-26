@@ -11,7 +11,7 @@ describe('default chord source order', () => {
   const ids = (lang: 'he' | 'en') => orderSources(createDefaultChordSources(), lang).map((s) => s.id);
 
   it('tries Ultimate Guitar first for English, then Tab4U', () => {
-    expect(ids('en')).toEqual(['ultimate-guitar', 'tab4u', 'tabs4acoustic', 'e-chords', 'tavimlekulam', 'unichord', 'nagnu']);
+    expect(ids('en')).toEqual(['ultimate-guitar', 'tab4u', 'tabs4acoustic', 'tavimlekulam', 'unichord', 'nagnu']);
   });
 
   it('tries Tab4U, Tavim Lekulam, Unichord then Nagnu for Hebrew', () => {

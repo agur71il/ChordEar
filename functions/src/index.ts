@@ -52,7 +52,7 @@ function getHandlers(): Handlers {
         onCacheError: (e) => logger.warn('song cache failed', String(e)),
         onIncomplete: (info) => logger.warn('song incomplete', info),
       },
-      // Nagnu / E-Chords often block the server: searched only by the song lookup, not on every keystroke search.
+      // Nagnu often blocks the server: searched only by the song lookup, not on every keystroke search.
       // Unichord is searched in its daily-cached catalog, so it adds no request per search.
       search: createSearchService({
         chordSources: (songDeps.chordSources ?? []).filter((s) => ['tab4u', 'ultimate-guitar', 'unichord'].includes(s.id)),

@@ -87,7 +87,7 @@ export interface LyricsCandidate {
 
 export interface ChordsCandidate {
   id: string
-  source: 'tab4u' | 'nagnu' | 'ultimate-guitar' | 'e-chords' | 'tavimlekulam' | 'unichord' | 'tabs4acoustic'
+  source: 'tab4u' | 'nagnu' | 'ultimate-guitar' | 'tavimlekulam' | 'unichord' | 'tabs4acoustic'
   title: string
   artist: string
   url: string

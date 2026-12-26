@@ -89,8 +89,8 @@ period, language and list membership. It makes no Firestore reads.
 |---|---|---|
 | Recognition | Shazam (shazamio-core WASM, unofficial, free) | AudD (only with own token) |
 | Lyrics | LRCLIB (free, synced) | Hebrew/Latin alias retry (chord-site names, iTunes IL) |
-| Chords – Hebrew | Tab4U (song pages slow: 20 s limit) | Tavim Lekulam (WordPress REST search), Unichord (catalog cached daily), Nagnu (⛔ blocked: 403) |
-| Chords – English | Ultimate Guitar | Tab4U, Tabs4Acoustic, E-Chords (⛔ blocked: Cloudflare 403) |
+| Chords – Hebrew | Tab4U (song pages slow: 20 s limit) | Tavim Lekulam (WordPress REST search), Unichord (⛔ marked: its catalog is gone from the home page), Nagnu (unmarked 2026-12-26 after a re-check) |
+| Chords – English | Ultimate Guitar | Tab4U, Tabs4Acoustic (E-Chords removed 2026-12-26: Cloudflare 403, never served a song) |
 | Chords – none found | Created from the audio in the browser (mic or tab sound) | — |
 | Song search | iTunes Search API | LRCLIB search, chord-site hits |
 | Playback | YouTube IFrame player | — (normal clock) |
@@ -116,7 +116,7 @@ non-song sites.
 - Follow mode: auto-scroll to the current line until the user scrolls; "Back to current line" restores it.
 
 ## Key / tone
-1. **Capo from the sheet** (UG/E-Chords meta, "Capo 3" / "קאפו על שריג 3" text on Tab4U/Nagnu): the song opens at
+1. **Capo from the sheet** (UG meta, "Capo 3" / "קאפו על שריג 3" text on Tab4U/Nagnu): the song opens at
    that capo with the chords as written.
 2. **Key match from audio** (`packages/core/keymatch.ts` + `web/src/audio/chroma.ts`): 100 ms chroma frames of the
    recognition clip vs the sheet's chord at each moment; score shifts −6…+5. Confidence ≥ 0.25 → applied
