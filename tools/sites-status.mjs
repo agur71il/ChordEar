@@ -4,7 +4,9 @@
 //   npm run sites:status
 //   npm run sites:status -- --quick   # marks only: skips reading the song cache (a few reads, for frequent reports)
 //
-// Marks live in Firestore `blockedSites/{id}`; delete a document there to let the server try that site again.
+// Marks live in Firestore `blockedSites/{id}`. A temporary mark (`probeAt`) is re-checked by the scheduled job 10 minutes,
+// 12, 24 and 48 hours after it was set; it becomes permanent only when all four fail. Delete a document to let the
+// server try that site again.
 // Auth: see tools/firestore.mjs.
 import { accessToken, defaultProject, readCollection } from './firestore.mjs';
 
@@ -41,7 +43,11 @@ const rows = SITES.map(([id, name, kind]) => {
     site: name,
     kind,
     ...(quick ? {} : { songs: served.length, lastSong: date(last) }),
-    status: mark ? `BLOCKED since ${date(mark.at)}` : 'active',
+    status: !mark
+      ? 'active'
+      : typeof mark.probeAt === 'number'
+        ? `PAUSED (temporary) since ${date(mark.at)}, re-check ${(mark.probes ?? 0) + 1}/4 at ${date(mark.probeAt)}`
+        : `BLOCKED since ${date(mark.at)}`,
     ...(mark ? { reason: mark.reason } : {}),
   };
 });

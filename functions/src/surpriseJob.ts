@@ -5,15 +5,15 @@ import type { LyricsResult } from './adapters/lyrics/lrclib';
 import { createLrclibSource } from './adapters/lyrics/lrclib';
 import { FirestoreCache, songCacheKey } from './cache';
 import { PacedLimiter, setOutboundLimiter, type PacedGap } from './hostLimiter';
-import { BlockList } from './blockedSites';
+import { BlockList, probeDueSites } from './blockedSites';
 import { firestore, firestoreBlockedSites } from './db';
-import { createDefaultSongDeps, getSong, type SongServiceDeps } from './songService';
+import { createChordSites, createDefaultSongDeps, getSong, type SongServiceDeps } from './songService';
 import { checkSeedRound, seedPool, type SeedChecker } from './surprisePool';
 import { MAX_SEED_SONGS, SEED_VERSION, seedSongs } from './surpriseSeed';
 import { FirestorePoolStore } from './surpriseStore';
 import { looksNonOriginal, PICK_VERSION, type VideoInfo } from './adapters/video/youtube';
 import { fillVideos, fillWindow, metadataToken, SEARCH_UNITS, searchVideoApi, youtubeUnitsSince } from './videoFill';
-import { STAT_VIDEO } from './stats';
+import { STAT_SITE, STAT_VIDEO } from './stats';
 
 /** A request waits up to this long for its turn (paced requests to one chord site are about 2 minutes apart). */
 const CHECK_MAX_WAIT_MS = 10 * 60_000;
@@ -135,14 +135,26 @@ export const checkSurpriseSongs = onSchedule(
       return;
     }
     await fillPoolVideos(store).catch((e: unknown) => logger.warn('video fill failed', String(e)));
+    // Temporarily marked chord sites: one re-check each when due (10 min, 12, 24 and 48 h after the mark).
+    const blockList = new BlockList(firestoreBlockedSites(firestore), {
+      onChange: (event) => logger.warn(STAT_SITE, event),
+      onError: (e) => logger.warn('blocked sites store failed', String(e)),
+    });
+    await blockList.ready();
+    const probes = await probeDueSites(blockList, createChordSites()).catch((e: unknown) => {
+      logger.warn('site re-check failed', String(e));
+      return [];
+    });
+    // The marks after this run, for the statistics dashboard (no Firestore read there).
+    logger.info(STAT_SITE, { event: 'state', marks: blockList.blocked(), ...(probes.length ? { probes } : {}) });
     // Nothing waiting: end before any (billed) wait.
     if ((await store.query({ status: 'pending' }, Math.random(), 1)).length === 0) return;
     await new Promise((resolve) => setTimeout(resolve, Math.random() * CHECK_JITTER_MS));
     const cache = new FirestoreCache(firestore);
-    const blockList = new BlockList(firestoreBlockedSites(firestore));
-    await blockList.ready();
     // No Hebrew-names lookup: it searches Tab4U, which would add chord-site requests.
-    const { findHebrewNames: _skip, ...base } = createDefaultSongDeps(undefined, blockList);
+    const { findHebrewNames: _skip, ...base } = createDefaultSongDeps(undefined, blockList, {
+      onPause: (site, ms, reason) => logger.info(STAT_SITE, { event: 'paused', site, minutes: Math.round(ms / 60_000), reason }),
+    });
     const lrclib = createLrclibSource();
     const sites = (base.chordSources ?? []).filter((s) => !blockList.isBlocked(s.id)).map(({ id, langs }) => ({ id, langs }));
 

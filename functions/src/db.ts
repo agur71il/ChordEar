@@ -8,7 +8,7 @@ export const firestore = () => {
   return getFirestore();
 };
 
-/** `blockedSites/{sourceId}`: sites marked as blocking our server. Delete a document to try that site again. */
+/** `blockedSites/{sourceId}`: sites marked as blocking our server (temporary marks have `probeAt`). Delete a document to try that site again. */
 export const firestoreBlockedSites = (db = firestore): BlockedSitesStore => ({
   async list() {
     const snapshot = await db().collection('blockedSites').get();
@@ -16,5 +16,8 @@ export const firestoreBlockedSites = (db = firestore): BlockedSitesStore => ({
   },
   async mark(id, site) {
     await db().collection('blockedSites').doc(id).set(site);
+  },
+  async remove(id) {
+    await db().collection('blockedSites').doc(id).delete();
   },
 });

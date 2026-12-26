@@ -299,6 +299,35 @@ function devicesAndSongs(ev) {
   });
 }
 
+// ---------- chord sites: marks and pauses ----------
+const SITE_EVENT = { paused: 'הושהה', temporary: 'סומן זמנית', 'probe-failed': 'בדיקה חוזרת נכשלה', permanent: 'סומן כחוסם קבוע', unmarked: 'הסימון הוסר (האתר ענה)' };
+/** The marks as the scheduled job last saw them (it logs them every run; no Firestore read here). */
+function latestMarks() {
+  const state = of(EVENTS, 'site').filter((e) => e.event === 'state').sort((a, b) => b.time - a.time)[0];
+  return state ? { at: state.time, marks: state.marks || {} } : null;
+}
+function siteAlert() {
+  const latest = latestMarks();
+  if (!latest) return '';
+  const rows = Object.entries(latest.marks).map(([id, m]) => ({ id, ...m }));
+  if (!rows.length) return card('✅ כל אתרי האקורדים פעילים', `<div class="note" style="margin:0">לפי בדיקת המצב האחרונה (${esc(when(latest.at))})</div>`, { wide: true });
+  return `<section class="card wide" style="border-color:var(--red)"><h2 style="color:var(--red)">⚠️ אתרים שהשרת לא פונה אליהם (${rows.length})</h2>${table([
+    ['אתר', (r) => site(r.id)],
+    ['מצב', (r) => (typeof r.probeAt === 'number' ? 'זמני' : 'קבוע'), { html: (r) => (typeof r.probeAt === 'number' ? '<span class="pill wait">זמני</span>' : '<span class="pill bad">קבוע – מוסר ידנית</span>') }],
+    ['מאז', (r) => r.at, { num: true, fmt: when }],
+    ['בדיקה חוזרת הבאה', (r) => r.probeAt ?? 0, { num: true, fmt: (v, r) => (typeof r.probeAt === 'number' ? `${when(v)} (${(r.probes || 0) + 1} מתוך 4)` : '') }],
+    ['סיבה', (r) => r.reason || ''],
+  ], rows, { sort: 2 })}<div class="note">לפי בדיקת המצב האחרונה (${esc(when(latest.at))}). להסרת סימון קבוע: מחיקת המסמך ב-Firestore ‏blockedSites.</div></section>`;
+}
+function siteEvents(ev) {
+  const rows = of(ev, 'site').filter((e) => e.event !== 'state');
+  return table([
+    ['מתי', (r) => r.time, { num: true, fmt: when }], ['אתר', (r) => site(r.site)], ['אירוע', (r) => SITE_EVENT[r.event] || r.event],
+    ['פרטים', (r) => (r.event === 'paused' ? `ל-${r.minutes} דקות` : r.probeAt ? `בדיקה הבאה ${when(r.probeAt)}` : r.probes ? `${r.probes} בדיקות נכשלו` : '')],
+    ['סיבה', (r) => r.reason || ''],
+  ], rows, { sort: 0, limit: 200 });
+}
+
 function overview(ev) {
   const songs = of(ev, 'song').filter((e) => e.mode !== 'quick');
   const usage = of(ev, 'usage');
@@ -307,6 +336,7 @@ function overview(ev) {
   const complete = songs.filter((e) => e.found && !e.missing);
   const fresh = songs.filter((e) => e.cached === false);
   return [
+    siteAlert(),
     card('תמונת מצב', kpis([
       ['חיפושי שיר (הורדות)', num(songs.length), `${num(new Set(songs.map((e) => e.key)).size)} שירים שונים`],
       ['נמצאו מילים + אקורדים', pct(complete.length, songs.length), `${num(complete.length)} חיפושים`],
@@ -387,7 +417,8 @@ function download(ev) {
     ], problemSongs, { search: true, sort: 4 }), { wide: true }),
     legacy.length ? card('שירים חסרים לפני תחילת המדידה', table([['שיר', (r) => r.title], ['אמן', (r) => r.artist], ['מתי', (r) => r.time, { num: true, fmt: when }]], legacy, { sort: 2 }), { wide: true, note: 'מהלוג "song incomplete" (לפני שנוספה מדידת ההורדות)' }) : '',
     card('זיהוי במיקרופון', micSummary(rec) + bars(count(rec.filter((e) => e.found), (e) => e.provider || e.attempts?.find((a) => a.outcome === 'found')?.recognizerId || '?')), { note: 'הקשה אחת על המיקרופון שולחת עד 3 קטעים בכל סבב (4, 7 ו-10 שניות), ועד 2 סבבים; עוצרת בזיהוי הראשון. הקטעים מקובצים להאזנות לפי זמן (עד 25 שניות ביניהם).' }),
-    card('אתרים שסומנו כחוסמים', blocks.length ? table([['אתר', (r) => site(r.id)], ['מתי', (r) => r.time, { num: true, fmt: when }], ['סיבה', (r) => r.reason || r.detail || '']], blocks, { sort: 1 }) : '<div class="empty">לא סומן אתר בתקופה</div>'),
+    card('אירועי אתרי אקורדים', siteEvents(ev), { wide: true, note: 'השהיה = הפסקה זמנית במופע שרת אחד (5, 15 ואז 60 דקות). סימון זמני = נבדק שוב אחרי 10 דקות, 12, 24 ו-48 שעות; קבוע רק אם כל הבדיקות נכשלו.' }),
+    card('אתרים שסומנו כחוסמים (לפני המנגנון החדש)', blocks.length ? table([['אתר', (r) => site(r.id)], ['מתי', (r) => r.time, { num: true, fmt: when }], ['סיבה', (r) => r.reason || r.detail || '']], blocks, { sort: 1 }) : '<div class="empty">לא סומן אתר בתקופה</div>'),
   ].join('');
 }
 

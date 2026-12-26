@@ -46,6 +46,8 @@ export const KINDS = {
   'stat pool': 'pool',
   // The background check of the Surprise pool: every round's results (approved / rejected / moved to the next site).
   'surprise round checked': 'check',
+  // Chord sites: paused, marked temporarily / permanently, re-checked, unmarked; the marks after each job run.
+  'stat site': 'site',
 };
 
 /** Kinds whose full log history (30 days) was fetched once; a kind added later is fetched back once. */

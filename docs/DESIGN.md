@@ -96,8 +96,9 @@ period, language and list membership. It makes no Firestore reads.
 | Playback | YouTube IFrame player | — (normal clock) |
 
 Chord-site matches must agree on title **and** artist (same script). Sources without an API are scraped at low
-volume and cached; acceptable only for personal, non-public use. A site that keeps refusing or timing out is marked
-in `blockedSites` and not requested any more (`npm run sites:status`); only the owner removes a mark. User
+volume and cached; acceptable only for personal, non-public use. A site that keeps refusing is marked in `blockedSites`
+– temporarily first, re-checked after 10 minutes, 12, 24 and 48 hours, permanent only if all four fail; timeouts only
+pause a site (`npm run sites:status`); only the owner removes a permanent mark. User
 requests have per-host limits; automated requests are paced to 0.5 a minute per site (never two within 60 s), and
 the pool check asks each chord site for at most one song per 30 minutes (lyrics first, LRCLIB a bit more often).
 Sites checked and not used (Dec 2026): Chordify, JustinGuitar (403), GuitarTuna (terms forbid scraping),
@@ -141,7 +142,7 @@ Server (Firestore, Admin SDK only): `songs/{key}` = SongData + `updatedAt` (stor
 served names differ – a chord site's Hebrew names, free text – under those too, so "Surprise me" songs open from the
 cache), `videos/{key}` = video info,
 `feedback/{id}` = Feedback + `server` (cached sources, if any), `surprise/{key}` = PoolEntry,
-`blockedSites/{sourceId}` = `{ at, reason }`. Git keeps a daily copy of the pool in `data/surprise-pool.json`.
+`blockedSites/{sourceId}` = `{ at, reason, probeAt?, probes?, confirmedAt? }` (`probeAt` = temporary mark, next re-check). Git keeps a daily copy of the pool in `data/surprise-pool.json`.
 
 On the device (localStorage, per origin, no account): `chordear.favorites` (`{ title, artist, durationMs?, lang?,
 addedAt }`), `chordear.recentSongs` (last 10, `{ title, artist, durationMs? }`),

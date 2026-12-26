@@ -14,7 +14,7 @@ import { createDefaultSongDeps } from './songService';
 import { createVideoListService, createVideoService } from './videoService';
 import { BlockList } from './blockedSites';
 import { encodeJson } from './compress';
-import { STAT_POOL, STAT_VIDEO } from './stats';
+import { STAT_POOL, STAT_SITE, STAT_VIDEO } from './stats';
 import { addRating, createPoolRecorder, createSurpriseSampler } from './surprisePool';
 import { FirestorePoolStore } from './surpriseStore';
 
@@ -31,10 +31,12 @@ function getHandlers(): Handlers {
       add: async (record) => (await db().collection('feedback').add({ ...record, createdAt: FieldValue.serverTimestamp() })).id,
     };
     const blockList = new BlockList(firestoreBlockedSites(db), {
-      onMarked: (id, site) => logger.error('chord site marked as blocking our server: not requested any more', { id, ...site }),
+      onChange: (event) => logger.warn(STAT_SITE, event),
       onError: (e) => logger.warn('blocked sites store failed', String(e)),
     });
-    const songDeps = createDefaultSongDeps(cache, blockList);
+    const songDeps = createDefaultSongDeps(cache, blockList, {
+      onPause: (site, ms, reason) => logger.info(STAT_SITE, { event: 'paused', site, minutes: Math.round(ms / 60_000), reason }),
+    });
     const poolStore = new FirestorePoolStore(db);
     // The pool's song list is read once per instance (and every few hours), not on every draw.
     const surprise = createSurpriseSampler({ store: poolStore });

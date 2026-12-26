@@ -1,6 +1,7 @@
 import { normalizeText, similarity, SourceError } from '@chordear/core';
 import { parse } from 'node-html-parser';
 import { getText, type HttpOptions } from '../../http';
+import { NotSentError } from '../../hostLimiter';
 import { assertChordsUrl } from './chordsId';
 import { pickBestCandidate } from './markedChords';
 import type { ChordsResult, ChordsSearchHit, ChordsSource } from './types';
@@ -119,7 +120,8 @@ export function createUnichordSource(options: UnichordOptions = {}): ChordsSourc
     if (index && now() - index.at < INDEX_TTL_MS) return index.hits;
     if (now() - failedAt < INDEX_RETRY_MS) {
       if (index) return index.hits;
-      throw new SourceError('transient', `${SOURCE_ID}: catalog recently unavailable`);
+      // No request is sent: the remembered failure must not count against the site again.
+      throw new NotSentError(`${SOURCE_ID}: catalog recently unavailable`);
     }
     loading ??= (async () => {
       try {

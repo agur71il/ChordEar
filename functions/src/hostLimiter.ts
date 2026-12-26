@@ -26,10 +26,21 @@ export const DEFAULT_LIMIT_PER_MINUTE = 30;
 /** How long a request may wait for a free slot before giving up (live smoke tests wait longer, see vitest.config.ts). */
 export const MAX_WAIT_MS = Number(process.env.CHORDEAR_LIMIT_WAIT_MS) || 1500;
 
+/**
+ * No request reached the site (our own limit, or a failure remembered from a moment ago): it says nothing about the
+ * site, so it must not count against it (circuit breaker, block marks).
+ */
+export class NotSentError extends SourceError {
+  constructor(message: string) {
+    super('transient', message);
+    this.name = 'NotSentError';
+  }
+}
+
 /** Our own limit was reached: not the site's fault, so it must not count against the site (circuit breaker). */
-export class OutboundLimitError extends SourceError {
+export class OutboundLimitError extends NotSentError {
   constructor(host: string) {
-    super('transient', `${host}: outbound limit reached (our own politeness limit)`);
+    super(`${host}: outbound limit reached (our own politeness limit)`);
     this.name = 'OutboundLimitError';
   }
 }

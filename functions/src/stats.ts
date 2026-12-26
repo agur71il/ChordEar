@@ -14,6 +14,8 @@ export const STAT_VIDEO = 'stat video';
 export const STAT_POOL = 'stat pool';
 export const STAT_INSTALL = 'stat install';
 export const STAT_PLAYER = 'stat player';
+/** Chord sites: paused, marked (temporarily / permanently), re-checked, unmarked; and the marks after each job run. */
+export const STAT_SITE = 'stat site';
 
 export type LookupInfo = { cached: true } | { cached: false; lyrics: Attempt[]; chords: Attempt[] };
 

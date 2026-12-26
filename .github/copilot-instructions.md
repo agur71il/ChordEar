@@ -61,9 +61,12 @@ server for hours).
   per-host limits above. The "Surprise me" pool check (`surpriseJob.ts`, every 30 minutes) asks **each chord site
   for at most one song per round**; lyrics hosts (LRCLIB, iTunes) may be asked a bit more (10–20 s apart), only as
   much as the chord lookups need (user's rule, 2026-12-10).
-- **Sites that block us are marked and not requested any more.** A chord site that keeps refusing (HTTP 403 / block
-  page) or timing out is marked in Firestore `blockedSites/{id}` by the breaker (or by hand) and skipped by every
-  server instance. Only the user decides to try it again (delete the document). Report the sites table
+- **Sites that block us are marked and not requested any more.** A chord site that keeps refusing (HTTP 403/429 /
+  block page) is marked in Firestore `blockedSites/{id}` by the breaker – first **temporarily**: the scheduled job
+  re-checks it once 10 minutes, 12, 24 and 48 hours later; an answer removes the mark, four failures make it permanent
+  (user's rule, 2026-12-26). Timeouts, network errors and failures that never reached the site (`NotSentError`) only
+  pause a site (5 → 15 → 60 minutes) and never mark it; nor does anything while several sites fail at once. A
+  permanent mark, or one set by hand, is removed only by the user (delete the document). Report the sites table
   (`npm run sites:status`: songs per site, blocked or active) in every status report.
 - **The "Surprise me" seed check runs again** (2026-12-10, `checkSurpriseSongs`) at the pace above; don't make it
   faster without the user's approval. Songs users play still join the pool, from the data they were served

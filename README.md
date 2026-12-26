@@ -225,13 +225,25 @@ checked lately: `npm run surprise:status` (`-- --hours 6` for a longer window; c
 
 ### Sites status and blocked sites
 `npm run sites:status` lists every site songs come from: songs served from it (song cache), the last one, and
-whether it is marked as blocking our server (`-- --quick`: the marks only, without reading the song cache). A chord site that keeps refusing or timing out is marked in Firestore
-`blockedSites/{id}` (automatically by the circuit breaker, or by hand) and is no longer requested by any server
-instance; delete its document to try it again (running instances re-read the marks every 5 minutes).
+whether it is marked as blocking our server (`-- --quick`: the marks only, without reading the song cache). Marks live
+in Firestore `blockedSites/{id}`; a marked site is not requested by any server instance (they re-read the marks every
+5 minutes). How a site gets marked (`adapters/chords/breaker.ts`, `blockedSites.ts`, since 2026-12-26):
+- **Timeouts and network errors never mark a site.** After 3 failures in a row the server instance pauses the site
+  for 5 minutes, then 15, then 60 while it keeps failing; any answer resets this.
+- **Failures that never reached the site don't count** (`NotSentError`: our own pace limit, a failure remembered from
+  a moment ago such as Unichord's catalog).
+- **3 refusals in a row** (HTTP 403/429 or a block page) mark the site **temporarily** – unless other sites failed in
+  the same 10 minutes (then the problem is our server's network: no mark).
+- A temporary mark is **re-checked** by the scheduled job with one lookup 10 minutes, 12, 24 and 48 hours after it was
+  set. Any answer (even "not found") removes the mark; only when all four fail does it become **permanent**.
+- A permanent mark (or one set by hand) is removed by hand only: delete its document.
+- Every change is logged (`stat site`), and the job logs the marks every run: the dashboard shows them in red on the
+  overview.
 
-Current state (2026-12-07): Nagnu and E-Chords answer the server with HTTP 403 and are marked as blocked. Tab4U
-was marked after many timeouts, then unmarked: its song pages answer slowly (~10 s measured from the server), so
-song pages now get a 20 s limit (search pages stay at 8 s).
+Current state (2026-12-26): Nagnu and E-Chords answer the server with HTTP 403 and are marked by hand. Tab4U and
+Unichord were marked on 2026-12-19 under the old rules (timeouts / Unichord's remembered catalog failure); Tab4U answers
+normally from Israel, and Unichord's home page no longer lists its catalog. Tab4U song pages get a 20 s limit (search
+pages 8 s).
 
 **Request pacing:** user requests go through per-host limits (`HOST_LIMITS_PER_MINUTE` in
 `functions/src/hostLimiter.ts`, e.g. 12/min Tab4U, 6/min for the small sites). Automated / background requests

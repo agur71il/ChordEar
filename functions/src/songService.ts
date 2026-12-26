@@ -16,7 +16,7 @@ import {
   type TimedChordLine,
 } from '@chordear/core';
 import { decodeChordsId } from './adapters/chords/chordsId';
-import { withCircuitBreaker } from './adapters/chords/breaker';
+import { OutageWatch, withCircuitBreaker } from './adapters/chords/breaker';
 import { BLOCKED_DETAIL, type BlockList } from './blockedSites';
 import { artistMatches, nameSimilarity } from './adapters/chords/match';
 import { createHebrewNameFinder, type HebrewNameFinder } from './adapters/names/hebrewNames';
@@ -110,12 +110,8 @@ export const CHORDS_SOURCE_IDS = ['tab4u', 'nagnu', 'ultimate-guitar', 'e-chords
 
 export const DEFAULT_LINE_MS = 4000;
 
-/**
- * Priority order; SourceRouter moves sources covering the song's language to the front.
- * Per experiments/DECISIONS.md: English → Ultimate Guitar, Tab4U, Tabs4Acoustic, E-Chords; Hebrew → Tab4U, then
- * Tavim Lekulam and Unichord (open sites with exact chord positions), then Nagnu.
- */
-export function createDefaultChordSources(blockList?: BlockList): ChordsSource[] {
+/** The chord sites themselves, without the circuit breaker (the re-checks of blocked sites call them directly). */
+export function createChordSites(): ChordsSource[] {
   return [
     createUltimateGuitarSource(),
     createTab4uSource(),
@@ -124,11 +120,29 @@ export function createDefaultChordSources(blockList?: BlockList): ChordsSource[]
     createUnichordSource(),
     createNagnuSource(),
     createEchordsSource(),
-  ].map((s) => withCircuitBreaker(s, blockList ? { blockList } : {}));
+  ];
 }
 
-export function createDefaultSongDeps(cache?: SongCache, blockList?: BlockList): SongServiceDeps {
-  const chordSources = createDefaultChordSources(blockList);
+export interface ChordSourcesOptions {
+  /** Shared marks of sites blocking our server. */
+  blockList?: BlockList;
+  /** Called when a site is paused after repeated failures (logging). */
+  onPause?: (id: string, ms: number, reason: string) => void;
+}
+
+/**
+ * Priority order; SourceRouter moves sources covering the song's language to the front.
+ * Per experiments/DECISIONS.md: English → Ultimate Guitar, Tab4U, Tabs4Acoustic, E-Chords; Hebrew → Tab4U, then
+ * Tavim Lekulam and Unichord (open sites with exact chord positions), then Nagnu.
+ */
+export function createDefaultChordSources(blockList?: BlockList, options: Omit<ChordSourcesOptions, 'blockList'> = {}): ChordsSource[] {
+  // One watch for all sites: several sites failing together is our own problem, not a block.
+  const outage = new OutageWatch();
+  return createChordSites().map((s) => withCircuitBreaker(s, { outage, ...(blockList ? { blockList } : {}), ...(options.onPause ? { onPause: options.onPause } : {}) }));
+}
+
+export function createDefaultSongDeps(cache?: SongCache, blockList?: BlockList, options: Omit<ChordSourcesOptions, 'blockList'> = {}): SongServiceDeps {
+  const chordSources = createDefaultChordSources(blockList, options);
   const tab4u = chordSources.find((s) => s.id === 'tab4u');
   return {
     lyrics: new SourceRouter([createLrclibSource()]),
