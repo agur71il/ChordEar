@@ -10,6 +10,7 @@ import type {
   Video,
 } from './types'
 import { deviceId } from '../feedback/context'
+import { saveBlockedSites } from '../siteStatus'
 
 export type ApiErrorKind = 'rate-limited' | 'server' | 'network'
 
@@ -81,7 +82,10 @@ export function createHttpApi(baseUrl = '', fetchFn: FetchFn = fetch, timeoutMs 
       const res = await post('/api/song', { body: JSON.stringify(query), contentType: 'application/json' })
       if (res.status === 404) return null
       check(res)
-      return readJson<SongData>(res)
+      // The server's list of chord sites it isn't asking now: kept apart, so saved songs don't carry an old list.
+      const { blockedSites, ...song } = await readJson<SongData & { blockedSites?: unknown }>(res)
+      saveBlockedSites(blockedSites)
+      return song
     },
 
     async search(query: SearchQuery): Promise<SearchResult[]> {

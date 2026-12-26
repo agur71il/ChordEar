@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, createHttpApi } from './http'
 import { demoSong } from './demo'
+import { BLOCKED_SITES_TTL_MS, blockedSites, saveBlockedSites } from '../siteStatus'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -45,6 +46,18 @@ describe('createHttpApi', () => {
   it('maps 404 to null', async () => {
     const api = createHttpApi('', mockFetch(async () => json({ error: 'not-found' }, 404)))
     await expect(api.getSong({ title: 'x', artist: '' })).resolves.toBeNull()
+  })
+
+  it('keeps the chord sites the server is not asking apart from the song', async () => {
+    const api = createHttpApi('', mockFetch(async () => json({ ...demoSong, blockedSites: ['tab4u', 'nagnu'] })))
+    await expect(api.getSong({ title: 'x', artist: '' })).resolves.toEqual(demoSong)
+    expect([...blockedSites()]).toEqual(['tab4u', 'nagnu'])
+    // A later answer without the list: no site is blocked any more.
+    await createHttpApi('', mockFetch(async () => json(demoSong))).getSong({ title: 'x', artist: '' })
+    expect(blockedSites().size).toBe(0)
+    // An old answer is not trusted.
+    saveBlockedSites(['tab4u'], Date.now() - BLOCKED_SITES_TTL_MS - 1)
+    expect(blockedSites().size).toBe(0)
   })
 
   it.each([

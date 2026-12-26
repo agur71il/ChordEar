@@ -3,6 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { detectDirection, displayChord, lineText, type SyncClock } from '@chordear/core'
 import type { SongData } from '../api/types'
 import { CHORD_SOURCES } from '../chordSources'
+import { blockedSites } from '../siteStatus'
+
+const NO_SITES: ReadonlySet<string> = new Set()
 import { ChordDialog } from '../components/ChordDiagram'
 import { ChordLine } from '../components/ChordLine'
 import { KeyNotice } from '../components/KeyNotice'
@@ -114,6 +117,8 @@ export function SongScreen({
   }, [clock])
   const [openChord, setOpenChord] = useState<string | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  // Chord sites the server isn't asking now (red dot in the menu); read when the menu opens.
+  const blocked = menuOpen ? blockedSites() : NO_SITES
   const [playerMenuOpen, setPlayerMenuOpen] = useState(false)
   const playerMenuRef = useRef<HTMLDivElement>(null)
   const [keyCapoOpen, setKeyCapoOpen] = useState(false)
@@ -390,20 +395,30 @@ export function SongScreen({
                   onKeyDown={(e) => e.key === 'Escape' && setMenuOpen(false)}
                 >
                   {onChangeSource && <p className="menu-title">{t('chordsSource')}</p>}
-                  {onChangeSource && CHORD_SOURCES.map((source) => (
-                    <button
-                      key={source.id}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={song.sources.chords === source.id}
-                      onClick={() => {
-                        setMenuOpen(false)
-                        onChangeSource(source.id)
-                      }}
-                    >
-                      {source.name}
-                    </button>
-                  ))}
+                  {onChangeSource && CHORD_SOURCES.map((source) => {
+                    const unavailable = blocked.has(source.id)
+                    return (
+                      <button
+                        key={source.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={song.sources.chords === source.id}
+                        title={unavailable ? t('sourceNotAsked') : undefined}
+                        onClick={() => {
+                          setMenuOpen(false)
+                          onChangeSource(source.id)
+                        }}
+                      >
+                        {source.name}
+                        {unavailable && (
+                          <>
+                            <span className="source-dot" aria-hidden="true" />
+                            <span className="visually-hidden">{` (${t('sourceNotAsked')})`}</span>
+                          </>
+                        )}
+                      </button>
+                    )
+                  })}
                   {onRate && (
                     <button
                       type="button"

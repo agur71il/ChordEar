@@ -956,6 +956,17 @@ html:has(.keycapo-popover) {
   color: var(--accent);
 }
 
+/* A chord site the server isn't asking right now (marked as blocking it). */
+.source-dot {
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-inline-start: 0.4rem;
+  border-radius: 50%;
+  background: #e5484d;
+  vertical-align: middle;
+}
+
 .note {
   color: var(--muted);
 }

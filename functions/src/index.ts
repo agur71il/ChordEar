@@ -86,6 +86,7 @@ function getHandlers(): Handlers {
           .set({ ...report, count: FieldValue.increment(1), createdAt: FieldValue.serverTimestamp() }, { merge: true });
       },
       feedbackStore,
+      blockedSites: () => Object.keys(blockList.blocked()),
       ipSalt: process.env.FEEDBACK_IP_SALT || process.env.GCLOUD_PROJECT || 'chordear',
       log: (message, data) => logger.info(message, data),
     });

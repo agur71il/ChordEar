@@ -666,3 +666,14 @@ describe('mic flow and the Surprise me pool (regression: songs identified by the
     expect(store.entries.get(poolKey('Yellow', 'Coldplay'))).toMatchObject({ origin: 'played', status: 'ok' });
   });
 });
+
+describe('blocked chord sites in the song response', () => {
+  it('lists the chord sites the server does not ask right now, only when there are any', async () => {
+    const blocked = vi.fn(() => ['tab4u', 'unichord']);
+    const { handlers } = setup({ blockedSites: blocked });
+    const res = await handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay' }));
+    expect(res.json).toMatchObject({ title: 'Yellow', blockedSites: ['tab4u', 'unichord'] });
+    blocked.mockReturnValue([]);
+    expect(await handlers.song(songReq({ title: 'Yellow', artist: 'Coldplay' }))).not.toHaveProperty('json.blockedSites');
+  });
+});

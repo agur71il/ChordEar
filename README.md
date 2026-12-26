@@ -239,6 +239,8 @@ in Firestore `blockedSites/{id}`; a marked site is not requested by any server i
 - A permanent mark (or one set by hand) is removed by hand only: delete its document.
 - Every change is logged (`stat site`), and the job logs the marks every run: the dashboard shows them in red on the
   overview.
+- `/api/song` answers carry `blockedSites` (the chord sites marked right now, from memory): the app shows a small red
+  dot next to them in the ⋮ chords-source menu (kept 12 hours in localStorage, not stored with the song).
 
 Current state (2026-12-26): Nagnu and E-Chords answer the server with HTTP 403 and are marked by hand. Tab4U and
 Unichord were marked on 2026-12-19 under the old rules (timeouts / Unichord's remembered catalog failure); Tab4U answers

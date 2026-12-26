@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { SyncClock } from '@chordear/core'
 import { SongScreen } from './SongScreen'
 import { demoSong } from '../api/demo'
+import { saveBlockedSites } from '../siteStatus'
 
 let t = 0
 const now = () => t
@@ -146,6 +147,19 @@ describe('SongScreen', () => {
     fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Ultimate Guitar' }))
     expect(onChangeSource).toHaveBeenCalledWith('ultimate-guitar')
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('marks the chord sites the server is not asking now with a red dot', () => {
+    saveBlockedSites(['unichord', 'nagnu'])
+    render(<SongScreen song={demoSong} clock={new SyncClock(now)} onChangeSource={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'אפשרויות נוספות' }))
+    const menu = screen.getByRole('menu', { name: 'מקור האקורדים' })
+    const unichord = within(menu).getByRole('menuitemradio', { name: /^Unichord/ })
+    expect(unichord).toHaveTextContent('Unichord (לא זמין כרגע: האתר חוסם את השרת שלנו)')
+    expect(unichord.querySelector('.source-dot')).not.toBeNull()
+    expect(within(menu).getByRole('menuitemradio', { name: 'Tab4U' }).querySelector('.source-dot')).toBeNull()
+    expect(menu.querySelectorAll('.source-dot')).toHaveLength(2)
+    saveBlockedSites([])
   })
 
   it('closes the ⋮ menu on a tap outside it', () => {

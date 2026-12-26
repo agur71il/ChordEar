@@ -57,6 +57,11 @@ export interface HandlerDeps {
   surpriseLimiter?: RateLimiter;
   /** Called after a song is served (best effort): good songs join the surprise pool. */
   onSongServed?: (song: SongData) => Promise<void>;
+  /**
+   * Chord sites the server does not ask right now (marked as blocking us, temporarily or permanently). Sent with every
+   * song (`blockedSites`) so the app can mark them in the chords-source menu. From memory: no extra read.
+   */
+  blockedSites?: () => string[];
   /** Called when an identified song is served without lyrics or chords, or not found (best effort): auto report. */
   onSongIncomplete?: (info: IncompleteSong) => Promise<void>;
   /** Called after a song rating is stored (best effort): badly rated songs leave the surprise pool. */
@@ -355,7 +360,9 @@ export function createHandlers(deps: HandlerDeps): Handlers {
             })
             .catch((e: unknown) => log('auto report failed', String(e)));
         }
-        return song ? { status: 200, json: song } : error(404, 'not-found');
+        if (!song) return error(404, 'not-found');
+        const blocked = deps.blockedSites?.() ?? [];
+        return { status: 200, json: blocked.length ? { ...song, blockedSites: blocked } : song };
       } catch (cause) {
         log('song failed', String(cause));
         return error(500, 'internal');
